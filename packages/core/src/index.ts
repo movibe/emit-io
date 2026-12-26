@@ -408,15 +408,14 @@ export class EmitIoStrategy<
     const { state } = this
     if (state.initialized) return
     state.initialized = true
-    const buffered = state.preInitBuffer ?? []
-    state.preInitBuffer = undefined
-
     this.executeOnProviders('init', (p) => p.init?.())
 
-    for (const { run, isReset } of buffered) {
-      if (isReset) run()
-      else this.track(run)
+    // Read again for each call: a provider may revoke the consent, which discards the others, or
+    // make more calls
+    for (let next = state.preInitBuffer?.shift(); next; next = state.preInitBuffer?.shift()) {
+      next.run()
     }
+    state.preInitBuffer = undefined
 
     if (state.emitAppOpenOnInit) {
       this.event('app-open' as any)

@@ -6,14 +6,16 @@ import type { EmitError } from 'emit-io-core'
  * Copies a value keeping only what every OTel exporter can encode: Error becomes
  * { name, message, stack, cause }, BigInt a string and circular references "[Circular]".
  */
-function normalize(value: unknown, ancestors: object[]): unknown {
+function normalize(value: unknown, key: string, ancestors: object[]): unknown {
   if (typeof value === 'bigint') return value.toString()
   if (typeof value === 'function' || typeof value === 'symbol') return undefined
   if (typeof value !== 'object' || value === null || value instanceof Uint8Array) return value
   if (ancestors.includes(value)) return '[Circular]'
 
   const path = [...ancestors, value]
-  if (Array.isArray(value)) return value.map((item) => normalize(item, path) ?? null)
+  if (Array.isArray(value)) {
+    return value.map((item, index) => normalize(item, String(index), path) ?? null)
+  }
 
   let source = value as Record<string, unknown>
   if (value instanceof Error) {
@@ -21,13 +23,13 @@ function normalize(value: unknown, ancestors: object[]): unknown {
     const { name, message, stack, cause } = value as Error & { cause?: unknown }
     source = { name, message, stack, cause }
   } else if (typeof source.toJSON === 'function') {
-    return normalize(source.toJSON(), path)
+    return normalize(source.toJSON(key), key, path)
   }
 
   const result: Record<string, unknown> = {}
-  for (const key of Object.keys(source)) {
-    const item = normalize(source[key], path)
-    if (item !== undefined) result[key] = item
+  for (const name of Object.keys(source)) {
+    const item = normalize(source[name], name, path)
+    if (item !== undefined) result[name] = item
   }
   return result
 }
@@ -40,7 +42,7 @@ function toAttributes(
   for (const [key, raw] of Object.entries(source ?? {})) {
     let value: unknown
     try {
-      value = normalize(raw, [])
+      value = normalize(raw, key, [])
     } catch {
       // A throwing getter or toJSON must not cost the rest of the record
       value = '[Unserializable]'

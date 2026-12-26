@@ -171,9 +171,11 @@ describe('mask', () => {
     ]
     for (const unit of inputs) {
       const text = unit.repeat(size / unit.length)
-      const startedAt = performance.now()
+      // The time of the processor: the clock also counts what a busy machine does in between
+      const before = process.cpuUsage()
       maskText(`${text}@=`)
-      expect(performance.now() - startedAt, JSON.stringify(unit)).toBeLessThan(1000)
+      const { user } = process.cpuUsage(before)
+      expect(user / 1000, JSON.stringify(unit)).toBeLessThan(1000)
     }
   })
 })
@@ -183,4 +185,56 @@ test('a toJSON that hides fields is what transports get', () => {
   const context = maskEntry({ context: { user, at: new Date(0) } }).context
   expect(context?.user).toEqual({ id: 1 })
   expect(context?.at).toBeInstanceOf(Date)
+})
+
+test('toJSON gets its key', () => {
+  const user = {
+    toJSON: (key: string) =>
+      key === 'user' || key === '0' ? { id: 1 } : { notes: 'confidential' },
+  }
+  const { context } = maskEntry({ context: { user, list: [user] } })
+  expect(context).toEqual({ user: { id: 1 }, list: [{ id: 1 }] })
+})
+
+test('tokens of letters and separators, without a digit', () => {
+  const token = 'AbCdEfGhIjKlMnOp_QrStUvWxYz'
+  expect(maskText(`upstream rejected Bearer ${token}`)).toBe('upstream rejected Bearer ***')
+  expect(maskText(`upstream rejected bearer ${token}`)).toBe('upstream rejected bearer ***')
+  expect(maskText(`key sk-proj-${token}`)).toBe('key sk-proj-***')
+  expect(maskText(`key npm_${token}`)).toBe('key npm_***')
+  const prose = [
+    'Bearer authentication-with-JavaScript-and-TypeScript failed',
+    'The bearer internationalization_of_everything',
+    'sk-learn-pipeline-of-JavaScript-models',
+  ]
+  for (const text of prose) expect(maskText(text)).toBe(text)
+})
+
+test('card numbers in any grouping, and as BigInt', () => {
+  expect(maskText('card 400 000 000 000 000 000 6')).toBe('card ****0006')
+  expect(maskText('card 411 111 111 111 111 1')).toBe('card ****1111')
+  const { context } = maskEntry({
+    context: {
+      long: BigInt('4000000000000000006'),
+      card: BigInt('4111111111111111'),
+      snowflake: BigInt('412345678901234561'),
+      small: BigInt(5),
+    },
+  })
+  expect(context).toEqual({
+    long: '****0006',
+    card: '****1111',
+    snowflake: BigInt('412345678901234561'),
+    small: BigInt(5),
+  })
+})
+
+test('objects that share others are masked once', () => {
+  let shared: Record<string, unknown> = { password: 'x' }
+  for (let i = 0; i < 23; i++) shared = { left: shared, right: shared }
+  const startedAt = performance.now()
+  const masked = maskEntry({ context: { shared } }).context?.shared as typeof shared
+  // Not toBe(): when it fails it compares every path
+  expect(masked.left === masked.right).toBe(true)
+  expect(performance.now() - startedAt).toBeLessThan(500)
 })

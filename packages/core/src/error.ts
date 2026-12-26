@@ -47,14 +47,14 @@ export function createError(options: EmitErrorOptions): EmitError {
   return new EmitError(options)
 }
 
-export type ErrorDetails = Partial<
-  Record<'code' | 'status' | 'why' | 'fix' | 'link', string | number>
->
+export const ERROR_DETAILS = ['code', 'status', 'why', 'fix', 'link'] as const
+
+export type ErrorDetails = Partial<Record<(typeof ERROR_DETAILS)[number], string | number>>
 
 /** The fields of `createError()` present in an error of any class, such as the `code` of Node.js. */
 export function getErrorDetails(error: Error): ErrorDetails {
   const details: ErrorDetails = {}
-  for (const key of ['code', 'status', 'why', 'fix', 'link'] as const) {
+  for (const key of ERROR_DETAILS) {
     const value = (error as unknown as Record<string, unknown>)[key]
     if (typeof value === 'string' || typeof value === 'number') details[key] = value
   }

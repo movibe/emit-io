@@ -259,3 +259,27 @@ describe('redact: several paths at once', () => {
     expect(result?.context).toEqual({ user: '[REDACTED]' })
   })
 })
+
+test('paths through the error and paths of its cause mean the original positions', () => {
+  const run = (paths: string[], err: Error) =>
+    redact({ paths, remove: true })({ ...makeEntry(), error: err })?.error
+  const cause = { ids: ['private-A', 'private-B', 'public'] }
+  const paths = ['err.cause.ids.0', 'ids.1']
+  expect(run(paths, new Error('x', { cause }))?.cause).toEqual({ ids: ['public'] })
+  const nested = new Error('x', { cause: new Error('y', { cause }) })
+  const result = run(['error.cause.cause.ids.1', 'ids.0'], nested)?.cause as Error
+  expect(result.message).toBe('y')
+  expect(result.cause).toEqual({ ids: ['public'] })
+  expect(cause.ids).toHaveLength(3)
+})
+
+test('toJSON gets its key', () => {
+  const user = {
+    toJSON: (key: string) =>
+      key === 'user' || key === '0' ? { id: 1, a: 1 } : { notes: 'secret' },
+  }
+  const result = redact({ paths: ['user.a', 'list.0.a'], remove: true })(
+    makeEntry({ user, list: [user] }),
+  )
+  expect(result?.context).toEqual({ user: { id: 1 }, list: [{ id: 1 }] })
+})

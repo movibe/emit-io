@@ -10,6 +10,7 @@ import {
   redact,
   sample,
   startRequest,
+  type Transport,
   verifyAuditTrail,
 } from '../index.js'
 import { createMockTransport, createTestEmitter } from '../test-utils.js'
@@ -183,4 +184,63 @@ describe('only logger.audit() writes to a trail', () => {
     expect(record?.changes?.after).toEqual({ status: 'paid' })
     expect(await verifyAuditTrail([record as AuditRecord], 's')).toEqual([])
   })
+})
+
+describe('auditTrail() around a transport that is slow to deliver', () => {
+  test('a log() that waits for flush() does not hold close(), nor the next records', async () => {
+    const delivered: number[] = []
+    let waiting: Array<() => void> = []
+    const batching: Transport = {
+      name: 'batching',
+      minLevel: LogLevelEnum.INFO,
+      log: (entry) =>
+        new Promise<void>((resolve) => {
+          waiting.push(() => {
+            delivered.push(getAuditRecord(entry)?.seal?.seq as number)
+            resolve()
+          })
+        }),
+      flush: () => {
+        for (const deliver of waiting) deliver()
+        waiting = []
+      },
+    }
+    const emit = new EmitIoStrategy({ transports: [auditTrail(batching, { secret: 's' })] })
+    emit.audit(refund)
+    emit.audit(refund)
+    await emit.close()
+    expect(delivered).toEqual([1, 2])
+  }, 4000)
+
+  test('flush() waits for a delivery, but not forever', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    let done = false
+    const create = (log: Transport['log']) =>
+      auditTrail({ name: 't', minLevel: LogLevelEnum.INFO, log }, { secret: 's' })
+    const slow = new EmitIoStrategy({
+      transports: [
+        create(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 20))
+          done = true
+        }),
+      ],
+    })
+    slow.audit(refund)
+    await slow.flush()
+    expect(done).toBe(true)
+
+    vi.useFakeTimers()
+    try {
+      const stalled = create(() => new Promise(() => {}))
+      new EmitIoStrategy({ transports: [stalled] }).audit(refund)
+      // Not through the emitter, which has a timer of its own: this one starts after the sealing
+      const closing = stalled.close?.()
+      await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0))
+      await vi.advanceTimersByTimeAsync(5000)
+      await closing
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(error).toHaveBeenCalledOnce()
+  }, 15_000)
 })

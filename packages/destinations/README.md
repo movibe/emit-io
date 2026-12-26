@@ -167,6 +167,7 @@ new EmitIoStrategy({
 - `captureError()` creates an issue: `critical` is its level, `feature` and `name` are tags, and the latest events and screens are breadcrumbs.
 - `logger.error()` only writes a log. It creates no issue.
 - Logs need Sentry 9.41 or later. Versions 9 and 10 also need `enableLogs: true` in `Sentry.init()`.
+- `@sentry/node` keeps console lines as breadcrumbs by default, so with a `ConsoleTransport` your logs, already masked, reach Sentry that way too. To turn it off: `Sentry.init({ integrations: (defaults) => defaults.filter(({ name }) => name !== 'Console') })`.
 
 ## Consent and masking
 

@@ -1,4 +1,4 @@
-import { guard } from './guard.js'
+import { guard, settlesWithin } from './guard.js'
 import { createId } from './id.js'
 import { safeStringify, snapshotEntry } from './serialize.js'
 import type { LogEntry, Transport } from './types.js'
@@ -81,6 +81,9 @@ async function createSigner(secret: string): Promise<(record: AuditRecord) => Pr
   }
 }
 
+/** How long flush() and close() wait for records that the transport was given */
+const DELIVERY_TIMEOUT_MS = 5000
+
 export type AuditTrailOptions = {
   /**
    * Seals the records with this key, so that `verifyAuditTrail()` finds the ones that were changed,
@@ -104,7 +107,9 @@ export function auditTrail(transport: Transport, options: AuditTrailOptions = {}
   const chain = createId()
   let seq = 0
   let previousHash = ''
+  /** Settles when every record so far is sealed and given to the transport */
   let tail: Promise<void> | undefined
+  const deliveries = new Set<Promise<void>>()
 
   const seal = async (entry: LogEntry): Promise<LogEntry> => {
     const sign = await signer!
@@ -114,6 +119,24 @@ export function auditTrail(transport: Transport, options: AuditTrailOptions = {}
     seq = sealed.seal.seq
     previousHash = sealed.seal.hash
     return { ...entry, context: { ...entry.context, audit: sealed } }
+  }
+
+  const deliver = (entry: LogEntry, label: string) => {
+    const delivery = guard(label, () => transport.log(entry))
+    if (!delivery) return
+    deliveries.add(delivery)
+    delivery.then(() => deliveries.delete(delivery))
+  }
+
+  /** Calls the transport first: it may be what makes the deliveries settle. */
+  const finish = async (method: 'flush' | 'close') => {
+    await tail
+    await transport[method]?.()
+    if (await settlesWithin(Promise.all(deliveries), DELIVERY_TIMEOUT_MS)) return
+    console.error(
+      `[auditTrail] ${transport.name} did not deliver ${deliveries.size} records in ${DELIVERY_TIMEOUT_MS} ms`,
+    )
+    deliveries.clear()
   }
 
   return {
@@ -127,22 +150,16 @@ export function auditTrail(transport: Transport, options: AuditTrailOptions = {}
       if (!record) return
       if (!signer) return transport.log(entry)
       const current = snapshotEntry(entry)
+      const label = `[auditTrail] record ${record.id} was not delivered:`
       // One at a time: each record needs the hash of the one before it
       const previous = tail
-      tail = guard(`[auditTrail] record ${record.id} was not delivered:`, async () => {
+      tail = guard(label, async () => {
         await previous
-        await transport.log(await seal(current))
+        deliver(await seal(current), label)
       })
-      return tail
     },
-    async flush() {
-      await tail
-      await transport.flush?.()
-    },
-    async close() {
-      await tail
-      await transport.close?.()
-    },
+    flush: () => finish('flush'),
+    close: () => finish('close'),
   }
 }
 

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
@@ -182,6 +182,33 @@ describe('the built program', () => {
       child.kill()
     }
   })
+
+  test('keeps following a file that is replaced, at once or later', async () => {
+    const file = join(dir, 'app.ndjson')
+    await write({ 'app.ndjson': line('INFO', '1') })
+    const { child, messages } = await start('logs', file, '-f', '--json')
+    let failed = ''
+    child.stderr.on('data', (data) => {
+      failed += data
+    })
+    try {
+      await vi.waitFor(() => expect(messages()).toEqual(['1']), 5000)
+      // Larger than the old one, which gets one more line and the start of another
+      await appendFile(file, `${line('INFO', '2')}{"level"`)
+      await rename(file, join(dir, 'app.1.ndjson'))
+      await write({ 'app.ndjson': line('INFO', '3') + line('INFO', '4') + line('INFO', '5') })
+      await vi.waitFor(() => expect(messages()).toEqual(['1', '2', '3', '4', '5']), 5000)
+
+      await rename(file, join(dir, 'app.2.ndjson'))
+      await new Promise((resolve) => setTimeout(resolve, 700))
+      await write({ 'app.ndjson': line('INFO', '6') })
+      await vi.waitFor(() => expect(messages().at(-1)).toBe('6'), 5000)
+      expect(messages()).toHaveLength(6)
+      expect(failed).toBe('')
+    } finally {
+      child.kill()
+    }
+  }, 15_000)
 
   test('reads the standard input', async () => {
     const { child, messages } = await start('logs', '-', '--level', 'info', '--json')

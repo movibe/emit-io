@@ -298,3 +298,53 @@ describe('pre-init buffer — consent and context', () => {
     expect(calls).toEqual(['init', ['a', 'alice'], ['b', undefined]])
   })
 })
+
+describe('pre-init buffer — consent revoked while init() runs', () => {
+  function setup(onCall: (call: string, emit: EmitIoStrategy) => void) {
+    const calls: string[] = []
+    const record = (call: string) => {
+      calls.push(call)
+      onCall(call, emit)
+    }
+    const emit: EmitIoStrategy = new EmitIoStrategy({
+      providers: [
+        {
+          name: 'p',
+          enabled: true,
+          init: () => record('init'),
+          event: (name) => record(name),
+          reset: () => record('reset'),
+        },
+      ],
+      emitAppOpenOnInit: false,
+      preInitBuffer: {},
+    })
+    for (const name of ['a', 'b']) emit.event(name as any)
+    emit.reset()
+    calls.length = 0
+    return { emit, calls }
+  }
+  const renew = (emit: EmitIoStrategy) => {
+    emit.setConsent({ analytics: false })
+    emit.setConsent({ analytics: true })
+  }
+
+  test('by a provider that starts', () => {
+    const { emit, calls } = setup((call, self) => {
+      if (call !== 'init') return
+      renew(self)
+      self.event('new' as any)
+    })
+    emit.init()
+    expect(calls).toEqual(['init', 'reset', 'new'])
+  })
+
+  test('by a replayed call', () => {
+    const { emit, calls } = setup((call, self) => {
+      if (call === 'a') renew(self)
+    })
+    emit.init()
+    emit.event('later' as any)
+    expect(calls).toEqual(['init', 'a', 'reset', 'later'])
+  })
+})

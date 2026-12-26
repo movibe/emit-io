@@ -330,6 +330,88 @@ describe('fetch by hand', () => {
     expect(await run(`${chunk()}\n\n`)).toEqual(['failed'])
   })
 
+  test('a chat stream with several choices ends when all have', async () => {
+    const run = async (n: number, chunks: unknown[]) => {
+      const results: AIRun[] = []
+      const text = chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('')
+      const { fetch } = createAI({
+        logger: createTestEmitter().emit,
+        onRun: (result) => results.push(result),
+        fetch: async () => new Response(text, { headers: { 'content-type': 'text/event-stream' } }),
+      })
+      const body = JSON.stringify({ model: 'gpt', n })
+      await (await fetch('https://x.example/v1/chat/completions', { method: 'POST', body })).text()
+      return results[0].status
+    }
+    const chunk = (index: number, reason: string | null) => ({
+      choices: [{ index, delta: { content: 'x' }, finish_reason: reason }],
+    })
+    expect(await run(2, [chunk(0, null), chunk(1, null), chunk(0, 'stop')])).toBe('failed')
+    expect(await run(2, [chunk(0, 'stop')])).toBe('failed')
+    expect(await run(2, [chunk(0, 'stop'), chunk(1, null), chunk(1, 'length')])).toBe('complete')
+  })
+
+  describe('a Request whose body stays open', () => {
+    /** A request that sends the start of its body and never ends it */
+    function open(signal?: AbortSignal, chunk = '{"model":"claude"') {
+      const body = new ReadableStream({
+        start: (controller) => controller.enqueue(new TextEncoder().encode(chunk)),
+      })
+      const init = { method: 'POST', body, signal, duplex: 'half' }
+      return new Request('https://x.example/v1/messages', init)
+    }
+    function create(baseFetch: typeof fetch) {
+      const results: AIRun[] = []
+      const logger = createTestEmitter().emit
+      const onRun = (run: AIRun) => void results.push(run)
+      return { fetch: createAI({ logger, onRun, fetch: baseFetch }).fetch, results }
+    }
+
+    test('is sent at once and can be aborted', async () => {
+      const abort = new AbortController()
+      const base = vi.fn(
+        (input: unknown) =>
+          new Promise<Response>((_, reject) => {
+            const { signal } = input as Request
+            signal.addEventListener('abort', () => reject(signal.reason))
+          }),
+      )
+      const { fetch, results } = create(base as unknown as typeof globalThis.fetch)
+      const response = fetch(open(abort.signal))
+      expect(base).toHaveBeenCalledOnce()
+      setTimeout(() => abort.abort(), 10)
+      await expect(response).rejects.toThrow(/abort/i)
+      expect(results).toMatchObject([{ status: 'aborted' }])
+    }, 2000)
+
+    test('does not hold an answer that comes early', async () => {
+      const base = async () => Response.json({ error: { message: 'no key' } }, { status: 401 })
+      const { fetch, results } = create(base)
+      expect((await fetch(open())).status).toBe(401)
+      expect(results).toMatchObject([{ status: 'failed', model: 'unknown' }])
+    }, 2000)
+
+    test('is not kept in memory without a limit', async () => {
+      let sent = 0
+      const megabyte = new Uint8Array(1024 * 1024).fill(97)
+      const body = new ReadableStream({
+        pull(controller) {
+          sent += 1
+          controller.enqueue(megabyte)
+        },
+      })
+      const init = { method: 'POST', body, duplex: 'half' }
+      const request = new Request('https://x.example/v1/messages', init)
+      const { fetch, results } = create(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        return Response.json(message)
+      })
+      expect((await fetch(request)).status).toBe(200)
+      expect(sent).toBeLessThan(40)
+      expect(results).toMatchObject([{ status: 'complete', model: 'unknown' }])
+    }, 5000)
+  })
+
   test('cancelling a proxied stream keeps the usage in the request', async () => {
     const { emit, transport: log } = createTestEmitter()
     const { fetch } = createAI({ logger: emit, prices: { claude: { input: 10, output: 50 } } })

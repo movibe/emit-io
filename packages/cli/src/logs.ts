@@ -71,49 +71,67 @@ export function formatLine({ level, msg, time, context = {}, error }: LogLine): 
 const POLL_MS = 300
 const CHUNK_BYTES = 1 << 20
 
-/** FileTransport deletes old files, and may do it between two reads. */
-async function openIfExists(path: string): Promise<FileHandle | undefined> {
+/** The newest file, unless it is missing: it may be deleted, or renamed before a new one is made. */
+async function openNewest(paths: string[]): Promise<FileHandle | undefined> {
   try {
-    return await open(path)
+    const newest = expandPaths(paths).at(-1)
+    return newest === undefined ? undefined : await open(newest)
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
     throw error
   }
 }
 
-/** Prints the newest file and what is added to it, then the file of the next day. Never returns. */
-async function follow(paths: string[], print: (line: string) => void, onCaughtUp: () => void) {
+async function isSameFile(a: FileHandle, b: FileHandle): Promise<boolean> {
+  const [first, second] = await Promise.all([a.stat({ bigint: true }), b.stat({ bigint: true })])
+  return first.ino === second.ino && first.dev === second.dev
+}
+
+/** Prints the lines of a file that were not read yet, each time it is called. */
+function createTail(file: FileHandle, print: (line: string) => void) {
   const chunk = Buffer.alloc(CHUNK_BYTES)
-  let current = expandPaths(paths).at(-1)
   let offset = 0
   let rest = Buffer.alloc(0)
-  while (true) {
-    // Before reading, so that the last lines of a file are read before moving on
-    const newest = expandPaths(paths).at(-1)
-    let bytesRead = 0
-    if (current !== undefined) {
-      const file = await openIfExists(current)
-      if (file) {
-        if ((await file.stat()).size < offset) offset = 0 // Truncated
-        bytesRead = (await file.read(chunk, 0, CHUNK_BYTES, offset)).bytesRead
-        await file.close()
-        offset += bytesRead
-      }
+  return async () => {
+    if ((await file.stat()).size < offset) {
+      // Truncated
+      offset = 0
+      rest = Buffer.alloc(0)
+    }
+    let bytesRead: number
+    do {
+      bytesRead = (await file.read(chunk, 0, CHUNK_BYTES, offset)).bytesRead
+      offset += bytesRead
       // Whole lines only, and as bytes: a read may end inside a character
       const data = Buffer.concat([rest, chunk.subarray(0, bytesRead)])
       const end = data.lastIndexOf('\n') + 1
       rest = data.subarray(end)
       for (const line of data.subarray(0, end).toString().split('\n')) print(line)
-    }
-    if (bytesRead === CHUNK_BYTES) continue
-    onCaughtUp()
-    if (newest === current) {
-      await new Promise((resolve) => setTimeout(resolve, POLL_MS))
-    } else {
+    } while (bytesRead === CHUNK_BYTES)
+  }
+}
+
+/**
+ * Prints the newest file and what is added to it, then the file of the next day or the one that
+ * takes its place. Never returns.
+ */
+async function follow(paths: string[], print: (line: string) => void, onCaughtUp: () => void) {
+  let current: FileHandle | undefined
+  let readNewLines = async () => {}
+  while (true) {
+    // Before reading, so that the last lines of a file are read before moving on. It stays open:
+    // it can be read after it was renamed, and no other file gets its number.
+    const newest = await openNewest(paths)
+    await readNewLines()
+    if (newest && !(current && (await isSameFile(current, newest)))) {
+      await current?.close()
       current = newest
-      offset = 0
-      rest = Buffer.alloc(0)
+      readNewLines = createTail(newest, print)
+      continue
     }
+    await newest?.close()
+    onCaughtUp()
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS))
   }
 }
 

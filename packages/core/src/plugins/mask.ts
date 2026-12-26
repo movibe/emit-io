@@ -1,5 +1,6 @@
+import { shallowCopy, toSerialized } from '../copy.js'
+import { ERROR_DETAILS } from '../error.js'
 import type { Plugin } from '../types.js'
-import { shallowCopy } from './redact.js'
 
 export type MaskOptions = {
   /** Mask email addresses, e.g. `a***@***.com` (default true) */
@@ -29,11 +30,15 @@ const SECRETS: Array<[pattern: RegExp, replacement: string]> = [
   ],
   [/\beyJ[\w-]{5,}\.eyJ[\w-]+\.[\w-]*/g, 'eyJ***'],
   [/(authorization["']?\s{0,4}[:=]\s{0,4}["']?Bearer +)[\w.~+/=-]{8,}/gi, '$1***'],
-  // Elsewhere a digit, or more letters in a row than any word has, tells a token from prose
-  [/\b(Bearer) +(?=[^\s"']{0,200}\d|[a-z]{24})[\w.~+/=-]{8,}/gi, '$1 ***'],
+  // Elsewhere a token is told from prose by a digit, by more letters in a row than any word has, or
+  // by going from lower to upper case three times
+  [
+    /\b([Bb]earer|BEARER) +(?=[^\s"']{0,200}\d|[A-Za-z]{24}|(?:[\w.~+/=-]{0,20}?[a-z][A-Z]){3})[\w.~+/=-]{8,}/g,
+    '$1 ***',
+  ],
   [/\b([rs]k_live_|gh[opsur]_|github_pat_|xox[abp]-|xapp-)[\w-]{16,}/g, '$1***'],
   [
-    /\b(sk-ant-|sk-proj-|sk-|npm_|AKIA|ASIA|AIza)(?=[\w-]{0,60}\d|[A-Za-z]{24}|[A-Z]{16}\b)[\w-]{16,}/g,
+    /\b(sk-ant-|sk-proj-|sk-|npm_|AKIA|ASIA|AIza)(?=[\w-]{0,60}\d|[A-Za-z]{24}|[A-Z]{16}\b|(?:[\w-]{0,20}?[a-z][A-Z]){3})[\w-]{16,}/g,
     '$1***',
   ],
   [/(:\/\/[^\s:/?#@]{0,200}):[^\s/?#@]{1,200}@/g, '$1:***@'],
@@ -42,7 +47,7 @@ const SECRETS: Array<[pattern: RegExp, replacement: string]> = [
 ]
 /** What any of the patterns above needs, to skip most strings with one scan */
 const SUSPECT =
-  /[@=]|eyJ|\d{4}|:\/\/|bearer |private key|sk-|k_live_|gh[opsur]_|github_pat_|npm_|xox|xapp-|AKIA|ASIA|AIza/i
+  /[@=]|eyJ|(?:\d[ -]?){13}\d|:\/\/|bearer |private key|sk-|k_live_|gh[opsur]_|github_pat_|npm_|xox|xapp-|AKIA|ASIA|AIza/i
 
 /** The checksum of card numbers. Order numbers and ids pass it only by chance. */
 function passesLuhn(number: string): boolean {
@@ -60,6 +65,7 @@ function passesLuhn(number: string): boolean {
 
 const maskCard = (match: string) =>
   passesLuhn(match) ? `****${match.replace(/\D/g, '').slice(-4)}` : match
+const maskCards = (text: string) => text.replace(CARD, maskCard).replace(LONG_CARD, maskCard)
 
 /**
  * Replaces credentials, card numbers and email addresses anywhere in an entry: message, context and
@@ -92,49 +98,52 @@ export function mask(options: MaskOptions = {}): Plugin {
     if (!SUSPECT.test(text)) return text
     let result = text
     for (const [pattern, replacement] of SECRETS) result = result.replace(pattern, replacement)
-    result = result.replace(CARD, maskCard).replace(LONG_CARD, maskCard)
+    result = maskCards(result)
     return email ? result.replace(EMAIL, '$1***@***$2') : result
   }
 
-  function maskField(key: string, value: unknown, ancestors: object[]): unknown {
-    if (!isSecretKey(key)) return maskValue(value, ancestors)
+  /**
+   * `seen` has the result for every object of the entry, so that a shared one is masked once. While
+   * an object is being masked it is '[Circular]': the copy of a cycle would lead back to the
+   * original values.
+   */
+  function maskField(key: string, value: unknown, seen: Map<object, unknown>): unknown {
+    if (!isSecretKey(key)) return maskValue(value, key, seen)
     return value == null || value === '' || typeof value === 'boolean' ? value : REDACTED
   }
 
   /** Copy-on-write: returns `value` itself when there is nothing to mask in it. */
-  function maskValue(value: unknown, ancestors: object[]): unknown {
+  function maskValue(value: unknown, key: string, seen: Map<object, unknown>): unknown {
     if (typeof value === 'string') return maskText(value)
-    if (typeof value === 'number') {
-      if (value < 1e13 || !Number.isSafeInteger(value)) return value
+    if (typeof value === 'number' || typeof value === 'bigint') {
+      if (value < 1e13 || (typeof value === 'number' && !Number.isSafeInteger(value))) return value
       const text = String(value)
-      const masked = text.replace(CARD, maskCard)
+      const masked = maskCards(text)
       return masked === text ? value : masked
     }
     if (typeof value !== 'object' || value === null) return value
     if (value instanceof Date || ArrayBuffer.isView(value)) return value
-    // The copy of a cycle would lead back to the original values
-    if (ancestors.includes(value)) return '[Circular]'
+    if (seen.has(value)) return seen.get(value)
 
-    ancestors.push(value)
-    const masked = maskObject(value, ancestors)
-    ancestors.pop()
+    seen.set(value, '[Circular]')
+    const json = toSerialized(value, key)
+    if (json !== value) {
+      const masked = maskValue(json, key, seen)
+      // Another key may get another answer
+      seen.delete(value)
+      return masked
+    }
+    const masked = value instanceof Error ? maskError(value, seen) : maskObject(value, seen)
+    seen.set(value, masked)
     return masked
   }
 
-  function maskObject(value: object, ancestors: object[]): unknown {
-    if (value instanceof Error) return maskError(value, ancestors)
-    if (typeof (value as { toJSON?: unknown }).toJSON === 'function') {
-      // What will be serialized, which may hide fields on purpose
-      const json = (value as { toJSON(): unknown }).toJSON()
-      if (json !== value) return maskValue(json, ancestors)
-    }
-
+  function maskObject(value: object, seen: Map<object, unknown>): unknown {
+    const mask = Array.isArray(value) ? maskItem : maskField
     let copy: any
     for (const key of Object.keys(value)) {
       const current = (value as Record<string, unknown>)[key]
-      const masked = Array.isArray(value)
-        ? maskValue(current, ancestors)
-        : maskField(key, current, ancestors)
+      const masked = mask(key, current, seen)
       if (masked === current) continue
       copy ??= shallowCopy(value)
       copy[key] = masked
@@ -142,11 +151,14 @@ export function mask(options: MaskOptions = {}): Plugin {
     return copy ?? value
   }
 
-  function maskError(error: Error, ancestors: object[]): Error {
+  const maskItem: typeof maskField = (key, value, seen) => maskValue(value, key, seen)
+
+  function maskError(error: Error, seen: Map<object, unknown>): Error {
     let copy: any
-    for (const key of new Set(['message', 'stack', 'cause', ...Object.keys(error)])) {
+    const keys = ['message', 'stack', 'cause', ...ERROR_DETAILS, ...Object.keys(error)]
+    for (const key of new Set(keys)) {
       const current = (error as unknown as Record<string, unknown>)[key]
-      const masked = maskField(key, current, ancestors)
+      const masked = maskField(key, current, seen)
       if (masked === current) continue
       copy ??= shallowCopy(error)
       copy[key] = masked
@@ -155,9 +167,10 @@ export function mask(options: MaskOptions = {}): Plugin {
   }
 
   return (entry) => {
+    const seen = new Map<object, unknown>()
     const message = maskText(entry.message)
-    const context = maskValue(entry.context, []) as typeof entry.context
-    const error = entry.error && maskError(entry.error, [entry.error])
+    const context = maskValue(entry.context, 'context', seen) as typeof entry.context
+    const error = entry.error && (maskValue(entry.error, 'error', seen) as Error)
     if (message === entry.message && context === entry.context && error === entry.error) {
       return entry
     }

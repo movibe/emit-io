@@ -15,6 +15,7 @@ const getProvider = (host: string): string =>
 type ModelRequest = { model?: unknown; messages?: unknown; input?: unknown } & {
   system?: unknown
   instructions?: unknown
+  n?: unknown
 }
 
 function parseJson(text: unknown): any {
@@ -31,15 +32,58 @@ function parseUrl(url: string): URL | undefined {
   return URL.canParse(url) ? new URL(url) : undefined
 }
 
-/** The JSON body of the request, which is still sent as it is */
-async function readRequest(input: unknown, init: RequestInit | undefined): Promise<ModelRequest> {
-  if (init?.body != null || !(input instanceof Request)) return parseJson(init?.body) ?? {}
+/** The largest request that Anthropic accepts */
+const MAX_BODY_BYTES = 32 * 1024 * 1024
+/** For what was sent when the answer came, but not read yet */
+const BODY_GRACE_MS = 50
+
+/** Reads a copy of the body up to `stop()`, while the request itself is being sent. */
+function copyBody(request: Request): { text: Promise<string>; stop: () => void } {
+  const copy = request.clone()
+  // React Native has no streams
+  if (!copy.body) return { text: copy.text(), stop: () => {} }
+
+  const reader = copy.body.getReader()
+  const stop = () => void reader.cancel().catch(() => {})
+  const read = async () => {
+    const decoder = new TextDecoder()
+    let text = ''
+    let size = 0
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) return text
+      size += value.byteLength
+      if (size > MAX_BODY_BYTES) {
+        stop()
+        return ''
+      }
+      text += decoder.decode(value, { stream: true })
+    }
+  }
+  return { text: read(), stop }
+}
+
+/**
+ * Sends the request and reads its JSON body, without holding the one for the other: a body may take
+ * long, or never end.
+ */
+async function sendAndRead(
+  send: () => Promise<Response>,
+  input: unknown,
+  init: RequestInit | undefined,
+): Promise<{ sending: Promise<Response>; request: ModelRequest }> {
+  let body: unknown = init?.body
+  let copy: ReturnType<typeof copyBody> | undefined
   try {
-    return parseJson(await input.clone().text()) ?? {}
+    if (body == null && input instanceof Request) copy = copyBody(input)
   } catch {
     // Already used: fetch() rejects it
-    return {}
   }
+  const sending = send()
+  const stop = () => copy && setTimeout(copy.stop, BODY_GRACE_MS)
+  sending.then(stop, stop)
+  if (copy) body = await copy.text.catch(() => undefined)
+  return { sending, request: parseJson(body) ?? {} }
 }
 
 function report(
@@ -79,6 +123,7 @@ function observeStream(
   format: Format,
   run: RunRecorder,
   startedAt: number,
+  choices: number,
   signal: AbortSignal | null | undefined,
 ): Response {
   const answer: Answer = { tools: [], text: '' }
@@ -96,7 +141,9 @@ function observeStream(
   })
   const observed = new Response(response.body?.pipeThrough(tap), response)
   return whenResponseEnds(observed, ({ aborted, error }) => {
-    const isPartial = answer.finishReason === undefined && !hasEndMarker
+    const { finishReason, finishedChoices } = answer
+    const isFinished = finishReason !== undefined && (finishedChoices?.size ?? choices) >= choices
+    const isPartial = !isFinished && !hasEndMarker
     // The clients stop reading, which cancels the stream, after an error event or the last event
     if (answer.error !== undefined || !isPartial) {
       report(run, answer, { isPartial, timeToFirstChunkMs })
@@ -121,12 +168,12 @@ export function createFetch(
   baseFetch: typeof fetch | undefined,
 ): typeof fetch {
   return async (input, init) => {
-    const send = () => (baseFetch ?? globalThis.fetch)(input, init)
+    const send = async () => (baseFetch ?? globalThis.fetch)(input, init)
     const url = parseUrl(input instanceof Request ? input.url : String(input))
     const format = url && getFormat(url.pathname)
     if (!format) return send()
 
-    const request = await readRequest(input, init)
+    const { sending, request } = await sendAndRead(send, input, init)
     const { messages = request.input, system = request.instructions } = request
     const run = startRun({
       operation: format.operation,
@@ -139,7 +186,7 @@ export function createFetch(
 
     let response: Response
     try {
-      response = await send()
+      response = await sending
     } catch (error) {
       if (signal?.aborted) run.abort()
       else run.fail(error)
@@ -147,7 +194,8 @@ export function createFetch(
     }
 
     if (response.ok && response.headers.get('content-type')?.startsWith('text/event-stream')) {
-      return observeStream(response, format, run, startedAt, signal)
+      const choices = typeof request.n === 'number' ? request.n : 1
+      return observeStream(response, format, run, startedAt, choices, signal)
     }
 
     try {

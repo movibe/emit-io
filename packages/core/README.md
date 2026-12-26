@@ -176,7 +176,7 @@ new EmitIoStrategy({ mask: { email: false, keys: ['cpf'] } }) // keep emails, al
 new EmitIoStrategy({ mask: false })
 ```
 
-It is a safety net that knows common formats, not a guarantee. Analytics payloads are left as they are: use `redact` for them.
+It is a safety net that knows common formats, not a guarantee: a token of only small letters and dashes, for example, looks like words and stays, unless its key or an `Authorization:` before it gives it away. Analytics payloads are left as they are: use `redact` for them.
 
 ### Built-in plugins
 
@@ -326,7 +326,7 @@ emit.setConsent({ analytics: false })   // block events/identify/screen/logFeatu
 emit.setConsent({ analytics: true })    // re-enable after user consent
 // Both default to true. Calls made while consent is denied are dropped, not sent later.
 // Consent is shared with parent and child loggers, and checked again when the pre-init buffer is
-// replayed: revoking it before init() discards the buffered events.
+// replayed: revoking it before or during init() discards the buffered events.
 // errors: false → transport still receives the entry; providers do not
 ```
 

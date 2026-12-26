@@ -139,6 +139,7 @@ describe('OTelTransport', () => {
         mixed: [1, 'a'],
         objects: [{ id: 1n }],
         circular,
+        keyed: { toJSON: (key: string) => ({ key }) },
         failure,
         throwing: {
           get value() {
@@ -148,6 +149,7 @@ describe('OTelTransport', () => {
       },
     })
     expect(emitted()[0].attributes).toEqual({
+      keyed: { key: 'keyed' },
       text: 'a',
       tags: ['a', 'b'],
       big: '10',

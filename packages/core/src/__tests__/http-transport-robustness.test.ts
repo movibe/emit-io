@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { HTTPTransport, type HTTPTransportOptions } from '../http-transport.js'
-import { createError, EmitError, EmitIoStrategy } from '../index.js'
+import { createError, EmitError, EmitIoStrategy, redact } from '../index.js'
 import type { LogEntry } from '../types.js'
 import { LogLevel } from '../types.js'
 
@@ -445,3 +445,81 @@ test('a fetch that never settles is given up, reported, and does not hold flush(
   expect(onError.mock.calls[0][1]).toMatchObject([{ message: 'a' }])
   await transport.close()
 }, 2000)
+
+describe('buffered entries', () => {
+  /** What the transport hands to its serializer after `change` ran */
+  async function buffer(extra: Partial<LogEntry>, change = () => {}): Promise<LogEntry> {
+    let entries: LogEntry[] = []
+    const fetch = vi.fn(async () => new Response())
+    const serializer = (batch: LogEntry[]) => {
+      entries = batch
+      return ''
+    }
+    const transport = create({ fetch, serializer })
+    transport.log(entry('a', extra))
+    change()
+    await transport.close()
+    return entries[0]
+  }
+
+  test('empty objects and binary data do not change either', async () => {
+    class User {}
+    const user: Record<string, unknown> = {}
+    const instance = new User()
+    const bytes = new Uint8Array([1, 2])
+    const binary = Buffer.from('ab')
+    const context = { user, instance, bytes, binary, list: [] as string[] }
+    const { context: sent } = await buffer({ context }, () => {
+      user.password = 'secret'
+      Object.assign(instance, { password: 'secret' })
+      bytes[0] = 9
+      binary[0] = 9
+      context.list.push('secret')
+    })
+    expect(sent).toEqual({
+      user: {},
+      instance: {},
+      bytes: new Uint8Array([1, 2]),
+      binary: Buffer.from('ab'),
+      list: [],
+    })
+  })
+
+  test('objects that share others are copied once', async () => {
+    let shared: Record<string, unknown> = { leaf: true }
+    for (let i = 0; i < 23; i++) shared = { left: shared, right: shared }
+    const startedAt = performance.now()
+    const sent = (await buffer({ context: { shared } })).context?.shared as typeof shared
+    // Not toBe(): when it fails it compares every path
+    expect(sent === shared).toBe(false)
+    expect(sent.left === sent.right).toBe(true)
+    expect(performance.now() - startedAt).toBeLessThan(500)
+  })
+
+  test('toJSON gets its key', async () => {
+    const value = { toJSON: (key: string) => ({ key }) }
+    const { context } = await buffer({ context: { user: value, list: [0, value] } })
+    expect(context).toEqual({ user: { key: 'user' }, list: [0, { key: '1' }] })
+  })
+})
+
+test('a DOMException keeps its details, and its context', async () => {
+  const fetchMock = vi.fn(async (_url: unknown, _init: RequestInit) => new Response())
+  const transport = create({ fetch: fetchMock as unknown as typeof fetch })
+  for (const plugins of [[], [redact({ paths: ['err.x'] })]]) {
+    const emit = new EmitIoStrategy({ transports: [transport], plugins })
+    const err = new DOMException('aborted for ana@example.com', 'AbortError')
+    emit.error('cancelled', { requestId: 'r1', err })
+  }
+  await transport.close()
+  const { entries } = JSON.parse(fetchMock.mock.calls[0][1].body as string)
+  for (const { context, error } of entries) {
+    expect(context).toEqual({ requestId: 'r1' })
+    expect(error).toMatchObject({
+      name: 'AbortError',
+      message: 'aborted for a***@***.com',
+      code: 20,
+    })
+  }
+  expect(entries).toHaveLength(2)
+})

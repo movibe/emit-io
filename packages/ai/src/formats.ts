@@ -5,6 +5,8 @@ export type Answer = {
   id?: string
   model?: string
   finishReason?: string
+  /** The choices of a chat stream that have a finish reason */
+  finishedChoices?: Set<number>
   usage?: AIUsage
   tools: string[]
   text: string
@@ -154,8 +156,12 @@ const openAIChat: Format = {
     // In a chunk of its own, and only with `stream_options: { include_usage: true }`
     readOpenAIUsage(event.usage, answer)
     let hasOutput = false
-    for (const { delta, finish_reason: reason } of event.choices ?? []) {
-      answer.finishReason ??= reason ?? undefined
+    for (const { index = 0, delta, finish_reason: reason } of event.choices ?? []) {
+      if (reason) {
+        answer.finishReason ??= reason
+        answer.finishedChoices ??= new Set()
+        answer.finishedChoices.add(index)
+      }
       answer.text += delta?.content ?? ''
       for (const call of delta?.tool_calls ?? []) {
         // Only the first chunk of a call has its name

@@ -1,5 +1,5 @@
+import { shallowCopy, toSerialized } from './copy.js'
 import { getErrorDetails } from './error.js'
-import { shallowCopy } from './plugins/redact.js'
 import type { LogEntry } from './types.js'
 
 /**
@@ -56,33 +56,42 @@ export function safeStringify(value: unknown): string {
   })
 }
 
-function snapshot(value: unknown, ancestors: object[]): unknown {
-  if (typeof value !== 'object' || value === null || ArrayBuffer.isView(value)) return value
-  if (value instanceof Date) return new Date(value)
-  if (ancestors.includes(value)) return '[Circular]'
-  ancestors.push(value)
-  const copy = snapshotObject(value, ancestors)
-  ancestors.pop()
+/**
+ * `seen` has the copy of every object of the entry, so that a shared one is copied once. While an
+ * object is being copied it is '[Circular]'.
+ */
+function snapshot(value: unknown, key: string, seen: Map<object, unknown>): unknown {
+  if (typeof value !== 'object' || value === null) return value
+  if (seen.has(value)) return seen.get(value)
+  seen.set(value, '[Circular]')
+  const copy = snapshotObject(value, key, seen)
+  // For another key toJSON() may have another answer
+  if (typeof (value as { toJSON?: unknown }).toJSON === 'function') seen.delete(value)
+  else seen.set(value, copy)
   return copy
 }
 
-function snapshotObject(value: object, ancestors: object[]): unknown {
-  if (Array.isArray(value)) return value.map((item) => snapshot(item, ancestors))
+function snapshotObject(value: object, key: string, seen: Map<object, unknown>): unknown {
+  if (value instanceof Date) return new Date(value)
   if (value instanceof Error) {
     // Its other fields may lead to sockets and whole requests, and are not serialized
     const copy = shallowCopy(value)
-    copy.cause = snapshot(value.cause, ancestors)
+    copy.cause = snapshot(value.cause, 'cause', seen)
     return copy
   }
-  if (typeof (value as { toJSON?: unknown }).toJSON === 'function') {
-    const json = (value as { toJSON(): unknown }).toJSON()
-    if (json !== value) return snapshot(json, ancestors)
+  if (ArrayBuffer.isView(value)) {
+    // Every typed array has this method. The one of Buffer would share the memory.
+    return value instanceof DataView ? value : Uint8Array.prototype.slice.call(value)
   }
+  const json = toSerialized(value, key)
+  if (json !== value) return snapshot(json, key, seen)
   const keys = Object.keys(value)
-  // Such as a Map: a serializer may know what to do with it
-  if (keys.length === 0) return value
+  if (keys.length === 0 && !Array.isArray(value)) {
+    // A Map and the like have no content in the JSON, but a serializer may know what to do with them
+    return Object.prototype.toString.call(value) === '[object Object]' ? {} : value
+  }
   const copy = shallowCopy(value)
-  for (const key of keys) if (key in copy) copy[key] = snapshot(copy[key], ancestors)
+  for (const name of keys) if (name in copy) copy[name] = snapshot(copy[name], name, seen)
   return copy
 }
 
@@ -91,11 +100,12 @@ function snapshotObject(value: object, ancestors: object[]): unknown {
  * in the meantime, after they were masked.
  */
 export function snapshotEntry(entry: LogEntry): LogEntry {
+  const seen = new Map<object, unknown>()
   try {
     return {
       ...entry,
-      context: snapshot(entry.context, []) as LogEntry['context'],
-      error: snapshot(entry.error, []) as LogEntry['error'],
+      context: snapshot(entry.context, 'context', seen) as LogEntry['context'],
+      error: snapshot(entry.error, 'error', seen) as LogEntry['error'],
     }
   } catch {
     // A throwing getter or toJSON: the serializers have an answer to that
