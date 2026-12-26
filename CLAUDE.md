@@ -39,6 +39,12 @@ All packages use vitest. Run from repo root.
 
 `site/` is the landing page, in English and Portuguese (`site/copy.mjs` has both; change them together).
 `bun run site` writes `site/dist`. The code shown on it lives in `site/snippets/`.
+The guides are in `site/guides.mjs`, also in both languages. `llms.txt`, `llms-full.txt` and `sitemap.xml` are generated.
+
+## For coding agents
+
+`plugins/emit-io/skills/emit-io/SKILL.md` is the public skill (Claude Code plugin and `npx skills add`), and `context7.json` has the rules of Context7.
+When the public API changes, update both and raise `version` in `plugins/emit-io/.claude-plugin/plugin.json`. Check with `claude plugin validate plugins/emit-io --profile directory --strict`.
 
 ## Lint
 

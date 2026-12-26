@@ -1,152 +1,17 @@
 ---
-name: emit-logger
-description: Use when a user asks about installing, configuring, or using emit-io-core in any project — Node, React, React Native, Next.js, Fastify, Hono, Express, NestJS, Cloudflare Workers — or logging LLM calls (tokens, cost) of the AI SDK, Anthropic or OpenAI. Also use when working on the monorepo itself (adding features, fixing bugs, running benchmarks, modifying any package under packages/)
+name: emit-io-monorepo
+description: Use when working on the emit-io monorepo itself — adding features, fixing bugs, running benchmarks, or modifying any package under packages/
+metadata:
+  internal: true
 ---
 
-# emit-io-core
+# emit-io monorepo
 
 ## Overview
 
 Universal logging + analytics for TypeScript — Node, browser, edge, React Native. Published as [`emit-io-core`](https://www.npmjs.com/package/emit-io-core) on npm. Dual-purpose architecture: **analytics** (event/screen/identify dispatched to providers like PostHog) and **observability** (debug/info/warn/error/fatal piped through transports to console, JSON, HTTP, or OTel). `captureError()` feeds both; the other methods belong to one of them.
 
-## Project Detection & Installation
-
-When a user asks to install or use the logger, first identify the project type then recommend the correct packages.
-
-### Detection Heuristics
-
-| Signal | Project Type | Install |
-|---|---|---|
-| `package.json` has `next` | Next.js | `emit-io-core` + `emit-io-next` |
-| `package.json` has `next` + `react` | Next.js App Router | `emit-io-core` + `emit-io-next` + `emit-io-react` |
-| `package.json` has `react` + `react-dom`, no `next` | React SPA | `emit-io-core` + `emit-io-react` |
-| `package.json` has `react-native` | React Native | `emit-io-core` + `emit-io-react-native` |
-| `package.json` has `fastify` | Fastify | `emit-io-core` + `emit-io-fastify` |
-| `package.json` has `hono` | Hono | `emit-io-core` + `emit-io-hono` |
-| `package.json` has `@nestjs/core` | NestJS (any HTTP adapter) | `emit-io-core` + `emit-io-nestjs` |
-| `package.json` has `express`, no `@nestjs/core` | Express | `emit-io-core` + `emit-io-express` |
-| `package.json` has `wrangler` or `@cloudflare/workers` | Cloudflare Worker | `emit-io-core` + `emit-io-hono` (if using Hono) or `emit-io-core` with `instrumentFetch` |
-| `package.json` has `@opentelemetry/api` | OTel-instrumented | `emit-io-core` + `emit-io-otel` |
-| `package.json` has `ai`, `@anthropic-ai/sdk` or `openai` | Calls LLMs | add `emit-io-ai` to the packages above |
-| `tsconfig.json` exists, no framework | Plain Node/TS | `emit-io-core` |
-| `package.json` has `vite`, `esbuild`, or `webpack` + `react` | React SPA (bundler) | `emit-io-core` + `emit-io-react` |
-
-### Detection Flow
-
-```
-1. Read user's package.json to identify framework
-2. Also check for tsconfig.json, vite.config.*, next.config.*
-3. Cross-reference with the heuristic table above
-4. Recommend install commands (always include emit-io-core as base)
-5. Show the minimal setup code snippet for that project type (see snippets below)
-6. If user also mentions analytics providers (PostHog, Sentry, etc.) or OTel, layer those on top
-```
-
-### Setup Snippets by Project Type
-
-**Node / plain TypeScript:**
-```typescript
-import { EmitIoStrategy, ConsoleTransport, LogLevelEnum } from 'emit-io-core'
-const emit = new EmitIoStrategy({
-  transports: [new ConsoleTransport({ minLevel: LogLevelEnum.INFO })],
-})
-emit.info('started', { port: 3000 })
-```
-
-**Next.js App Router:**
-```typescript
-// lib/emit.ts
-import { EmitIoStrategy, ConsoleTransport, LogLevelEnum } from 'emit-io-core'
-export const emit = new EmitIoStrategy({
-  transports: [new ConsoleTransport({ minLevel: LogLevelEnum.INFO })],
-})
-
-// middleware.ts (Next.js 16: proxy.ts, exported as `proxy`)
-import { NextResponse } from 'next/server'
-import { withLogger } from 'emit-io-next'
-import { emit } from './lib/emit'
-export const middleware = withLogger(async () => NextResponse.next(), { logger: emit, trackPageviews: true })
-
-// instrumentation.ts
-import { createOnRequestError } from 'emit-io-next'
-import { emit } from './lib/emit'
-export const onRequestError = createOnRequestError({ logger: emit })
-```
-
-**Next.js + React (hybrid — logger in middleware + context in client):**
-```typescript
-// middleware.ts — server-side logging via emit-io-next
-// app/layout.tsx — wrap with <AnalyticsProvider client={emit}> from emit-io-react
-```
-
-**React SPA:**
-```tsx
-import { AnalyticsProvider, useAnalytics, usePageTracking } from 'emit-io-react'
-function App() {
-  return <AnalyticsProvider client={emit} autoTrack><Routes /></AnalyticsProvider>
-}
-```
-
-**React Native:**
-```tsx
-import { AnalyticsProvider, useAnalytics, useScreenTracking } from 'emit-io-react-native'
-export default function App() {
-  return <AnalyticsProvider client={emit} trackAppState><RootStack /></AnalyticsProvider>
-}
-```
-
-**Fastify:**
-```typescript
-import { loggerPlugin } from 'emit-io-fastify'
-app.register(loggerPlugin, { logger: emit })
-// request.log_.info('handling') — child logger with requestId auto-bound
-```
-
-**Hono:**
-```typescript
-import { loggerMiddleware } from 'emit-io-hono'
-app.use('*', loggerMiddleware({ logger: emit }))
-// c.get('logger').info('handling')
-```
-
-**Express:**
-```typescript
-import { errorMiddleware, loggerMiddleware } from 'emit-io-express'
-app.use(loggerMiddleware({ logger: emit }))   // before the routes; req.log_.info('handling')
-app.use(errorMiddleware({ logger: emit }))    // after the routes
-```
-
-**NestJS:**
-```typescript
-import { EmitIoLogger, EmitIoModule } from 'emit-io-nestjs'
-// AppModule: imports: [EmitIoModule.forRoot({ logger: emit })]
-const app = await NestFactory.create(AppModule, { bufferLogs: true })
-app.useLogger(app.get(EmitIoLogger))
-```
-
-**Fetch handler (Workers, Bun, Deno):**
-```typescript
-import { instrumentFetch } from 'emit-io-core'
-export default { fetch: instrumentFetch(async () => new Response('ok'), { logger: emit }) }
-// Workers need the nodejs_compat flag for the request context of the base logger
-```
-
-**AI (tokens, cost, tools):**
-```typescript
-import { createAI } from 'emit-io-ai'
-const ai = createAI({ logger: emit, prices: { 'my-model': { input: 3, output: 15 } } }) // USD per 1M tokens
-registerTelemetry(ai.telemetry)        // AI SDK 7, once at startup
-new Anthropic({ fetch: ai.fetch })     // or the Anthropic / OpenAI SDKs; never both on the same calls
-```
-
-**OTel:**
-```typescript
-import { OTelTransport, OTelProvider } from 'emit-io-otel'
-new EmitIoStrategy({
-  transports: [new OTelTransport()],  // logs → LogRecords
-  providers: [new OTelProvider()],    // events → spans
-})
-```
+To install or use the library in another project, follow the public skill, [`plugins/emit-io/skills/emit-io/SKILL.md`](../../../plugins/emit-io/skills/emit-io/SKILL.md). Update it when the public API changes.
 
 ## Dual-Purpose Architecture
 
