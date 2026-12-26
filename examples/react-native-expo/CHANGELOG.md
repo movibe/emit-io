@@ -1,5 +1,14 @@
 # logger-rn-example
 
+## 1.0.3
+
+### Patch Changes
+
+- Updated dependencies [[`722d001`](https://github.com/movibe/emit-io/commit/722d0015a9837666a5d67d5265f00914b516096a)]:
+  - emit-io-core@4.0.0
+  - emit-io-react-native@4.0.0
+  - emit-io-destinations@4.0.0
+
 ## 1.0.2
 
 ### Patch Changes
