@@ -1,6 +1,6 @@
 {
   "name": "emit-io-codegen",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "CLI code generator for emit-io — define events in YAML, get typed TypeScript tracker",
   "type": "module",
   "bin": {
