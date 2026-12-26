@@ -1,0 +1,13 @@
+{
+  "name": "emit-io",
+  "description": "Logging, product events and error tracking for TypeScript with emit-io",
+  "owner": { "name": "movibe", "url": "https://github.com/movibe" },
+  "plugins": [
+    {
+      "name": "emit-io",
+      "source": "./plugins/emit-io",
+      "description": "Add structured logs, product events, error tracking and LLM cost logging to a TypeScript project with emit-io",
+      "category": "development"
+    }
+  ]
+}

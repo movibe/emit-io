@@ -1,0 +1,11 @@
+{
+  "name": "emit-io",
+  "displayName": "emit-io",
+  "version": "1.0.0",
+  "description": "Add structured logs, product events, error tracking and LLM cost logging to a TypeScript project with emit-io",
+  "author": { "name": "movibe", "url": "https://github.com/movibe" },
+  "homepage": "https://movibe.github.io/emit-io/",
+  "repository": "https://github.com/movibe/emit-io",
+  "license": "MIT",
+  "keywords": ["logging", "analytics", "error-tracking", "observability", "typescript", "nextjs", "react-native"]
+}

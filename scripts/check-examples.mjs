@@ -53,11 +53,12 @@ try {
   const tarballs = Object.fromEntries(packed)
 
   // Module augmentations are global to a program, so the snippet that declares one is checked alone
-  const snippets = [examples, join(root, 'site/snippets')].flatMap((dir) =>
-    readdirSync(dir)
-      .filter((file) => /\.tsx?$/.test(file))
-      .map((file) => join(dir, file)),
-  )
+  const snippets = [
+    ...readdirSync(examples).map((file) => join(examples, file)),
+    ...readdirSync(join(root, 'site/snippets'), { recursive: true }).map((file) =>
+      join(root, 'site/snippets', file),
+    ),
+  ].filter((file) => /\.tsx?$/.test(file))
   const augments = (file) => /^declare module/m.test(readFileSync(file, 'utf8'))
   const coreExample = join(root, 'packages/core/examples/node-js/index.ts')
   const expoApp = join(examples, 'react-native-expo')

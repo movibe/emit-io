@@ -1,0 +1,17 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "emit-io",
+  "description": "TypeScript library with one typed API for logs, product events and errors, in Node.js, Cloudflare Workers, the browser and React Native",
+  "folders": ["packages", "examples", "docs", "plugins"],
+  "excludeFolders": ["**/node_modules", "**/dist", "**/coverage", "**/__tests__"],
+  "excludeFiles": ["CHANGELOG.md", "CLAUDE.md", "AGENTS.md", "CONTRIBUTING.md", "MIGRATION_v2_to_v3.md"],
+  "rules": [
+    "The main package is emit-io-core. Keep all emit-io-* packages on the same version.",
+    "emit.error() only writes a log. Use emit.captureError(feature, name, critical, error) for an issue in an error tracker such as Sentry.",
+    "On a server, an event belongs to the userId of the request context: use runWithContext({ userId }, fn), not setUser().",
+    "On Cloudflare Workers and serverless hosts, call emit.flush() before the runtime stops, for example with ctx.waitUntil() or after() of Next.js.",
+    "Do not use transports that need a key, such as AxiomTransport or DatadogTransport, in a browser or a mobile app. Use HTTPTransport to your own server.",
+    "Secrets are masked in log entries but not in analytics events. Use the redact plugin for events.",
+    "For logs only in Node.js with the highest throughput, pino is a better fit."
+  ]
+}

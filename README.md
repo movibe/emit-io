@@ -78,6 +78,8 @@ New here? Start with the [quick start](#quick-start) or the [comparison with oth
 - [Benchmarks](#benchmarks)
 - [Command line](#command-line)
 - [Migration](#migration)
+- [Guides](#guides)
+- [Use It with a Coding Agent](#use-it-with-a-coding-agent)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -829,13 +831,37 @@ See [`emit-io-cli`](./packages/cli).
 + declare module 'emit-io-core' { interface EventRegistry { ... } }
 ```
 
+## Guides
+
+- [pino vs emit-io: which one to use](https://movibe.github.io/emit-io/guides/pino-vs-emit-io/)
+- [A winston alternative for TypeScript](https://movibe.github.io/emit-io/guides/winston-alternative-typescript/)
+- [Send to PostHog and Sentry with one API](https://movibe.github.io/emit-io/guides/posthog-and-sentry-one-api/)
+- [Structured logging and analytics in Next.js](https://movibe.github.io/emit-io/guides/nextjs-structured-logging/)
+- [Track LLM token cost in TypeScript](https://movibe.github.io/emit-io/guides/llm-cost-tracking-typescript/)
+- [Logging and analytics in React Native](https://movibe.github.io/emit-io/guides/react-native-logging-analytics/)
+
+## Use It with a Coding Agent
+
+Teach your agent to install and use emit-io. For Claude Code:
+
+```bash
+claude plugin marketplace add movibe/emit-io
+claude plugin install emit-io@emit-io
+```
+
+For Codex, Cursor and others:
+
+```bash
+npx skills add movibe/emit-io
+```
+
+Agents can also read [llms.txt](https://movibe.github.io/emit-io/llms.txt), or [all the documentation in one file](https://movibe.github.io/emit-io/llms-full.txt).
+
 ## Contributing
 
 PRs welcome. Run `bun install && bun run test` from the repo root.
 
-### AI-Assisted Development
-
-This repo includes a [Claude Code skill](./.claude/skills/logger/SKILL.md) with project conventions, build patterns, and common workflows. It's auto-discovered when working in this directory — no setup needed. Just clone and open.
+The repository has a [skill for coding agents](./.claude/skills/logger/SKILL.md) with the conventions, build patterns and common workflows. Claude Code finds it by itself in this directory.
 
 ## License
 

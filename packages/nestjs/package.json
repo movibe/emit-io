@@ -67,12 +67,14 @@
     "analytics",
     "typescript",
     "observability",
-    "emit-io"
+    "emit-io",
+    "logger",
+    "structured-logging"
   ],
   "bugs": {
     "url": "https://github.com/movibe/emit-io/issues"
   },
-  "homepage": "https://github.com/movibe/emit-io#readme",
+  "homepage": "https://movibe.github.io/emit-io/",
   "author": "Movibe",
   "license": "MIT"
 }
