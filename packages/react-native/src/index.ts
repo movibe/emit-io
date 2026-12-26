@@ -9,7 +9,6 @@ export {
 } from './hooks.js'
 export {
   useExpoRouterTracking,
-  useNavigationAnalytics,
   useNavigationTracking,
 } from './navigation.js'
 export { AnalyticsProvider } from './provider.js'

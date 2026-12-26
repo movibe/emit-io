@@ -2,7 +2,7 @@
 
 ## TL;DR
 
-Bun workspace monorepo. 11 packages published as `emit-io-*` (no `@` scope). Core class is `EmitIoStrategy` (was `LoggerStrategy`). Zero runtime deps in core. Build uses `bun build` for core/codegen and `esbuild --bundle` for all other packages. Test with vitest (not bun test).
+Bun workspace monorepo. 14 packages published as `emit-io-*` (no `@` scope). Core class is `EmitIoStrategy`. Zero runtime deps in core. Build uses `bun build` for core/codegen and `esbuild --bundle` for all other packages. Test with vitest (not bun test).
 
 ## Commands
 
@@ -30,21 +30,17 @@ bun run --filter emit-io-react build:all
 
 ### Package names (npm)
 
-No `@` scope: `emit-io-core`, `emit-io-react`, `emit-io-react-native`, `emit-io-next`, `emit-io-fastify`, `emit-io-hono`, `emit-io-otel`, `emit-io-codegen`, `emit-io-nestjs`, `emit-io-express`, `emit-io-ai`.
+No `@` scope: `emit-io-core`, `emit-io-react`, `emit-io-react-native`, `emit-io-next`, `emit-io-fastify`, `emit-io-hono`, `emit-io-otel`, `emit-io-codegen`, `emit-io-nestjs`, `emit-io-express`, `emit-io-ai`, `emit-io-web`, `emit-io-destinations`, `emit-io-cli`.
 
 ### Key types (packages/core/src/types.ts)
 
-- `EmitIoStrategy` — main class (generics: TLogTags, TNetworkTags, TUser, TBeginCheckout, TPurchase, TEvent)
-- `EmitIoStrategyConfig` — constructor config (was `LoggerConfig`)
+- `EmitIoStrategy` — main class (generics: TEvent, TUser)
+- `EmitIoStrategyConfig` — constructor config
 - `Transport` — interface with `name`, `minLevel`, `enabled?: boolean`, `log()`, `flush?()`, `close?()`
 - `AnalyticsProvider` — interface with `name`, `enabled: boolean`, `event()`, `identify()`, `screen()`, `error()`
 - `Plugin` — `(entry: LogEntry) => LogEntry | null`, with an optional `events: true` property to also run on analytics payloads
 - `LogEntry` — `{ level, message, timestamp, context?, error? }`
 - `LogLevel` — enum: DEBUG=0, INFO=1, WARN=2, ERROR=3, FATAL=4
-
-### Deprecated types — DO NOT RENAME
-
-`LoggerStrategyType`, `LoggerStrategyConstructor` are legacy exports. They exist in source and tests under their original names. Do not rename them.
 
 ### Framework package names — DO NOT RENAME
 
@@ -64,6 +60,9 @@ packages/otel/          → 2 bundles (Node ESM/CJS) — esbuild --bundle
 packages/nestjs/        → 2 bundles (Node ESM/CJS) — esbuild --bundle --keep-names
 packages/express/       → 2 bundles (Node ESM/CJS) — esbuild --bundle
 packages/ai/            → 2 bundles (ESM/CJS, platform neutral) — esbuild --bundle
+packages/web/           → 2 bundles per framework (ESM/CJS) — esbuild --bundle
+packages/destinations/  → 4 bundles (main and /file entry, ESM/CJS) — esbuild --bundle
+packages/cli/           → 1 bundle (CLI Node ESM, includes core) — esbuild --bundle
 ```
 
 **Why esbuild for most packages:** Bun's bundler does not resolve `.js` → `.ts` extensions in barrel re-export files, producing broken ~260B stubs. Only `emit-io-core` and `emit-io-codegen` use `bun build` because their entry points are not barrel re-exports.
@@ -72,11 +71,11 @@ packages/ai/            → 2 bundles (ESM/CJS, platform neutral) — esbuild --
 
 Every package has `build`, `build:types`, `build:all`, and `prepack` scripts.
 `--external` for all peer/runtime dependencies.
-`build:types` uses `bun x tsc --emitDeclarationOnly`, then `scripts/cjs-types.mjs` writes the CommonJS declarations (all packages except codegen).
+`build:types` uses `bun x tsc --emitDeclarationOnly`, then `scripts/cjs-types.mjs` writes the CommonJS declarations (all packages except the two CLIs).
 
 ## Testing
 
-- **Runner:** vitest v2 at root (`vitest.config.ts`)
+- **Runner:** vitest v5 at root (`vitest.config.ts`)
 - **Config:** `globals: false` — always `import { test, expect, vi, describe } from 'vitest'`
 - **Environment:** `node`
 - **Pattern:** `packages/*/src/**/*.test.ts` (colocated) + example smoke tests
@@ -106,7 +105,7 @@ The old auto-patch-on-every-push approach is gone. The current flow uses Changes
 4. `changesets/action` in `release.yml` automatically opens a **"Version Packages"** PR.
 5. **Merge that PR** → all packages are published to npm at the new version.
 
-**All 11 packages are in one `fixed` group** — bumping one bumps all to the same version. See `.changeset/README.md` for peer ranges.
+**All 14 packages are in one `fixed` group** — bumping one bumps all to the same version. See `.changeset/README.md` for peer ranges.
 
 - `NPM_CONFIG_PROVENANCE=true` is set in CI for npm provenance attestations.
 - **RULE: `feat/*` and `fix/*` branches MUST have a changeset before pushing.** The lefthook pre-push hook blocks without one. Skip with `git push --no-verify` only for non-release changes (docs, CI fixes, typos).
@@ -134,7 +133,7 @@ Changesets config: `commit: false` (CI handles commits), `updateInternalDependen
 - TypeScript strict mode, ES2022 target, NodeNext module resolution
 - Zero runtime deps in core
 - `type` for new type definitions
-- `interface` for declaration merging, `EventRegistry` (module augmentation) and `FastifyRequest` (fastify augmentation), and for the existing public contracts `AnalyticsProvider`, `EmitIoStrategyConfig` and `LoggerStrategyConstructor`
+- `interface` for declaration merging, `EventRegistry` (module augmentation) and `FastifyRequest` (fastify augmentation), and for the existing public contracts `AnalyticsProvider` and `EmitIoStrategyConfig`
 - `EventRegistry` lives in its own file and is re-exported with `export *`: TypeScript does not merge an augmentation into a named re-export
 - Server adapters share `startRequest()` from core for request id, context and the start/complete/failed entries
 - Transport `enabled` uses `!== false` check (not `=== true`) — allows `undefined` = enabled
@@ -146,9 +145,3 @@ Changesets config: `commit: false` (CI handles commits), `updateInternalDependen
 
 `error(message, context?)` is a log level: it only goes to transports. Pass the `Error` as `err` in the context to keep its stack.
 `captureError(feature, name, critical, err, extra?)` goes to transports AND providers.
-
-### Constructor overloading
-
-`new EmitIoStrategy(config?)` accepts either:
-- `EmitIoStrategyConfig` (new API: providers, transports, plugins)
-- `LoggerStrategyConstructor[]` (legacy, deprecated — array of `{ class, enabled }`)

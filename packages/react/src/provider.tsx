@@ -10,7 +10,7 @@ const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : us
 
 export function AnalyticsProvider({ client, children, autoTrack }: AnalyticsProviderProps) {
   const value = useMemo<AnalyticsContextValue>(() => {
-    // `client` is typed as AnyStrategy (EmitIoStrategy<any,...,any>), so private fields
+    // `client` is typed as AnyStrategy (EmitIoStrategy<any, any>), so private fields
     // like `providers` are not directly accessible — fall back to an empty array.
     const providers =
       (client as unknown as { providers?: AnalyticsContextValue['providers'] }).providers ?? []
@@ -22,8 +22,6 @@ export function AnalyticsProvider({ client, children, autoTrack }: AnalyticsProv
       screen: (name, params) => client.logScreen?.(name, params),
       identify: (user) => client.setUser?.(user),
       captureError: (feature, name, critical, err, extra) =>
-        client.captureError?.(feature, name, critical, err, extra),
-      error: (feature, name, critical, err, extra) =>
         client.captureError?.(feature, name, critical, err, extra),
     }
   }, [client])

@@ -1,38 +1,39 @@
-import { resolve } from 'node:path'
-import ts from 'typescript'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { describe, expect, test } from 'vitest'
 
 const SRC = resolve(__dirname, '..')
+const MODULES = resolve(SRC, '../../../node_modules')
 
 /** Type-checks `code` as a consumer of 'emit-io-core' and returns the lines that have errors. */
 function errorLines(code: string): number[] {
-  const file = resolve(SRC, '__consumer__.ts')
-  const options: ts.CompilerOptions = {
-    strict: true,
-    noEmit: true,
-    skipLibCheck: true,
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    types: ['node'],
-    paths: { 'emit-io-core': [resolve(SRC, 'index.ts')] },
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'event-registry-')))
+  try {
+    writeFileSync(join(dir, 'consumer.ts'), code)
+    const compilerOptions = {
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      target: 'es2022',
+      module: 'esnext',
+      moduleResolution: 'bundler',
+      typeRoots: [join(MODULES, '@types')],
+      types: ['node'],
+      paths: { 'emit-io-core': [join(SRC, 'index.ts')] },
+    }
+    const config = { compilerOptions, files: ['consumer.ts'] }
+    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify(config))
+    const args = [join(MODULES, 'typescript/bin/tsc'), '-p', dir, '--pretty', 'false']
+    const { status, stdout } = spawnSync(process.execPath, args, { cwd: dir, encoding: 'utf8' })
+    const lines = [...stdout.matchAll(/^consumer\.ts\((\d+),/gm)].map(([, line]) => Number(line))
+    // An error in another file, or in the options
+    if (status !== 0 && lines.length === 0) throw new Error(stdout)
+    return lines
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
-  const host = ts.createCompilerHost(options)
-  const { getSourceFile, fileExists } = host
-  host.fileExists = (name) => name === file || fileExists(name)
-  host.getSourceFile = (name, ...rest) =>
-    name === file
-      ? ts.createSourceFile(name, code, ts.ScriptTarget.ES2022)
-      : getSourceFile(name, ...rest)
-
-  const program = ts.createProgram([file], options, host)
-  return ts
-    .getPreEmitDiagnostics(program)
-    .map((d) => (d.file?.fileName === file ? lineOf(d.file, d.start) : -1))
-}
-
-function lineOf(file: ts.SourceFile, start = 0): number {
-  return file.getLineAndCharacterOfPosition(start).line + 1
 }
 
 describe('EventRegistry as seen by a consumer', () => {

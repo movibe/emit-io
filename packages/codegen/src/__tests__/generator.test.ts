@@ -1,7 +1,8 @@
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import ts from 'typescript'
+import { transform } from 'esbuild'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { generate, generateSingleFile } from '../generator.js'
 import { parseSchema } from '../parser.js'
@@ -23,25 +24,23 @@ afterEach(() => {
 /** Strict type errors in the given files, compiled against the sources of emit-io-core. */
 function typeErrors(files: Record<string, string>): string[] {
   for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), content)
-  const program = ts.createProgram(
-    Object.keys(files).map((name) => join(dir, name)),
-    {
-      strict: true,
-      noEmit: true,
-      skipLibCheck: true,
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.ESNext,
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
-      lib: ['lib.es2022.d.ts', 'lib.dom.d.ts'],
-      typeRoots: [join(REPO, 'node_modules/@types')],
-      types: ['node'],
-      paths: { 'emit-io-core': [join(REPO, 'packages/core/src/index.ts')] },
-    },
-  )
-  return ts
-    .getPreEmitDiagnostics(program)
-    .filter((d) => !d.file || d.file.fileName.startsWith(dir))
-    .map((d) => `${d.file?.fileName}: ${ts.flattenDiagnosticMessageText(d.messageText, '\n')}`)
+  const compilerOptions = {
+    strict: true,
+    noEmit: true,
+    skipLibCheck: true,
+    target: 'es2022',
+    module: 'esnext',
+    moduleResolution: 'bundler',
+    lib: ['es2022', 'dom'],
+    typeRoots: [join(REPO, 'node_modules/@types')],
+    types: ['node'],
+    paths: { 'emit-io-core': [join(REPO, 'packages/core/src/index.ts')] },
+  }
+  const config = { compilerOptions, files: Object.keys(files) }
+  writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify(config))
+  const args = [join(REPO, 'node_modules/typescript/bin/tsc'), '-p', dir, '--pretty', 'false']
+  const { stdout } = spawnSync(process.execPath, args, { cwd: dir, encoding: 'utf8' })
+  return stdout.split('\n').filter(Boolean)
 }
 
 const EVENTS: ParsedEvent[] = [
@@ -69,7 +68,7 @@ const EVENTS: ParsedEvent[] = [
 ]
 
 const consumer = (from: string) => `
-import { EmitIoStrategy } from 'emit-io-core'
+import { EmitIoStrategy, type RegisteredEvents } from 'emit-io-core'
 import { createTracker } from '${from}'
 
 const emit = new EmitIoStrategy()
@@ -91,8 +90,8 @@ tracker.purchase({ orderId: 'x' })
 // @ts-expect-error not one of the enum values
 tracker.purchase({ orderId: 'x', quantity: 1, method: 'cash' })
 
-// Custom log tags and user types do not get in the way.
-declare const custom: EmitIoStrategy<'a' | 'b', 'net', { id: string; plan: string }>
+// Custom user types do not get in the way.
+declare const custom: EmitIoStrategy<RegisteredEvents, { id: string; plan: string }>
 createTracker(custom)
 `
 
@@ -124,10 +123,8 @@ describe('generated TypeScript', () => {
 
   test('tracker methods send the original event name', async () => {
     const source = generateSingleFile(EVENTS, join(dir, 'events.yml'), join(dir, 'tracker.ts'))
-    const { outputText } = ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-    })
-    writeFileSync(join(dir, 'tracker.mjs'), outputText)
+    const { code } = await transform(source, { loader: 'ts' })
+    writeFileSync(join(dir, 'tracker.mjs'), code)
     const { createTracker } = await import(/* @vite-ignore */ join(dir, 'tracker.mjs'))
     const event = vi.fn()
     const tracker = createTracker({ event })

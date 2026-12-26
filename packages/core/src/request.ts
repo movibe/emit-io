@@ -1,7 +1,8 @@
 import { bindRequest, type RequestFields, runWithContext } from './context.js'
+import { createId } from './id.js'
 import type { EmitIoStrategy } from './index.js'
 
-type AnyEmitter = EmitIoStrategy<any, any, any, any, any, any>
+type AnyEmitter = EmitIoStrategy<any, any>
 
 const DEFAULT_REQUEST_ID_HEADER = 'x-request-id'
 
@@ -42,15 +43,6 @@ function isSafeRequestId(value: unknown): value is string {
   return typeof value === 'string' && SAFE_REQUEST_ID.test(value)
 }
 
-function createRequestId(): string {
-  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID()
-  // Browsers on plain http, React Native and Node 18. The id has to be unique, not secret.
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const n = Math.floor(Math.random() * 16)
-    return (c === 'x' ? n : (n & 0x3) | 0x8).toString(16)
-  })
-}
-
 /** Not `new URL()`: it rejects relative URLs and reads the path `//foo/bar` as a host. */
 function getPath(url: string): string {
   return url.replace(/^[a-z][a-z\d+.-]*:\/\/[^/?#]*/i, '').replace(/[?#][\s\S]*$/, '') || '/'
@@ -69,7 +61,7 @@ function getErrorMessage(err: unknown): string {
  */
 export function startRequest(logger: AnyEmitter, options: StartRequestOptions): RequestLifecycle {
   const { method, url, autoLog = true } = options
-  const requestId = isSafeRequestId(options.requestId) ? options.requestId : createRequestId()
+  const requestId = isSafeRequestId(options.requestId) ? options.requestId : createId()
   const path = getPath(url)
   const context = { requestId, method, path }
   const child: EmitIoStrategy = logger.child(context)
@@ -100,6 +92,7 @@ export function startRequest(logger: AnyEmitter, options: StartRequestOptions): 
       child.info('request-aborted', { ...request.values, durationMs: Date.now() - startedAt })
     },
     fail(err, status) {
+      request.open = false
       child.error('request-failed', {
         ...request.values,
         method,
@@ -192,7 +185,8 @@ export type InstrumentFetchOptions = {
   autoLog?: boolean
 }
 
-function withHeader(response: Response, name: string, value: string): Response {
+/** Sets a header, on a copy if the headers of the response are immutable. Send the response it returns. */
+export function withHeader(response: Response, name: string, value: string): Response {
   try {
     response.headers.set(name, value)
     return response

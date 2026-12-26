@@ -23,7 +23,7 @@ describe('AsyncLocalStorage lookup', () => {
   }
 
   test('uses the global first (edge runtimes)', async () => {
-    const Global = vi.fn(() => new AsyncLocalStorage())
+    const Global = vi.fn(class extends AsyncLocalStorage<unknown> {})
     ;(globalThis as any).AsyncLocalStorage = Global
     process.getBuiltinModule = vi.fn() as any
     expect(await propagates()).toBe(true)

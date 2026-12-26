@@ -104,10 +104,24 @@ async function checkConsumerTypes() {
     // Alone: nothing else imports the module that the generated file augments
     [['tracker.ts'], 'nodenext', 'nodenext'],
   ]
-  await mapLimit(programs, 2, ([files, module, moduleResolution]) => {
-    const flags = ['--noEmit', '--strict', '--skipLibCheck', '--target', 'es2022']
+  // TypeScript 7 no longer has the node10 resolution
+  const runs = ['typescript', 'typescript-5'].flatMap((compiler) =>
+    programs
+      .filter(([, , resolution]) => compiler === 'typescript-5' || resolution !== 'node10')
+      .map((program) => [compiler, ...program]),
+  )
+  await mapLimit(runs, 2, ([compiler, files, module, moduleResolution]) => {
+    const flags = [
+      '--noEmit',
+      '--strict',
+      '--skipLibCheck',
+      '--target',
+      'es2022',
+      '--types',
+      'node',
+    ]
     const modes = ['--module', module, '--moduleResolution', moduleResolution]
-    const tsc = join(bin, 'typescript/bin/tsc')
+    const tsc = join(bin, compiler, 'bin/tsc')
     return run(process.execPath, [tsc, ...flags, '--esModuleInterop', ...modes, ...files], consumer)
   })
 }

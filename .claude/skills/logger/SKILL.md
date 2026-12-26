@@ -170,6 +170,9 @@ packages/
   express/      emit-io-express       — Express middleware (request id, child logger)
   nestjs/       emit-io-nestjs        — NestJS module, logger service, interceptor
   ai/           emit-io-ai            — LLM calls: AI SDK telemetry, fetch, manual runs
+  web/          emit-io-web           — SvelteKit, Nuxt/Nitro, Elysia, React Router, TanStack Start, Astro
+  destinations/ emit-io-destinations  — PostHog, OpenPanel, Sentry, Axiom, Datadog, Loki, ClickHouse, Better Stack, files
+  cli/          emit-io-cli           — CLI: doctor, logs, audit verify
   codegen/      emit-io-codegen       — CLI: YAML schema → TypeScript + Avro + JSON Schema
   otel/         emit-io-otel          — OpenTelemetry transport + provider
 

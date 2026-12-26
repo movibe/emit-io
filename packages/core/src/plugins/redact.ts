@@ -7,7 +7,7 @@ export type RedactOptions = {
   remove?: boolean
   /**
    * Also redact analytics payloads: event properties, screen params, captureError extra and
-   * log/logFeature/network/checkout properties (default true). Paths are relative to the payload.
+   * logFeature properties (default true). Paths are relative to the payload.
    */
   events?: boolean
 }
@@ -20,8 +20,7 @@ export type RedactOptions = {
  * `err.cause.token`. When something other than an Error is its cause, the paths also apply to that
  * value directly, as if it were the context.
  *
- * Traits passed to setUser/identify, setUserId, setUserProperty and setUserProperties are NOT
- * redacted: they are identity data sent on purpose. Leave out whatever a provider must not receive.
+ * Traits passed to setUser are NOT redacted: they are identity data sent on purpose. Leave out whatever a provider must not receive.
  * The text of messages and error stacks is not redacted either.
  */
 export function redact(opts: RedactOptions): Plugin {

@@ -44,14 +44,7 @@ describe('event registry — type-safe augmentation', () => {
     }
 
     // Use explicit generic to bypass augmentation for this test
-    const logger = new EmitIoStrategy<
-      string,
-      string,
-      { id: string },
-      any,
-      any,
-      { 'app-open': Record<string, never> }
-    >({
+    const logger = new EmitIoStrategy<{ 'app-open': Record<string, never> }>({
       providers: [provider],
       emitAppOpenOnInit: false,
     })

@@ -11,7 +11,7 @@ declare global {
   }
 }
 
-type AnyEmitter = EmitIoStrategy<any, any, any, any, any, any>
+type AnyEmitter = EmitIoStrategy<any, any>
 
 export type LoggerMiddlewareOptions = {
   logger: AnyEmitter

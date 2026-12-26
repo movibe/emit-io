@@ -40,8 +40,8 @@
   },
   "devDependencies": {
     "emit-io-core": "workspace:*",
-    "@types/node": "^20.11.19",
-    "typescript": "^5.3.3",
+    "@types/node": "^22.0.0",
+    "typescript": "^7.1.2",
     "express": "^5.0.0",
     "@types/express": "^5.0.0"
   },

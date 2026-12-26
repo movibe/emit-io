@@ -92,13 +92,13 @@
   },
   "homepage": "https://github.com/movibe/emit-io#readme",
   "devDependencies": {
-    "@types/node": "^20.11.19",
+    "@types/node": "^22.0.0",
     "@typescript-eslint/eslint-plugin": "^7.0.1",
     "@typescript-eslint/parser": "^7.0.1",
     "consola": "3.4.2",
     "eslint": "^8.56.0",
     "pino": "10.3.1",
-    "typescript": "^5.3.3",
+    "typescript": "^7.1.2",
     "winston": "3.19.0"
   },
   "publishConfig": {

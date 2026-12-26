@@ -91,14 +91,14 @@ interface EmitIoStrategyConfig {
 | `logScreen(name, params?)` | Screen / page view (`provider.screen`) |
 | `setUser(user)` | Identify user (`provider.identify`, requires `id`) |
 
-`setUserId`, `setUserProperty`, `setUserProperties`, `logBeginCheckout`, `logPaymentSuccess` and `network` only reach strategies passed through the deprecated constructor array. Providers do not receive them: use `setUser()` and `event()`.
-
 ### Other methods
 
 | Method | Description |
 |---|---|
 | `child(bindings)` | Returns a new logger that merges `bindings` into every entry and shares everything else with its parent |
 | `set(fields)` | Add fields to the entry that ends the current request. Returns `false` outside a request |
+| `audit(record)` | Write an audit record, see [Audit](#audit) |
+| `getProvider(name)` | The provider with this name |
 | `addTransport(t)` | Add a transport at runtime |
 | `addPlugin(p)` | Add a plugin at runtime |
 | `addProvider(p)` | Add a provider at runtime |
@@ -160,6 +160,8 @@ new DevToolsTransport({ enabled: __DEV__ })
 
 Connects via WebSocket to a devtools panel. Buffers entries while disconnected and drains on reconnect.
 
+PostHog, OpenPanel, Sentry, Axiom, Datadog, Loki, ClickHouse, Better Stack and local files are in [`emit-io-destinations`](https://www.npmjs.com/package/emit-io-destinations).
+
 ## Plugins
 
 ### Masking
@@ -195,7 +197,7 @@ rateLimit({ max: 100, windowMs: 1000 })
 normalizeStack({ maxFrames: 10 })
 ```
 
-`redact` also covers analytics payloads: event properties, screen params, `captureError` extra, and `log`, `logFeature`, `network` and checkout properties. Paths are relative to the payload; pass `events: false` to opt out. It does **not** cover `setUser` and the other `setUser*` methods, which carry identity data you send on purpose.
+`redact` also covers analytics payloads: event properties, screen params, `captureError` extra, and `logFeature` properties. Paths are relative to the payload; pass `events: false` to opt out. It does **not** cover `setUser`, which carries identity data you send on purpose.
 
 The error of an entry is reached through `err` or `error`, for example `err.config.headers` or `err.cause.token`. When the `cause` of an error is a plain object, the paths also apply to it directly. `redact` does not look into the text of messages and stacks.
 
@@ -299,6 +301,21 @@ throw createError({
 ```
 
 The console, JSON, HTTP and OpenTelemetry outputs include these fields next to the message and the stack. All but `message` are optional.
+
+## Audit
+
+```typescript
+emit.audit({
+  action: 'invoice.refund',
+  actor: { type: 'user', id: user.id },
+  target: { type: 'invoice', id: 'inv_1' },
+  changes: { before: { status: 'paid' }, after: { status: 'refunded' } },
+})
+```
+
+Writes an `INFO` entry `audit` with the record in `context.audit`, plus an `id` and a time. `outcome` is `success` unless you say `failure` or `denied`. Plugins may change the record but not drop it, except when they throw, and consent does not apply. Masking does: use ids, not emails.
+
+`auditTrail(transport, { secret })` sends only these records to a transport, which must accept `INFO`. With a `secret` each record carries an HMAC-SHA-256 that covers it and the record before it. `verifyAuditTrail(records, secret)` returns the ones that were changed or that come after missing ones. There is one chain per process, and nothing in it tells that its last records were removed.
 
 ## Consent Gate
 

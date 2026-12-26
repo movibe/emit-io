@@ -57,7 +57,10 @@ npm install emit-io-core
   - [NestJS](#nestjs)
   - [Fetch handlers](#fetch-handlers)
   - [AI](#ai)
+  - [SvelteKit, Nuxt, Astro and others](#sveltekit-nuxt-astro-and-others)
 - [Transports](#transports)
+- [Destinations](#destinations)
+- [Audit](#audit)
 - [Plugins](#plugins)
 - [Codegen](#codegen)
 - [OpenTelemetry](#opentelemetry)
@@ -67,7 +70,8 @@ npm install emit-io-core
 - [Circuit Breaker](#circuit-breaker)
 - [Examples](#examples)
 - [Benchmarks](#benchmarks)
-- [Migration v2 → v3](#migration-v2--v3)
+- [Command line](#command-line)
+- [Migration](#migration)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -133,12 +137,15 @@ emit-io-core          ← zero-dep core: transports, plugins, providers, ALS con
 ├── emit-io-express        Express middleware + error middleware
 ├── emit-io-fastify        Fastify plugin + per-request child logger
 ├── emit-io-hono           Hono middleware + ALS propagation
+├── emit-io-web            SvelteKit, Nuxt/Nitro, Elysia, React Router, TanStack Start, Astro
 ├── emit-io-ai             LLM calls: tokens, cost, tools, latency (AI SDK, Anthropic, OpenAI)
+├── emit-io-destinations   PostHog, OpenPanel, Sentry, Axiom, Datadog, Loki, ClickHouse, Better Stack, files
 ├── emit-io-otel           OTel spans (OTelProvider) + OTel logs (OTelTransport)
-└── emit-io-codegen        CLI: YAML events → typed TS tracker + drift detection
+├── emit-io-codegen        CLI: YAML events → typed TS tracker + drift detection
+└── emit-io-cli            CLI: check the setup, read log files, verify audit trails
 ```
 
-All 11 packages are released together under one version.
+All 14 packages are released together under one version.
 
 ---
 
@@ -154,9 +161,12 @@ All 11 packages are released together under one version.
 | `emit-io-express` | Express: middleware, request id, child logger per request | [![npm](https://img.shields.io/npm/v/emit-io-express)](https://www.npmjs.com/package/emit-io-express) |
 | `emit-io-fastify` | Fastify: plugin, request id, child logger per request | [![npm](https://img.shields.io/npm/v/emit-io-fastify)](https://www.npmjs.com/package/emit-io-fastify) |
 | `emit-io-hono` | Hono: middleware with context propagation | [![npm](https://img.shields.io/npm/v/emit-io-hono)](https://www.npmjs.com/package/emit-io-hono) |
+| `emit-io-web` | SvelteKit, Nuxt/Nitro, Elysia, React Router, TanStack Start and Astro | [![npm](https://img.shields.io/npm/v/emit-io-web)](https://www.npmjs.com/package/emit-io-web) |
 | `emit-io-ai` | AI: tokens, cost, tools and latency of LLM calls | [![npm](https://img.shields.io/npm/v/emit-io-ai)](https://www.npmjs.com/package/emit-io-ai) |
+| `emit-io-destinations` | PostHog, OpenPanel, Sentry, Axiom, Datadog, Loki, ClickHouse, Better Stack and files | [![npm](https://img.shields.io/npm/v/emit-io-destinations)](https://www.npmjs.com/package/emit-io-destinations) |
 | `emit-io-otel` | OpenTelemetry: spans + logs bridge | [![npm](https://img.shields.io/npm/v/emit-io-otel)](https://www.npmjs.com/package/emit-io-otel) |
 | `emit-io-codegen` | Codegen: YAML schema → TS types, drift detection, JSON Schema/Avro | [![npm](https://img.shields.io/npm/v/emit-io-codegen)](https://www.npmjs.com/package/emit-io-codegen) |
+| `emit-io-cli` | Command line: `doctor`, `logs`, `audit verify` | [![npm](https://img.shields.io/npm/v/emit-io-cli)](https://www.npmjs.com/package/emit-io-cli) |
 
 ## Features
 
@@ -167,16 +177,17 @@ All 11 packages are released together under one version.
 - **Plugin pipeline** — `(entry) => entry | null` functions run before every transport: `redact`, `sample`, `rateLimit`, `normalizeStack`. `redact` also covers analytics payloads
 - **Child loggers** — `emit.child({ requestId })` adds bindings to every log entry and shares everything else with its parent
 - **AsyncLocalStorage context** — `runWithContext` adds trace data to every log call in scope ([where it works](#child-loggers--als-context))
-- **Request logging** — request id, timings and failures for Next.js, NestJS, Express, Fastify, Hono and any Web-standard fetch handler
+- **Request logging** — request id, timings and failures for Next.js, NestJS, Express, Fastify, Hono, SvelteKit, Nuxt/Nitro, Elysia, React Router, TanStack Start, Astro and any Web-standard fetch handler
 - **One entry per request** — `emit.set({ user })` adds fields to the entry that ends the request
 - **AI calls** — tokens, cost, tools and latency of the AI SDK 7, Anthropic and OpenAI, per call and per request ([`emit-io-ai`](#ai))
+- **Audit records** — `emit.audit()` writes who did what to what, never sampled out, optionally sealed against changes ([details](#audit))
 - **Secrets masked by default** — passwords, tokens, API keys, cards and emails do not reach the logs ([details](#plugins))
 - **Fault isolation** — a transport or provider that throws or rejects never affects your code or the other destinations
 - **Zero runtime dependencies** in `emit-io-core`
 
 **Analytics & errors**
 
-- **Bring-your-own providers** — implement the `AnalyticsProvider` interface once (GA4, PostHog, Sentry, custom…) and emit-io fans out to all of them via `event()`, `logScreen()`, `setUser()`, `captureError()`
+- **Providers** — PostHog, OpenPanel and Sentry are ready in [`emit-io-destinations`](#destinations). Implement the `AnalyticsProvider` interface for any other, and emit-io fans out to all of them via `event()`, `logScreen()`, `setUser()`, `captureError()`
 - **Type-safe events** — `EventRegistry` module augmentation gives compile-time-checked event names + payloads; falls back to loose strings without augmentation
 - **`captureError`** — always writes to transports, and calls the providers unless `consent.errors` is `false`
 - **Consent gate** — `setConsent({ analytics, errors })` blocks provider calls; what is denied is dropped, never replayed
@@ -404,6 +415,29 @@ Each operation is one `ai-complete`, `ai-failed` or `ai-aborted` entry, and `req
 
 For [Fastify](./packages/fastify/README.md) and [Hono](./packages/hono/README.md), see the package READMEs.
 
+### SvelteKit, Nuxt, Astro and others
+
+```bash
+npm install emit-io-web
+```
+
+```typescript
+// SvelteKit: src/hooks.server.ts
+import { loggerHandle, loggerHandleError } from 'emit-io-web/sveltekit'
+
+export const handle = loggerHandle({ logger: emit })
+export const handleError = loggerHandleError()
+```
+
+```typescript
+// Nuxt: server/plugins/emit-io.ts
+import { loggerPlugin } from 'emit-io-web/nitro'
+
+export default defineNitroPlugin(loggerPlugin({ logger: emit }))
+```
+
+There are also `emit-io-web/astro`, `/elysia`, `/react-router` and `/tanstack-start`. They log the same entries as the other adapters. See the [package README](./packages/web/README.md) for each setup.
+
 ## Transports
 
 All transports support `enabled?: boolean` (default `true`). Toggle at runtime via feature flags:
@@ -438,6 +472,53 @@ new HTTPTransport({
 ```
 
 Network errors, timeouts, 408, 429 and 5xx are retried; other 4xx responses are not. A batch that still fails is dropped, and so are the oldest entries once `maxBufferSize` are waiting. Drops are reported through `onError` and `console.error`. Entries are held in memory only: call `await emit.close()` before the process exits, or `ctx.waitUntil(emit.flush())` on Workers.
+
+## Destinations
+
+[`emit-io-destinations`](./packages/destinations) has transports for Axiom, Better Stack, Datadog, Grafana Loki, ClickHouse, Sentry Logs and local files, and providers for PostHog, OpenPanel and Sentry:
+
+```typescript
+import { AxiomTransport, PostHogProvider, SentryProvider } from 'emit-io-destinations'
+
+new EmitIoStrategy({
+  transports: [new AxiomTransport({ dataset: 'api', token: process.env.AXIOM_TOKEN! })],
+  providers: [
+    new PostHogProvider({ apiKey: process.env.POSTHOG_KEY! }),
+    new SentryProvider({ sentry: Sentry }), // your SDK, after Sentry.init()
+  ],
+})
+```
+
+The runs of `emit-io-ai` reach the AI dashboards of PostHog and OpenPanel when its `event` option is set.
+
+## Audit
+
+```typescript
+emit.audit({
+  action: 'invoice.refund',
+  actor: { type: 'user', id: user.id },
+  target: { type: 'invoice', id: 'inv_1' },
+  outcome: 'denied', // default: success
+  reason: 'missing permission',
+})
+```
+
+The record goes to every transport in an entry `audit`. Sampling, rate limits and consent do not drop it. Masking applies, so identify people by id and not by email.
+
+`auditTrail()` keeps a second copy with the audit records only. With a `secret`, each record is sealed together with the one before it, so a record that is changed, removed or moved is noticed:
+
+```typescript
+import { auditTrail } from 'emit-io-core'
+import { FileTransport } from 'emit-io-destinations/file'
+
+auditTrail(new FileTransport({ dir: 'audit' }), { secret: process.env.AUDIT_SECRET })
+```
+
+```bash
+AUDIT_SECRET=... npx emit-io-cli audit verify audit/
+```
+
+There is one chain per process. Records removed from its end, or a whole chain, leave no trace in the rest: compare with another copy for that. `verifyAuditTrail(records, secret)` does the same check in code.
 
 ## Plugins
 
@@ -617,9 +698,9 @@ Consent is shared by a logger and its children, and checked again when the pre-i
 
 ```typescript
 import { circuitBreaker, EmitIoStrategy } from 'emit-io-core'
-import { PostHogProvider } from './providers/posthog'
+import { PostHogProvider } from 'emit-io-destinations'
 
-const safePostHog = circuitBreaker(new PostHogProvider(), {
+const safePostHog = circuitBreaker(new PostHogProvider({ apiKey }), {
   failureThreshold: 5,
   cooldownMs: 30_000,
   onStateChange: (state, name) => console.warn(`[circuit] ${name}: ${state}`),
@@ -641,15 +722,27 @@ Runnable apps per integration in [`examples/`](./examples):
 | [react-vite](./examples/react-vite) | Vite + React 19 SPA + `emit-io-react` hooks + provider |
 | [react-native-expo](./examples/react-native-expo) | Expo + expo-router + `emit-io-react-native` |
 
-Single-concept snippets in [`examples/`](./examples) (files `01-`...`19-`): redact, child loggers, ALS context, HTTP transport, consent, circuit breaker, event registry, framework setup, codegen workflow.
+Single-concept snippets in [`examples/`](./examples) (files `01-`...`22-`): redact, child loggers, ALS context, HTTP transport, consent, circuit breaker, event registry, framework setup, codegen workflow.
 
 ## Benchmarks
 
 ~1.2M ops/s on Node v22 arm64 (simple `info()` + JSONTransport to `/dev/null`). Runs ~2× behind pino in raw throughput; about 20% behind winston for a plain `info()`, on par with child loggers, faster with context. Measured in May 2026 on an earlier release. See [BENCHMARKS.md](./BENCHMARKS.md) for the full breakdown.
 
-## Migration v2 → v3
+## Command line
 
-See [CHANGELOG.md](./CHANGELOG.md) and [docs/MIGRATION_v2_to_v3.md](./docs/MIGRATION_v2_to_v3.md) for the complete list. Key changes:
+```bash
+npx emit-io-cli doctor                              # problems in the setup of a project
+npx emit-io-cli logs -f --level warn                # read the files of FileTransport
+AUDIT_SECRET=... npx emit-io-cli audit verify audit/
+```
+
+See [`emit-io-cli`](./packages/cli).
+
+## Migration
+
+**To version 4:** [docs/MIGRATION_v3_to_v4.md](./docs/MIGRATION_v3_to_v4.md). The API kept from version 1 is gone, and `npx emit-io-cli doctor` finds its uses.
+
+**From version 2 to 3:** [docs/MIGRATION_v2_to_v3.md](./docs/MIGRATION_v2_to_v3.md). Key changes:
 
 ```diff
 - emit.error('Auth', 'login_failed', true, err)

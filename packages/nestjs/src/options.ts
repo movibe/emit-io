@@ -1,7 +1,7 @@
 import { type FactoryProvider, Inject, type ModuleMetadata } from '@nestjs/common'
 import type { EmitIoStrategy } from 'emit-io-core'
 
-export type AnyEmitter = EmitIoStrategy<any, any, any, any, any, any>
+export type AnyEmitter = EmitIoStrategy<any, any>
 
 export type EmitIoModuleOptions = {
   logger: AnyEmitter

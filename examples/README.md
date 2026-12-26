@@ -40,3 +40,6 @@ Single-concept snippets. Documentation only — not standalone runnable.
 | 17 | Express middleware | [17-express.ts](./17-express.ts) |
 | 18 | Fetch handler (Workers, Bun, Deno) | [18-fetch-handler.ts](./18-fetch-handler.ts) |
 | 19 | AI: tokens and cost of LLM calls | [19-ai.ts](./19-ai.ts) |
+| 20 | PostHog, OpenPanel, Sentry, Axiom and files | [20-destinations.ts](./20-destinations.ts) |
+| 21 | Audit records | [21-audit.ts](./21-audit.ts) |
+| 22 | SvelteKit, Nuxt and others | [22-web.ts](./22-web.ts) |

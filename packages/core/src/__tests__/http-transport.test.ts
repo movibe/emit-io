@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from 'vitest'
 import { HTTPTransport } from '../http-transport.js'
 import type { LogEntry } from '../types.js'
 import { LogLevel } from '../types.js'
@@ -11,7 +11,7 @@ function makeEntry(msg = 'test', level = LogLevel.INFO): LogEntry {
   return { level, message: msg, timestamp: new Date() }
 }
 
-function makeOkFetch(times = Infinity): ReturnType<typeof vi.fn> {
+function makeOkFetch(times = Infinity): Mock<(...args: any[]) => Promise<Response>> {
   let count = 0
   return vi.fn(() => {
     count++
@@ -20,7 +20,7 @@ function makeOkFetch(times = Infinity): ReturnType<typeof vi.fn> {
   })
 }
 
-function makeFailFetch(status = 500): ReturnType<typeof vi.fn> {
+function makeFailFetch(status = 500): Mock<(...args: any[]) => Promise<Response>> {
   return vi.fn(() => Promise.resolve(new Response('error', { status })))
 }
 

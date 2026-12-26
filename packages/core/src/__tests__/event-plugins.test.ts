@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { EmitIoStrategy, rateLimit, redact, sample } from '../index.js'
 import { createMockProvider, createMockTransport } from '../test-utils.js'
-import type { LoggerStrategyType, Plugin } from '../types.js'
+import type { Plugin } from '../types.js'
 import { LogLevel } from '../types.js'
 
 const R = '[REDACTED]'
@@ -29,49 +29,6 @@ describe('redact on analytics payloads', () => {
     expect(provider.errors[0].extra).toEqual(clean)
     expect(transport.entries[1].context).toEqual({ properties: clean })
     expect(payload).toEqual(snapshot)
-  })
-
-  describe('legacy strategies', () => {
-    let warn: ReturnType<typeof vi.spyOn>
-    beforeEach(() => {
-      warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    })
-    afterEach(() => {
-      warn.mockRestore()
-    })
-
-    test('receive redacted properties from every call that carries them', () => {
-      const names = [
-        'log',
-        'event',
-        'network',
-        'info',
-        'error',
-        'logScreen',
-        'logBeginCheckout',
-        'logPaymentSuccess',
-      ] as const
-      const calls: Record<string, unknown[]> = {}
-      const legacy = Object.fromEntries(
-        names.map((n) => [n, (...args: unknown[]) => (calls[n] = args)]),
-      ) as unknown as LoggerStrategyType
-      const emit = new EmitIoStrategy([{ class: legacy, enabled: true }])
-      emit.addPlugin(redact({ paths: ['password'] }))
-      const dirty = { password: 'p', type: 'credit_card' as const }
-
-      emit.log('app_start', dirty)
-      emit.event('e', dirty)
-      emit.network('RestApi_info', dirty)
-      emit.logFeature('f', 'n', dirty)
-      emit.captureError('f', 'n', false, new Error('x'), dirty)
-      emit.logScreen('s', dirty)
-      emit.logBeginCheckout('c', dirty as object)
-      emit.logPaymentSuccess('c', dirty)
-
-      for (const name of names) {
-        expect(calls[name].at(-1), name).toEqual({ password: R, type: 'credit_card' })
-      }
-    })
   })
 
   test('does not touch setUser traits', () => {

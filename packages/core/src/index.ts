@@ -1,18 +1,14 @@
+import type { AuditEvent, AuditRecord } from './audit.js'
 import { bindRequest, getBoundRequest, getContext } from './context.js'
 import { guard, settlesWithin } from './guard.js'
+import { createId } from './id.js'
 import { mask } from './plugins/mask.js'
 import type {
   AnalyticsProvider,
-  BeginCheckoutEvent,
   ConsentState,
   EmitIoStrategyConfig,
-  LOG_TAGS,
   LogEntry,
-  LoggerStrategyConstructor,
-  LoggerStrategyType,
-  NETWORK_ANALYTICS_TAGS,
   Plugin,
-  PurchaseLogEvent,
   RegisteredEvents,
   Transport,
   User,
@@ -50,10 +46,8 @@ function mergeFields(
 }
 
 /** Shared by reference between an emitter and all its descendants. */
-type SharedState<TProvider, TLegacy> = {
+type SharedState<TProvider> = {
   readonly providers: TProvider[]
-  readonly legacyStrategies: TLegacy[]
-  readonly legacyStrategyMap: Map<string, TLegacy>
   readonly transports: Transport[]
   readonly plugins: Plugin[]
   /** Runs after the plugins, so that it also sees what they add */
@@ -77,20 +71,11 @@ function promoteErr(context?: Record<string, unknown>): {
 }
 
 export class EmitIoStrategy<
-  TLogTags extends string = LOG_TAGS,
-  TNetworkTags extends string = NETWORK_ANALYTICS_TAGS,
-  TUser extends { id: string } = User,
-  TBeginCheckout extends { currency?: string; value?: number } = BeginCheckoutEvent,
-  TPurchase extends { type: string } = PurchaseLogEvent,
   TEvent extends Record<string, any> = RegisteredEvents,
+  TUser extends { id: string } = User,
 > {
-  private state: SharedState<
-    AnalyticsProvider<TEvent, TUser>,
-    LoggerStrategyType<TLogTags, TNetworkTags, TUser, TBeginCheckout, TPurchase, TEvent>
-  > = {
+  private state: SharedState<AnalyticsProvider<TEvent, TUser>> = {
     providers: [],
-    legacyStrategies: [],
-    legacyStrategyMap: new Map(),
     transports: [],
     plugins: [],
     mask: mask(),
@@ -106,71 +91,25 @@ export class EmitIoStrategy<
     return this.state.providers
   }
 
-  constructor(
-    config?:
-      | EmitIoStrategyConfig<TEvent, TUser>
-      | LoggerStrategyConstructor<
-          TLogTags,
-          TNetworkTags,
-          TUser,
-          TBeginCheckout,
-          TPurchase,
-          TEvent
-        >[],
-  )
-  constructor(
-    config?:
-      | EmitIoStrategyConfig<TEvent, TUser>
-      | LoggerStrategyConstructor<
-          TLogTags,
-          TNetworkTags,
-          TUser,
-          TBeginCheckout,
-          TPurchase,
-          TEvent
-        >[],
-  ) {
-    const { state } = this
-
-    if (!config) return
-
+  constructor(config: EmitIoStrategyConfig<TEvent, TUser> = {}) {
     if (Array.isArray(config)) {
-      console.warn(
-        '[EmitIoStrategy] LoggerStrategyConstructor array is deprecated; pass EmitIoStrategyConfig with AnalyticsProvider instances. It will be removed in a future major version.',
+      throw new TypeError(
+        'EmitIoStrategy no longer accepts an array of strategies: pass { providers: [...] }',
       )
-      for (const injector of config) {
-        if (injector.enabled) {
-          state.legacyStrategies.push(injector.class)
-          const id = injector.class.getId?.()
-          if (id) {
-            state.legacyStrategyMap.set(id, injector.class)
-          }
-        }
-      }
-    } else {
-      if (config.providers) {
-        state.providers.push(...config.providers.filter((p) => p.enabled))
-      }
-      if (config.transports) {
-        state.transports.push(...config.transports)
-      }
-      if (config.plugins) {
-        state.plugins.push(...config.plugins)
-      }
-      if (config.mask !== undefined) {
-        state.mask = config.mask ? mask(config.mask === true ? {} : config.mask) : undefined
-      }
-      if (config.emitAppOpenOnInit !== undefined) {
-        state.emitAppOpenOnInit = config.emitAppOpenOnInit
-      }
-      if (config.preInitBuffer) {
-        state.preInitBufferSize = config.preInitBuffer.size ?? 100
-        state.preInitBuffer = []
-      }
-      if (config.consent) {
-        state.consent = mergeConsent(state.consent, config.consent)
-      }
     }
+    const { state } = this
+    state.providers.push(...(config.providers ?? []).filter((p) => p.enabled))
+    state.transports.push(...(config.transports ?? []))
+    state.plugins.push(...(config.plugins ?? []))
+    if (config.mask !== undefined) {
+      state.mask = config.mask ? mask(config.mask === true ? {} : config.mask) : undefined
+    }
+    state.emitAppOpenOnInit = config.emitAppOpenOnInit ?? true
+    if (config.preInitBuffer) {
+      state.preInitBufferSize = config.preInitBuffer.size ?? 100
+      state.preInitBuffer = []
+    }
+    if (config.consent) state.consent = mergeConsent(state.consent, config.consent)
   }
 
   /**
@@ -220,12 +159,13 @@ export class EmitIoStrategy<
     }
   }
 
-  private runPipeline(entry: LogEntry, plugins: Plugin[]): LogEntry | null {
-    let current: LogEntry | null = entry
+  private runPipeline(entry: LogEntry, plugins: Plugin[], canDrop = true): LogEntry | null {
+    let current = entry
     try {
       for (const plugin of plugins) {
-        current = plugin(current)
-        if (!current) return null
+        const next = plugin(current)
+        if (next) current = next
+        else if (canDrop) return null
       }
       return current
     } catch (e) {
@@ -264,10 +204,8 @@ export class EmitIoStrategy<
    * Creates an emitter that adds `bindings` to every log entry. Everything else (providers,
    * transports, plugins, consent, init state and pre-init buffer) is shared with this emitter.
    */
-  child(
-    bindings: Record<string, unknown>,
-  ): EmitIoStrategy<TLogTags, TNetworkTags, TUser, TBeginCheckout, TPurchase, TEvent> {
-    const c = new EmitIoStrategy<TLogTags, TNetworkTags, TUser, TBeginCheckout, TPurchase, TEvent>()
+  child(bindings: Record<string, unknown>): EmitIoStrategy<TEvent, TUser> {
+    const c = new EmitIoStrategy<TEvent, TUser>()
     c.state = this.state
     c.bindings = { ...this.bindings, ...bindings }
     bindRequest(c, getBoundRequest(this))
@@ -299,6 +237,31 @@ export class EmitIoStrategy<
     return true
   }
 
+  /**
+   * Records who did what to what, as an INFO entry `audit` with the record in `context.audit`.
+   * Plugins may change it, but not drop it: `sample()` and `rateLimit()` do not apply. Consent does
+   * not apply either. Use `auditTrail()` to also keep the records in a destination of their own.
+   *
+   * ```ts
+   * logger.audit({
+   *   action: 'invoice.refund',
+   *   actor: { type: 'user', id: user.id },
+   *   target: { type: 'invoice', id: 'inv_1' },
+   *   changes: { before: { status: 'paid' }, after: { status: 'refunded' } },
+   * })
+   * ```
+   */
+  audit(event: AuditEvent): void {
+    const entry = this.createEntry(LogLevelEnum.INFO, 'audit')
+    const audit: AuditRecord = {
+      id: createId(),
+      at: entry.timestamp.toISOString(),
+      ...event,
+      outcome: event.outcome ?? 'success',
+    }
+    this.emitToTransports({ ...entry, context: { ...entry.context, audit } }, false)
+  }
+
   private createEntry(
     level: LogLevelEnum,
     message: string,
@@ -320,9 +283,9 @@ export class EmitIoStrategy<
     }
   }
 
-  private emitToTransports(entry: LogEntry): void {
+  private emitToTransports(entry: LogEntry, canDrop = true): void {
     const { plugins, mask: maskPlugin } = this.state
-    let processed = this.runPipeline(entry, plugins)
+    let processed = this.runPipeline(entry, plugins, canDrop)
     if (processed && maskPlugin) processed = this.runPipeline(processed, [maskPlugin])
     if (!processed) return
     const safe = processed
@@ -337,7 +300,7 @@ export class EmitIoStrategy<
   }
 
   // ============================================================
-  // Log Level-based methods (v2 API) — NOT buffered
+  // Log Level-based methods  — NOT buffered
   //
   // warn(), error() and fatal() take an Error as `context.err`: it becomes `entry.error`, so every
   // transport reports its stack, and is removed from the context.
@@ -379,37 +342,6 @@ export class EmitIoStrategy<
     )
   }
 
-  private executeOnLegacy(
-    methodName: string,
-    callback: (
-      strategy: LoggerStrategyType<
-        TLogTags,
-        TNetworkTags,
-        TUser,
-        TBeginCheckout,
-        TPurchase,
-        TEvent
-      >,
-    ) => unknown,
-  ): Array<Promise<void> | undefined> {
-    return this.state.legacyStrategies.map((strategy) =>
-      guard(`[EmitIoStrategy] legacy error in ${methodName}:`, () => callback(strategy)),
-    )
-  }
-
-  private executeOnAll(
-    methodName: string,
-    legacyFn: (
-      s: LoggerStrategyType<TLogTags, TNetworkTags, TUser, TBeginCheckout, TPurchase, TEvent>,
-    ) => unknown,
-    providerFn: (p: AnalyticsProvider<TEvent, TUser>) => unknown,
-  ): Array<Promise<void> | undefined> {
-    return [
-      ...this.executeOnLegacy(methodName, legacyFn),
-      ...this.executeOnProviders(methodName, providerFn),
-    ]
-  }
-
   private executeOnTransports(methodName: 'flush' | 'close'): Array<Promise<void> | undefined> {
     return this.state.transports.map((transport) =>
       guard(`[EmitIoStrategy] transport error in ${transport.name}.${methodName}:`, () =>
@@ -421,15 +353,13 @@ export class EmitIoStrategy<
   /** Reports an invalid analytics call as an error, subject to the errors consent. */
   private reportInvalid(methodName: string, message: string): void {
     if (this.state.consent.errors === false) return
-    this.executeOnAll(
-      'error',
-      (s) => s.error?.('EmitIoStrategy', methodName, false, new Error(message)),
-      (p) => p.error?.('EmitIoStrategy', methodName, false, new Error(message)),
+    this.executeOnProviders('error', (p) =>
+      p.error?.('EmitIoStrategy', methodName, false, new Error(message)),
     )
   }
 
   // ============================================================
-  // error() — log-level only (v3 API)
+  // error() — log-level only
   // ============================================================
 
   /** Pass an Error as `context.err` to report its stack: `error('...', { err })`. */
@@ -438,7 +368,7 @@ export class EmitIoStrategy<
   }
 
   // ============================================================
-  // captureError() — analytics error (v3 API, replaces error overload)
+  // captureError() — analytics error
   // ============================================================
 
   captureError(
@@ -458,15 +388,13 @@ export class EmitIoStrategy<
     const safe = this.preparePayload(message, extra, err)
     if (!safe) return
     const error = safe.error ?? err
-    this.executeOnAll(
-      'captureError',
-      (s) => s.error?.(feature, name, critical, error, safe.payload),
-      (p) => p.error?.(feature, name, critical, error, safe.payload),
+    this.executeOnProviders('captureError', (p) =>
+      p.error?.(feature, name, critical, error, safe.payload),
     )
   }
 
   // ============================================================
-  // Legacy analytics methods (backward compatible)
+  // Analytics methods
   // ============================================================
 
   /**
@@ -480,11 +408,7 @@ export class EmitIoStrategy<
     const buffered = state.preInitBuffer ?? []
     state.preInitBuffer = undefined
 
-    this.executeOnAll(
-      'init',
-      (s) => s.init?.(),
-      (p) => p.init?.(),
-    )
+    this.executeOnProviders('init', (p) => p.init?.())
 
     for (const fn of buffered) this.track(fn)
 
@@ -493,36 +417,16 @@ export class EmitIoStrategy<
     }
   }
 
-  log(name: TLogTags, properties?: Record<string, any>): void {
-    const entry = this.createEntry(LogLevelEnum.INFO, String(name), properties)
-    this.track(() => {
-      const safe = this.preparePayload(String(name), properties)
-      if (safe) this.executeOnLegacy('log', (s) => s.log?.(name, safe.payload))
-      this.emitToTransports(entry)
-    })
-  }
-
-  event<K extends keyof TEvent>(name: K, properties?: TEvent[K]): void {
+  event<K extends keyof TEvent & string>(name: K, properties?: TEvent[K]): void {
     this.track(() => {
       const safe = this.preparePayload(String(name), properties)
       if (!safe) return
-      this.executeOnAll(
-        'event',
-        (s) => s.event?.(name, safe.payload),
-        (p) => p.event?.(name, safe.payload),
-      )
-    })
-  }
-
-  network(name: TNetworkTags, properties?: Record<string, any>): void {
-    this.track(() => {
-      const safe = this.preparePayload(String(name), properties)
-      if (safe) this.executeOnLegacy('network', (s) => s.network?.(name, safe.payload))
+      this.executeOnProviders('event', (p) => p.event?.(name, safe.payload))
     })
   }
 
   // ============================================================
-  // info() — log-level only (v3 API)
+  // info() — log-level only
   // ============================================================
 
   info(message: string, context?: Record<string, unknown>): void {
@@ -530,7 +434,7 @@ export class EmitIoStrategy<
   }
 
   // ============================================================
-  // logFeature() — analytics info (v3 API, replaces info overload)
+  // logFeature() — analytics info
   // ============================================================
 
   logFeature(
@@ -543,7 +447,6 @@ export class EmitIoStrategy<
     this.track(() => {
       const safe = this.preparePayload(message, properties)
       if (!safe) return
-      this.executeOnLegacy('info', (s) => s.info?.(feature, name, safe.payload))
       this.emitToTransports({ ...entry, context: { ...entry.context, properties: safe.payload } })
     })
   }
@@ -552,24 +455,7 @@ export class EmitIoStrategy<
     this.track(() => {
       const safe = this.preparePayload(screenName, params)
       if (!safe) return
-      this.executeOnAll(
-        'screen',
-        (s) => s.logScreen?.(screenName, safe.payload),
-        (p) => p.screen?.(screenName, safe.payload),
-      )
-    })
-  }
-
-  setUserId(userId: string): void {
-    this.track(() => {
-      this.executeOnLegacy('setUserId', (s) => s.setUserId?.(userId))
-    })
-  }
-
-  /** The value is identity data: plugins such as redact() do not see it. */
-  setUserProperty(name: string, value: Record<string, any>): void {
-    this.track(() => {
-      this.executeOnLegacy('setUserProperty', (s) => s.setUserProperty?.(name, value))
+      this.executeOnProviders('screen', (p) => p.screen?.(screenName, safe.payload))
     })
   }
 
@@ -584,61 +470,12 @@ export class EmitIoStrategy<
         return
       }
 
-      this.executeOnAll(
-        'identify',
-        (s) => s.setUser?.(properties),
-        (p) => p.identify?.(properties),
-      )
-    })
-  }
-
-  /** The properties are identity data: plugins such as redact() do not see them. */
-  setUserProperties(properties: Record<string, any>): void {
-    this.track(() => {
-      if (!properties || Object.keys(properties).length === 0) {
-        return
-      }
-
-      this.executeOnLegacy('setUserProperties', (s) => s.setUserProperties?.(properties))
-    })
-  }
-
-  logBeginCheckout(checkoutId: string, params: TBeginCheckout): void {
-    this.track(() => {
-      if (!checkoutId) {
-        this.reportInvalid('logBeginCheckout', 'Checkout ID is required')
-        return
-      }
-
-      const safe = this.preparePayload('logBeginCheckout', params)
-      if (!safe) return
-      this.executeOnLegacy('logBeginCheckout', (s) =>
-        s.logBeginCheckout?.(checkoutId, safe.payload),
-      )
-    })
-  }
-
-  logPaymentSuccess(checkoutId: string, params: TPurchase): void {
-    this.track(() => {
-      if (!checkoutId || !params?.type) {
-        this.reportInvalid('logPaymentSuccess', 'Checkout ID and payment type are required')
-        return
-      }
-
-      const safe = this.preparePayload('logPaymentSuccess', params)
-      if (!safe) return
-      this.executeOnLegacy('logPaymentSuccess', (s) =>
-        s.logPaymentSuccess?.(checkoutId, safe.payload),
-      )
+      this.executeOnProviders('identify', (p) => p.identify?.(properties))
     })
   }
 
   private async flushProviders(): Promise<void> {
-    const flushes = this.executeOnAll(
-      'flush',
-      (s) => s.flush?.(),
-      (p) => p.flush?.(),
-    )
+    const flushes = this.executeOnProviders('flush', (p) => p.flush?.())
     if (await settlesWithin(Promise.all(flushes), PROVIDER_FLUSH_TIMEOUT_MS)) return
     console.error(
       `[EmitIoStrategy] a provider did not finish flush() in ${PROVIDER_FLUSH_TIMEOUT_MS} ms`,
@@ -662,33 +499,28 @@ export class EmitIoStrategy<
   /** Forgets the user on every provider. */
   reset(): void {
     const reset = () => {
-      this.executeOnAll(
-        'reset',
-        (s) => s.reset?.(),
-        (p) => p.reset?.(),
-      )
+      this.executeOnProviders('reset', (p) => p.reset?.())
     }
     reset()
     // Again after a buffered setUser() is replayed, or init() would identify the user once more
     this.buffer(reset)
   }
 
-  getStrategy(
-    id: string,
-  ):
-    | AnalyticsProvider<TEvent, TUser>
-    | LoggerStrategyType<TLogTags, TNetworkTags, TUser, TBeginCheckout, TPurchase, TEvent>
-    | undefined {
-    const fromProviders = this.providers.find((p) => p.name === id)
-    if (fromProviders) return fromProviders
-    return this.state.legacyStrategyMap.get(id)
-  }
-
-  hasStrategy(id: string): boolean {
-    return this.providers.some((p) => p.name === id) || this.state.legacyStrategyMap.has(id)
+  /** The provider with this name, e.g. to call something only it has. */
+  getProvider(name: string): AnalyticsProvider<TEvent, TUser> | undefined {
+    return this.state.providers.find((provider) => provider.name === name)
   }
 }
 
+export type {
+  AuditEvent,
+  AuditProblem,
+  AuditRecord,
+  AuditSeal,
+  AuditSubject,
+  AuditTrailOptions,
+} from './audit.js'
+export { auditTrail, getAuditRecord, verifyAuditTrail } from './audit.js'
 export type { CircuitBreakerOptions, CircuitState } from './circuit-breaker.js'
 export { circuitBreaker } from './circuit-breaker.js'
 export type {
@@ -728,32 +560,19 @@ export type {
   ResponseEnd,
   StartRequestOptions,
 } from './request.js'
-export { instrumentFetch, startRequest, whenResponseEnds } from './request.js'
+export { instrumentFetch, startRequest, whenResponseEnds, withHeader } from './request.js'
+export { safeStringify } from './serialize.js'
 // Re-export all public types
 export type {
   AnalyticsProvider,
-  BeginCheckoutEvent,
-  CheckoutData,
   ConsentState,
   EmitIoStrategyConfig,
   EVENT_TAGS,
-  Item,
-  LOG_TAGS,
   LogEntry,
-  LoggerStrategyConstructor,
-  LoggerStrategyType,
-  LogItem,
   LogLevel,
-  NETWORK_ANALYTICS_TAGS,
-  PaymentData,
   Plugin,
-  PurchaseLogEvent,
   RegisteredEvents,
   Transport,
   User,
 } from './types.js'
 export { LEVEL_LABELS, LogLevel as LogLevelEnum, resolveEnabled } from './types.js'
-/** @deprecated Use EmitIoStrategyConfig instead */
-export type { EmitIoStrategyConfig as LoggerConfig }
-/** @deprecated Use EmitIoStrategy instead */
-export { EmitIoStrategy as LoggerStrategy }

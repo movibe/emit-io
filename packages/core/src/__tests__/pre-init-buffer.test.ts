@@ -1,9 +1,9 @@
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, type Mock, test, vi } from 'vitest'
 import { EmitIoStrategy } from '../index.js'
 import type { AnalyticsProvider, Transport } from '../types.js'
 import { LogLevel } from '../types.js'
 
-function makeProvider(): AnalyticsProvider & { event: ReturnType<typeof vi.fn> } {
+function makeProvider(): AnalyticsProvider & { event: Mock<(...args: any[]) => void> } {
   return {
     name: 'test-provider',
     enabled: true,
@@ -14,7 +14,7 @@ function makeProvider(): AnalyticsProvider & { event: ReturnType<typeof vi.fn> }
   }
 }
 
-function makeTransport(): Transport & { log: ReturnType<typeof vi.fn> } {
+function makeTransport(): Transport & { log: Mock<(...args: any[]) => void> } {
   return {
     name: 'test-transport',
     minLevel: LogLevel.DEBUG,
@@ -145,35 +145,6 @@ describe('pre-init buffer — enabled', () => {
 
     logger.init()
     expect(provider.identify).toHaveBeenCalledWith({ id: 'user-1' })
-  })
-
-  test('network is buffered', () => {
-    const _strategy = {
-      init: vi.fn(),
-      log: vi.fn(),
-      event: vi.fn(),
-      network: vi.fn(),
-      info: vi.fn(),
-      error: vi.fn(),
-      reset: vi.fn(),
-      logScreen: vi.fn(),
-      setUserId: vi.fn(),
-      setUserProperty: vi.fn(),
-      setUser: vi.fn(),
-      setUserProperties: vi.fn(),
-      logBeginCheckout: vi.fn(),
-      logPaymentSuccess: vi.fn(),
-      flush: vi.fn(),
-      getId: vi.fn(() => 'mock'),
-    }
-
-    const logger = new EmitIoStrategy({
-      // Use legacy array style for network (it's legacy-only)
-      preInitBuffer: {},
-    } as any)
-
-    // Just verify it doesn't throw when buffering is enabled
-    expect(() => logger.network('RestApi_request' as any, {})).not.toThrow()
   })
 })
 

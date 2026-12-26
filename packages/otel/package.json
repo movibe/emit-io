@@ -43,8 +43,8 @@
     "emit-io-core": "workspace:*",
     "@opentelemetry/api": "^1.9.0",
     "@opentelemetry/api-logs": "^0.50.0",
-    "@types/node": "^20.11.19",
-    "typescript": "^5.3.3"
+    "@types/node": "^22.0.0",
+    "typescript": "^7.1.2"
   },
   "publishConfig": {
     "access": "public"

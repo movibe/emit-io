@@ -7,9 +7,14 @@ export function createLogger() {
     name: 'memory',
     minLevel: LogLevelEnum.DEBUG,
     log: (entry) => void entries.push(entry),
-    close: vi.fn(),
+    close: vi.fn<() => void>(),
   } satisfies Transport
-  const provider = { name: 'provider', enabled: true, init: vi.fn(), error: vi.fn() }
+  const provider = {
+    name: 'provider',
+    enabled: true,
+    init: vi.fn<() => void>(),
+    error: vi.fn<(...args: any[]) => void>(),
+  }
   const logger = new EmitIoStrategy({
     emitAppOpenOnInit: false,
     transports: [transport],

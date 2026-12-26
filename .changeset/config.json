@@ -15,6 +15,9 @@
       "emit-io-hono",
       "emit-io-express",
       "emit-io-ai",
+      "emit-io-destinations",
+      "emit-io-cli",
+      "emit-io-web",
       "emit-io-nestjs",
       "emit-io-otel",
       "emit-io-codegen"

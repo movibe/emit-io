@@ -1,5 +1,5 @@
 import type { EmitIoStrategy } from 'emit-io-core'
-import { type RefObject, useCallback, useEffect, useRef } from 'react'
+import { type RefObject, useCallback, useRef } from 'react'
 import { loadExpoRouter } from './load-expo-router.js'
 import { loadReactNavigation } from './load-react-navigation.js'
 import { useTrackOnChange } from './track-on-change.js'
@@ -55,31 +55,4 @@ export function useNavigationTracking(client: EmitIoStrategy): {
     onReady: track,
     onStateChange: track,
   }
-}
-
-/** @deprecated Use useNavigationTracking instead — it uses onReady/onStateChange (no polling). */
-export function useNavigationAnalytics(
-  navigationRef: {
-    current: {
-      getCurrentRoute(): { name: string; params?: Record<string, unknown> } | undefined
-    } | null
-  } | null,
-  client: EmitIoStrategy,
-): void {
-  useEffect(() => {
-    if (!navigationRef?.current) return
-
-    let prevRouteName: string | undefined
-
-    const interval = setInterval(() => {
-      const route = navigationRef.current?.getCurrentRoute?.()
-      if (!route) return
-      if (route.name !== prevRouteName) {
-        client.logScreen?.(route.name, route.params)
-        prevRouteName = route.name
-      }
-    }, 100)
-
-    return () => clearInterval(interval)
-  }, [navigationRef, client])
 }

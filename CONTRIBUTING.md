@@ -44,7 +44,7 @@ bun run bench:compare
 
 ## Package Structure
 
-The monorepo has 11 packages under `packages/`:
+The monorepo has 14 packages under `packages/`:
 
 | Package | Description |
 |---|---|
@@ -56,9 +56,12 @@ The monorepo has 11 packages under `packages/`:
 | `hono` | Hono middleware |
 | `express` | Express middleware |
 | `nestjs` | NestJS module, logger service and interceptor |
+| `web` | SvelteKit, Nuxt/Nitro, Elysia, React Router, TanStack Start and Astro |
 | `ai` | Tokens, cost, tools and latency of LLM calls |
 | `otel` | OpenTelemetry transport and provider |
+| `destinations` | PostHog, OpenPanel, Sentry, Axiom, Datadog, Loki, ClickHouse, Better Stack and files |
 | `codegen` | Type-safe event code generator |
+| `cli` | Setup check, log reader and audit verification |
 
 ## Creating a Changeset
 

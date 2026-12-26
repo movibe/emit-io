@@ -1,0 +1,54 @@
+{
+  "name": "emit-io-cli",
+  "version": "3.0.0",
+  "description": "Command line for emit-io: check the setup of a project, read log files and verify audit trails",
+  "type": "module",
+  "bin": {
+    "emit-io": "./dist/index.js",
+    "emit-io-cli": "./dist/index.js"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --outfile=dist/index.js --format=esm --platform=node --target=node22 --minify",
+    "build:all": "bun run build",
+    "test": "vitest run --root ../.. packages/cli/",
+    "prepack": "bun run build:all"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "emit-io-core": "workspace:*",
+    "typescript": "^7.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/movibe/emit-io.git",
+    "directory": "packages/cli"
+  },
+  "keywords": [
+    "cli",
+    "logging",
+    "logs",
+    "audit",
+    "doctor",
+    "observability",
+    "typescript",
+    "emit-io"
+  ],
+  "bugs": {
+    "url": "https://github.com/movibe/emit-io/issues"
+  },
+  "homepage": "https://github.com/movibe/emit-io#readme",
+  "author": "Movibe",
+  "license": "MIT"
+}

@@ -67,7 +67,6 @@ The provider calls `client.init()` when it mounts, before any effect of its chil
 | `useAppStateAnalytics(client)` | `void` | Tracks foreground/background transitions. Not needed with `trackAppState`, which already does |
 | `useNavigationTracking(client)` | `{ ref, onReady, onStateChange }` | Tracks screens via React Navigation |
 | `useExpoRouterTracking(client)` | `void` | Tracks screens via Expo Router |
-| `useNavigationAnalytics(navRef, client)` | `void` | Deprecated: polls the navigation ref |
 
 Properties and params are compared by content, so an inline object does not send again on every render. Functions inside them are ignored in the comparison.
 

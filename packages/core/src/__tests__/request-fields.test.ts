@@ -57,9 +57,12 @@ describe('logger.set()', () => {
   test('returns false outside a request and after it ended', () => {
     const { emit } = createTestEmitter()
     expect(emit.set({ a: 1 })).toBe(false)
-    const request = start(emit)
-    request.complete(200)
-    expect(request.logger.set({ a: 1 })).toBe(false)
+    for (const finish of ['complete', 'fail', 'abort'] as const) {
+      const request = start(emit)
+      expect(request.logger.set({ a: 1 })).toBe(true)
+      request[finish](500)
+      expect(request.logger.set({ a: 1 })).toBe(false)
+    }
   })
 
   test('requests do not share fields', () => {

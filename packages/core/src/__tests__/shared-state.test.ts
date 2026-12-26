@@ -78,13 +78,13 @@ describe('state shared between parent and children', () => {
       emitAppOpenOnInit: false,
       preInitBuffer: {},
     })
-    runWithContext({ requestId: 'r1' }, () => parent.child({ svc: 'api' }).log('app_start'))
+    runWithContext({ requestId: 'r1' }, () => parent.child({ svc: 'api' }).logFeature('f', 'n'))
 
     vi.setSystemTime(9000)
     parent.init()
 
     expect(transport.entries[0].timestamp.getTime()).toBe(1000)
-    expect(transport.entries[0].context).toEqual({ requestId: 'r1', svc: 'api' })
+    expect(transport.entries[0].context).toMatchObject({ requestId: 'r1', svc: 'api' })
   })
 })
 
@@ -106,7 +106,6 @@ describe('consent at delivery', () => {
     emit.event('e')
     emit.logScreen('s')
     emit.setUser({ id: 'u' })
-    emit.log('app_start')
     emit.logFeature('f', 'n')
 
     emit.setConsent({ analytics: false })

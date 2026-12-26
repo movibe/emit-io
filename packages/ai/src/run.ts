@@ -1,7 +1,7 @@
 import { type EmitIoStrategy, getContext, runWithContext } from 'emit-io-core'
 import { type AIUsage, addUsage, getCost, type ModelPrice, roundCost } from './usage.js'
 
-type AnyEmitter = EmitIoStrategy<any, any, any, any, any, any>
+type AnyEmitter = EmitIoStrategy<any, any>
 
 export type CaptureOptions = {
   /** Log what was sent to the model, as `ai.input` */

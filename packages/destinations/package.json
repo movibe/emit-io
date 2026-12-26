@@ -1,0 +1,96 @@
+{
+  "name": "emit-io-destinations",
+  "version": "3.0.0",
+  "description": "Send emit-io logs, events and errors to PostHog, OpenPanel, Sentry, Axiom, Datadog, Grafana Loki, ClickHouse, Better Stack and local files",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./file": {
+      "import": {
+        "types": "./dist/file.d.ts",
+        "default": "./dist/file.js"
+      },
+      "require": {
+        "types": "./dist/cjs/file.d.ts",
+        "default": "./dist/file.cjs"
+      }
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "file": [
+        "./dist/file.d.ts"
+      ]
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build:esm": "esbuild src/index.ts src/file.ts --bundle --outdir=dist --format=esm --platform=neutral --external:emit-io-core --external:node:* --minify",
+    "build:cjs": "esbuild src/index.ts src/file.ts --bundle --outdir=dist --out-extension:.js=.cjs --format=cjs --platform=neutral --external:emit-io-core --external:node:* --minify",
+    "build": "bun run build:esm && bun run build:cjs",
+    "build:types": "bun x tsc --emitDeclarationOnly && node ../../scripts/cjs-types.mjs",
+    "build:all": "bun run build && bun run build:types",
+    "test": "vitest run --root ../.. packages/destinations/",
+    "prepack": "bun run build:all"
+  },
+  "peerDependencies": {
+    "emit-io-core": "^2.0.0"
+  },
+  "devDependencies": {
+    "@openpanel/web": "^1.5.0",
+    "@sentry/node": "^11.29.0",
+    "@types/node": "^22.0.0",
+    "emit-io-ai": "workspace:*",
+    "emit-io-core": "workspace:*",
+    "posthog-js": "^1.467.13",
+    "typescript": "^7.1.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/movibe/emit-io.git",
+    "directory": "packages/destinations"
+  },
+  "keywords": [
+    "logging",
+    "posthog",
+    "openpanel",
+    "sentry",
+    "axiom",
+    "datadog",
+    "loki",
+    "clickhouse",
+    "better-stack",
+    "observability",
+    "typescript",
+    "emit-io"
+  ],
+  "bugs": {
+    "url": "https://github.com/movibe/emit-io/issues"
+  },
+  "homepage": "https://github.com/movibe/emit-io#readme",
+  "author": "Movibe",
+  "license": "MIT"
+}
