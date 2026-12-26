@@ -36,6 +36,7 @@ for (const list of document.querySelectorAll('[role=tablist]')) {
       tab.tabIndex = tab === selected ? 0 : -1
       panels[i].classList.toggle('open', tab === selected)
     })
+    list.dispatchEvent(new Event('change', { bubbles: true }))
   }
   list.addEventListener('click', (event) => {
     const tab = event.target.closest('[role=tab]')
@@ -173,10 +174,11 @@ motion.addEventListener('click', () => {
 
 // Calls that fly from the app to the tools that get them
 const stage = document.querySelector('.stage')
+for (const button of stage.querySelectorAll('.app li button')) button.disabled = false
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const moves = () => !calm.matches && !root.classList.contains('still')
 let turn = 0
-async function deliver(row, button) {
+async function deliver(row, button, mine) {
   const tool = row.closest('.tool')
   const shape = button.querySelector('svg')
   if (moves() && shape.animate) {
@@ -201,29 +203,38 @@ async function deliver(row, button) {
     await flight.finished.catch(() => {})
     token.remove()
   }
+  if (mine !== turn) return
   row.classList.add('in', 'hit')
   tool.classList.add('got')
   await wait(900)
+  if (mine !== turn) return
   row.classList.remove('hit')
   tool.classList.remove('got')
 }
-async function send(button) {
+/** Stops what is on its way: only one call, or one sequence, plays at a time. */
+function restart() {
+  turn += 1
+  for (const token of stage.querySelectorAll('.token')) token.remove()
+  for (const part of stage.querySelectorAll('.hit, .got, .sending')) {
+    part.classList.remove('hit', 'got', 'sending')
+  }
+  return turn
+}
+async function send(button, mine) {
   const rows = [...stage.querySelectorAll(`.tool [data-kind=${button.dataset.kind}]`)]
   button.classList.add('sending')
-  await Promise.all(rows.map((row) => deliver(row, button)))
-  button.classList.remove('sending')
+  await Promise.all(rows.map((row) => deliver(row, button, mine)))
+  if (mine === turn) button.classList.remove('sending')
 }
 async function playAll() {
-  turn += 1
-  const mine = turn
+  const mine = restart()
   stage.classList.remove('done')
   for (const row of stage.querySelectorAll('.tool .in')) row.classList.remove('in')
   for (const button of stage.querySelectorAll('.app li button')) {
-    // Another click, the pause button and reduced motion end the sequence with everything in place
-    if (mine !== turn || !moves()) break
-    await send(button)
+    if (mine !== turn) return
+    await send(button, mine)
   }
-  if (mine === turn) stage.classList.add('done')
+  stage.classList.add('done')
 }
 stage.addEventListener('click', (event) => {
   const button = event.target.closest('button')
@@ -232,9 +243,9 @@ stage.addEventListener('click', (event) => {
     playAll()
     return
   }
-  turn += 1
+  const mine = restart()
   stage.classList.add('done')
-  send(button)
+  send(button, mine)
 })
 
 // Parts that play once when they come into view, and the hero, which rests when it is out of view
@@ -247,7 +258,9 @@ if ('IntersectionObserver' in window) {
         if (!isIntersecting) continue
         target.classList.add('seen')
         observer.unobserve(target)
-        if (target === stage) playAll()
+        if (target !== stage) continue
+        if (moves()) playAll()
+        else stage.classList.add('done')
       }
     },
     { rootMargin: '0px 0px -20%' },

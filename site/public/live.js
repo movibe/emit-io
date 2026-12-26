@@ -24,6 +24,7 @@ export const lists = {
   funnel: ['product-viewed', 'checkout-started', 'purchase'],
   method: { pix: 5, card: 6, wallet: 3 },
   country: [...new Set(cities.map((city) => city[1]))],
+  city: cities.map((city) => city[0]),
   model: { 'claude-opus-5-6': 2, 'claude-sonnet-5-6': 4, 'claude-haiku-5-5': 5 },
   feature: { 'support-chat': 5, 'product-search': 4, 'review-summary': 2 },
 }
@@ -167,6 +168,7 @@ export function getBars(shop, list) {
     ],
     method: () => sum(orders(shop), (order) => order.method),
     country: () => sum(orders(shop), (order) => cities[order.city][1]),
+    city: () => sum(orders(shop), (order) => cities[order.city][0]),
     model: () =>
       sum(
         runs(shop),
@@ -177,7 +179,7 @@ export function getBars(shop, list) {
   }[list]()
   if (list !== 'funnel') rows.sort((a, b) => b[1] - a[1])
   const highest = Math.max(...rows.map((row) => row[1]))
-  return rows.slice(0, 6).map(([key, value]) => [key, value, value / highest])
+  return rows.map(([key, value]) => [key, value, value / highest])
 }
 
 export const getOrdersByCity = (shop) =>
@@ -235,6 +237,7 @@ function start(root) {
   const slide = { duration: 1000, easing: 'linear' }
   let running = !calm.matches && !still()
   let inView = false
+  let isTick = false
 
   const setText = (element, text) => {
     if (element.textContent !== text) element.textContent = text
@@ -257,7 +260,7 @@ function start(root) {
       }
     })
     plot.querySelector('polyline')?.setAttribute('points', getPoints(shop, top))
-    if (calm.matches || still()) return
+    if (!isTick || calm.matches || still()) return
     // One column to the left during the second, so that time flows instead of jumping
     plot
       .querySelector('.flow')
@@ -282,7 +285,7 @@ function start(root) {
     map.querySelectorAll('.city').forEach((city, i) => {
       city.querySelector('.dot').setAttribute('r', getRadius(counts[i]))
       setText(city.querySelector('title'), `${cities[i][0]}: ${counts[i]}`)
-      if (!latest.has(i) || calm.matches || still()) return
+      if (!isTick || !latest.has(i) || calm.matches || still()) return
       city.querySelector('.ring').animate(
         [
           { r: '0.6px', opacity: 1 },
@@ -335,7 +338,9 @@ function start(root) {
     // Holds still while the pointer reads a value
     if (canHover.matches && root.querySelector('.plot:hover')) return
     shop.tick()
+    isTick = true
     draw()
+    isTick = false
   }, 1000)
   new IntersectionObserver(([entry]) => {
     inView = entry.isIntersecting
@@ -345,13 +350,17 @@ function start(root) {
   slow.addEventListener('click', () => {
     shop.slow = !shop.slow
     slow.setAttribute('aria-pressed', String(shop.slow))
-    if (!running) setRunning(true)
   })
-  root.querySelector('[role=tablist]').addEventListener('click', draw)
-  root.querySelector('[role=tablist]').addEventListener('keyup', draw)
+  root.querySelector('[role=tablist]').addEventListener('change', draw)
   table.addEventListener('toggle', draw)
-  // The button in the header pauses this too
-  document.getElementById('motion').addEventListener('click', () => setRunning(!still()))
+  // The button in the header pauses this too, and gives back what it stopped
+  let stopped = false
+  document.getElementById('motion').addEventListener('click', () => {
+    if (still()) {
+      stopped = running
+      setRunning(false)
+    } else if (stopped) setRunning(true)
+  })
   setRunning(running)
 }
 

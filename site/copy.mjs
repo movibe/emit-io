@@ -28,7 +28,11 @@ const en = {
     calls: [
       { id: 'log', name: 'Log', code: "emit.info('order created', { orderId: 'o_1' })" },
       { id: 'warn', name: 'Warning', code: "emit.warn('payment slow', { ms: 2300 })" },
-      { id: 'event', name: 'Product event', code: "emit.event('purchase', { total: 99 })" },
+      {
+        id: 'event',
+        name: 'Product event',
+        code: "emit.event('purchase', { orderId: 'o_1', total: 99 })",
+      },
       {
         id: 'error',
         name: 'Error',
@@ -60,6 +64,8 @@ const en = {
     hint: 'Pick a call to send it again.',
     replay: 'Play all',
     breadcrumb: 'The event stays as a breadcrumb of the next error',
+    console:
+      'With its default settings, the Sentry SDK also keeps the lines of the console as breadcrumbs. They are already masked.',
   },
   dashboards: {
     heading: 'Then watch it live in your tools',
@@ -79,12 +85,13 @@ const en = {
     method: 'Purchases by payment method',
     orders: 'Purchases around the world',
     country: 'Purchases by country',
+    city: 'Purchases by city',
     levels: 'Log levels',
     errors: 'errors in the last 30 seconds',
     p95: 'Checkout time, 95th percentile',
-    issues: 'Errors by cause',
+    issues: 'Issues with the most errors',
     tokens: 'Tokens',
-    cost: 'Cost by model',
+    cost: 'Cost by requested model',
     runs: 'AI runs by feature',
     info: 'Info',
     warn: 'Warning',
@@ -93,7 +100,7 @@ const en = {
     output: 'Output',
     table: 'See the numbers in a table',
     second: 'Seconds ago',
-    note: 'Simulated in your browser, with invented numbers. The names, fields and queries are the ones to use with what emit-io sends. Each tool draws them its own way and takes some seconds or minutes to show new data.',
+    note: 'Simulated in your browser, with invented numbers. The queries are for the names and fields that emit-io sends, over the period you choose in each tool. The payment method, the country and the city are properties that you add to your event. Each tool draws the data its own way and takes some seconds or minutes to show it.',
   },
   setup: {
     heading: 'Set it up in one file',
@@ -220,6 +227,8 @@ const pt = {
     hint: 'Escolha uma chamada para enviar de novo.',
     replay: 'Enviar todas',
     breadcrumb: 'O evento fica como rastro (breadcrumb) do próximo erro',
+    console:
+      'Na configuração padrão, o SDK do Sentry também guarda as linhas do console como breadcrumbs. Elas já vêm mascaradas.',
   },
   dashboards: {
     heading: 'Depois acompanhe ao vivo nas suas ferramentas',
@@ -239,12 +248,13 @@ const pt = {
     method: 'Compras por forma de pagamento',
     orders: 'Compras pelo mundo',
     country: 'Compras por país',
+    city: 'Compras por cidade',
     levels: 'Níveis de log',
     errors: 'erros nos últimos 30 segundos',
     p95: 'Tempo do checkout, percentil 95',
-    issues: 'Erros por causa',
+    issues: 'Problemas com mais erros',
     tokens: 'Tokens',
-    cost: 'Custo por modelo',
+    cost: 'Custo por modelo solicitado',
     runs: 'Execuções de IA por recurso',
     info: 'Info',
     warn: 'Aviso',
@@ -253,7 +263,7 @@ const pt = {
     output: 'Saída',
     table: 'Ver os números em uma tabela',
     second: 'Segundos atrás',
-    note: 'Simulado no seu navegador, com números inventados. Os nomes, campos e consultas são os que você usa com o que o emit-io envia. Cada ferramenta desenha do seu jeito e leva alguns segundos ou minutos para mostrar dados novos.',
+    note: 'Simulado no seu navegador, com números inventados. As consultas usam os nomes e campos que o emit-io envia, no período que você escolher em cada ferramenta. A forma de pagamento, o país e a cidade são propriedades que você adiciona ao seu evento. Cada ferramenta desenha os dados do seu jeito e leva alguns segundos ou minutos para mostrá-los.',
   },
   setup: {
     heading: 'Configure em um arquivo só',

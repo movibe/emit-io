@@ -195,7 +195,7 @@ const kind = (name, label) =>
 const calls = [
   ['log', "emit.info('order created', { orderId: 'o_1' })"],
   ['warn', "emit.warn('payment slow', { ms: 2300 })"],
-  ['event', "emit.event('purchase', { total: 99 })"],
+  ['event', "emit.event('purchase', { orderId: 'o_1', total: 99 })"],
   ['error', "emit.captureError('checkout', 'payment', false, error)"],
 ]
 /** What the library sent to each tool for those calls, without timestamps and stacks. */
@@ -222,7 +222,7 @@ const received = [
     'posthog',
     'PostHog',
     [
-      ['event', 'purchase', '', 'total: 99'],
+      ['event', 'purchase', '', 'orderId: o_1, total: 99'],
       ['error', '$exception', '', 'Error: Card declined, feature: checkout'],
     ],
   ],
@@ -241,7 +241,7 @@ ${text(t.heading, t.body)}
 <div class="app">
 <h3>${t.app}</h3>
 <ul>
-${calls.map(([name, source]) => `<li><button type="button" data-kind="${name}">${kind(name, t.kinds[name])}<code>${escapeHtml(source)}</code></button></li>`).join('\n')}
+${calls.map(([name, source]) => `<li><button type="button" data-kind="${name}" disabled>${kind(name, t.kinds[name])}<code>${escapeHtml(source)}</code></button></li>`).join('\n')}
 </ul>
 <p class="with-js">${t.hint}</p>
 <button class="replay with-js" type="button">${t.replay}</button>
@@ -264,6 +264,7 @@ ${rows
   .join('\n')}
 </div>
 </div>
+<p class="limit">${t.console}</p>
 </section>`
 
 const shop = createShop()
@@ -301,7 +302,7 @@ const dashboards = (t, lang) => {
     const rows = getBars(shop, list)
     // Room for the rows that may appear later
     const keys = Array.isArray(lists[list]) ? lists[list] : Object.keys(lists[list])
-    const items = keys.slice(0, 6).map((_, i) => {
+    const items = keys.map((_, i) => {
       const [key, value, part] = rows[i] ?? ['', 0, 0]
       return `<li${rows[i] ? '' : ' class="empty"'}><span>${key && format.key(list, key)}</span><strong class="count">${key && format.value(list, value)}</strong><b style="--part:${part}"></b></li>`
     })
@@ -314,7 +315,8 @@ const dashboards = (t, lang) => {
     const highest = Math.max(...values, 4)
     return `<li data-issue="${i}"><span>${i ? 'TypeError' : 'Error'}: ${title}</span><strong class="count">${format.number(values.reduce((a, b) => a + b, 0))}</strong><span class="spark" aria-hidden="true">${values.map((value) => `<b style="--part:${value / highest}"></b>`).join('')}</span></li>`
   })
-  const purchases = "FROM events WHERE event = 'purchase' GROUP BY"
+  const today = 'timestamp >= now() - INTERVAL 1 DAY'
+  const purchases = `FROM events WHERE event = 'purchase' AND ${today} GROUP BY`
   const ai = "['api'] | where message == 'ai-complete' | summarize"
   const views = [
     panel(
@@ -332,7 +334,7 @@ const dashboards = (t, lang) => {
         t.funnel,
         '',
         bars('funnel'),
-        "SELECT event, count() FROM events WHERE event IN ('product-viewed', 'checkout-started', 'purchase') GROUP BY event",
+        `SELECT event, count() FROM events WHERE event IN ('product-viewed', 'checkout-started', 'purchase') AND ${today} GROUP BY event`,
       ) +
       panel(
         'posthog',
@@ -348,7 +350,7 @@ const dashboards = (t, lang) => {
       t.orders,
       'orders',
       map(t.orders),
-      `SELECT properties.city, count() ${purchases} properties.city`,
+      `SELECT properties.country, properties.city, count() ${purchases} properties.country, properties.city`,
       true,
     ) +
       panel(
@@ -358,7 +360,14 @@ const dashboards = (t, lang) => {
         '',
         bars('country'),
         `SELECT properties.country, count() ${purchases} properties.country`,
-        true,
+      ) +
+      panel(
+        'posthog',
+        'PostHog',
+        t.city,
+        '',
+        bars('city'),
+        `SELECT properties.city, count() ${purchases} properties.city`,
       ),
     panel(
       'grafana',
@@ -374,7 +383,7 @@ const dashboards = (t, lang) => {
         t.p95,
         'p95',
         plot('p95', t.p95, ['p95']),
-        "['api'] | where ['context.path'] == '/checkout' | summarize percentile(['context.durationMs'], 95) by bin_auto(_time)",
+        "['api'] | where message in ('request-complete', 'request-failed') and ['context.path'] == '/checkout' | summarize percentile(['context.durationMs'], 95) by bin_auto(_time)",
       ) +
       panel(
         'sentry',
