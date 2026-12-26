@@ -1,5 +1,6 @@
 import {
   type AnalyticsProvider,
+  createId,
   getContext,
   HTTPTransport,
   LogLevelEnum,
@@ -78,7 +79,7 @@ function toAIPayload(properties: Properties): Properties | undefined {
       ? String(requestId)
           .replace(/[^\w.:@()!'|~-]/g, '_')
           .slice(0, 128)
-      : crypto.randomUUID(),
+      : createId(),
     name,
     model,
     provider,

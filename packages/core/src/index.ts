@@ -542,6 +542,7 @@ export { createError, EmitError } from './error.js'
 export * from './event-registry.js'
 export type { HTTPTransportOptions } from './http-transport.js'
 export { HTTPTransport } from './http-transport.js'
+export { createId } from './id.js'
 export type { JSONTransportOptions } from './json-transport.js'
 export { JSONTransport } from './json-transport.js'
 export type {

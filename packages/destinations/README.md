@@ -111,13 +111,38 @@ new EmitIoStrategy({
 })
 ```
 
-In a browser or app, pass your instance:
+In a browser, pass your instance:
 
 ```typescript
 import { OpenPanel } from '@openpanel/web'
 
 new OpenPanelProvider({ client: new OpenPanel({ clientId: '...' }) })
 ```
+
+In React Native, the same with the native SDK:
+
+```bash
+npm install @openpanel/react-native
+npx expo install expo-application expo-constants
+```
+
+```typescript
+import { OpenPanel } from '@openpanel/react-native'
+
+new OpenPanelProvider({
+  client: new OpenPanel({
+    clientId: '...',
+    clientSecret: '...',
+    // storage: AsyncStorage,  keeps the events of an offline device
+    // networkInfo: NetInfo,   sends them when the connection is back
+  }),
+})
+```
+
+- An app has no web origin, so OpenPanel wants the secret. Anyone can read it from the app: use a client that can only write.
+- `useScreenTracking()`, `useNavigationTracking()` and `useExpoRouterTracking()` of `emit-io-react-native` send the screens. Do not call `screenView()` too.
+- The provider sends through your instance, so `flush()` does not wait for the delivery. The SDK retries by itself.
+- `@openpanel/react-native` 1.5 does not list the newest Expo versions as peers. It works with Expo 58, but npm needs `--legacy-peer-deps`.
 
 Users work as with PostHog: an event on a server belongs to the `userId` of the request context, or to what `profileId()` returns. Such an event has no location, unless you pass the address of the visitor as the property `__ip`.
 

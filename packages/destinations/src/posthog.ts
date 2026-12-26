@@ -1,5 +1,6 @@
 import {
   type AnalyticsProvider,
+  createId,
   getContext,
   HTTPTransport,
   LogLevelEnum,
@@ -59,7 +60,7 @@ function toAIEvent(name: string, properties: Properties): { name: string; proper
   if (typeof operation !== 'string') return { name, properties }
   const { durationMs, status, ...rest } = properties
   const result: Properties = {
-    $ai_trace_id: getContext()?.requestId ?? crypto.randomUUID(),
+    $ai_trace_id: getContext()?.requestId ?? createId(),
     $ai_latency: durationMs / 1000,
     $ai_is_error: status === 'failed',
     // The input tokens of emit-io-ai include the cached ones
@@ -141,10 +142,10 @@ function createHttpClient(options: Extract<PostHogProviderOptions, { apiKey: str
       event,
       timestamp,
       // PostHog drops the copy of an event that a retry sent twice
-      uuid: crypto.randomUUID(),
+      uuid: createId(),
       properties: {
         ...properties,
-        distinct_id: id ?? crypto.randomUUID(),
+        distinct_id: id ?? createId(),
         // Otherwise every anonymous event would create a person
         ...(id === undefined && { $process_person_profile: false }),
         $lib: 'emit-io',

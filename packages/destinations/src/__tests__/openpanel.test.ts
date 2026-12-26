@@ -1,11 +1,12 @@
+import type { OpenPanel as NativeOpenPanel } from '@openpanel/react-native'
 import type { OpenPanel } from '@openpanel/web'
 import { createAI } from 'emit-io-ai'
 import { EmitIoStrategy, runWithContext } from 'emit-io-core'
 import { describe, expect, test, vi } from 'vitest'
 import { type OpenPanelClient, OpenPanelProvider } from '../index.js'
 
-// The real client fits
-export const accepts = (client: OpenPanel) => new OpenPanelProvider({ client })
+// The real clients fit
+export const accepts = (client: OpenPanel | NativeOpenPanel) => new OpenPanelProvider({ client })
 
 describe('over HTTP', () => {
   function setup(respond = async () => new Response()) {
@@ -148,4 +149,16 @@ test('with a client library', () => {
   full.event('ai_run', { 'gen_ai.operation.name': 'chat', 'gen_ai.request.model': 'm' })
   expect(screenView).toHaveBeenCalledWith('Cart', { b: 2 })
   expect(ai).toHaveBeenCalledWith(expect.objectContaining({ kind: 'generation', model: 'm' }))
+})
+
+test('AI events outside a request work without crypto.randomUUID (React Native)', () => {
+  vi.stubGlobal('crypto', undefined)
+  try {
+    const ai = vi.fn()
+    const client = { track: vi.fn(), identify: vi.fn(), clear: vi.fn(), ai }
+    new OpenPanelProvider({ client }).event('ai_run', { 'gen_ai.operation.name': 'chat' })
+    expect(ai.mock.calls[0][0].traceId).toMatch(/^[\da-f-]{36}$/)
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

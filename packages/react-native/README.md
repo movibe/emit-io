@@ -114,6 +114,23 @@ export default function App() {
 
 Fires `screen(routeName, params)` whenever the current route name changes.
 
+## Sending to OpenPanel or PostHog
+
+`emit-io-destinations` has providers that take the instance of the React Native SDK:
+
+```typescript
+import { OpenPanel } from '@openpanel/react-native'
+import { OpenPanelProvider } from 'emit-io-destinations'
+
+const emit = new EmitIoStrategy({
+  providers: [
+    new OpenPanelProvider({ client: new OpenPanel({ clientId: '...', clientSecret: '...' }) }),
+  ],
+})
+```
+
+See its [README](../destinations/README.md#openpanel) for the setup and offline support.
+
 ## Context Value Shape
 
 ```typescript

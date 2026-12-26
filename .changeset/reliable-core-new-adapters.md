@@ -37,7 +37,7 @@ All packages now share one version. Six are new: `emit-io-express`, `emit-io-nes
 
 **emit-io-destinations**
 
-- Transports for Axiom, Better Stack, Datadog, Grafana Loki, ClickHouse, Sentry Logs and local files, and providers for PostHog, OpenPanel and Sentry. The runs of `emit-io-ai` become AI events in PostHog and OpenPanel.
+- Transports for Axiom, Better Stack, Datadog, Grafana Loki, ClickHouse, Sentry Logs and local files, and providers for PostHog, OpenPanel and Sentry. PostHog and OpenPanel also work in browsers and React Native, with the instance of their SDK. The runs of `emit-io-ai` become AI events in both.
 
 **emit-io-web**
 
