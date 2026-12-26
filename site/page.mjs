@@ -1,4 +1,19 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
+import { guideList } from './guide.mjs'
+import { labels } from './guides.mjs'
+import {
+  code,
+  escapeHtml,
+  head,
+  highlight,
+  install,
+  mark,
+  pre,
+  read,
+  repo,
+  schemeButton,
+  snippet,
+} from './layout.mjs'
 import { destinations, narrow, octopus, wide } from './octopus.mjs'
 import {
   cities,
@@ -15,16 +30,6 @@ import {
   plots,
 } from './public/live.js'
 import { land, NORTH, STEP, WEST } from './world.mjs'
-
-const repo = 'https://github.com/movibe/emit-io'
-const install = 'npm install emit-io-core'
-const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
-/** The logo with the colors of the theme, which the stylesheet sets. */
-const mark = read('./public/mark.svg')
-  .replace('<svg ', '<svg class="mark" aria-hidden="true" ')
-  .replace('fill="#b9ece5"', 'class="skin"')
-  .replace('stroke="#b9ece5"', 'class="limbs"')
-  .replace('fill="#ffb066"', 'class="lights"')
 
 /** The logos of site/icons, once per page, for <use>. */
 const symbol = (file) => {
@@ -53,14 +58,6 @@ const tools = [
   ['opentelemetry', 'OpenTelemetry'],
 ]
 
-/** Runs before the page is painted: marks that scripts work and restores the theme the visitor chose. */
-const restore = `(function (root) {
-root.classList.add('js')
-try {
-if (localStorage.getItem('emit-io-scheme') === 'light') root.dataset.scheme = 'light'
-} catch (e) {}
-})(document.documentElement)`
-
 /** Specks that sink through the water. The pattern is 480 high, as far as the animation moves it. */
 const snow = [
   [640, 26],
@@ -86,32 +83,6 @@ const cells = (id) => {
   return `<svg class="cells" aria-hidden="true"><defs><pattern id="${id}" width="28" height="120" patternUnits="userSpaceOnUse"><rect width="28" height="11"/>${dots.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</pattern></defs><rect width="100%" height="120" fill="url(#${id})"/></svg>`
 }
 
-const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
-const tokens =
-  /(?<comment>\/\/.*)|(?<key>"[^"\n]*"(?=:))|(?<string>'[^'\n]*'|"[^"\n]*")|(?<keyword>\b(?:import|from|export|default|const|class|new|async|await|function|return|if|throw|declare|module|interface|type|true|false|null)\b)|(?<number>\b\d+(?:\.\d+)?\b)/g
-
-const highlight = (code) => {
-  let html = ''
-  let last = 0
-  for (const match of code.matchAll(tokens)) {
-    const [kind] = Object.entries(match.groups).find(([, value]) => value !== undefined)
-    html += `${escapeHtml(code.slice(last, match.index))}<span class="${kind}">${escapeHtml(match[0])}</span>`
-    last = match.index + match[0].length
-  }
-  return html + escapeHtml(code.slice(last))
-}
-
-/** The part of a snippet between its region marks. scripts/check-examples.mjs type-checks the files. */
-const snippet = (name) => {
-  const source = read(`./snippets/${name}`)
-  const [, shown] = source.match(/\/\/ #region show\n([\s\S]*?)\/\/ #endregion/)
-  return shown.replace(/^\s*\/\/ @ts-expect-error\n/gm, '').trimEnd()
-}
-
-const pre = (html, label) =>
-  `<pre tabindex="0" role="region" aria-label="${label}"><code>${html}</code></pre>`
-const code = (name) => pre(highlight(snippet(name)), name)
 const json = (value, label) => pre(highlight(JSON.stringify(value, null, 2)), label)
 
 const tabs = (id, label, items) => {
@@ -469,37 +440,17 @@ export function page(t, { site, pages }) {
   })
   const [first] = t.demo.calls
   const list = `${destinations.logs.slice(0, -1).join(', ')} ${t.and} ${destinations.logs.at(-1)}`
-  const alternates = pages.map(
-    (p) => `<link rel="alternate" hreflang="${p.lang}" href="${site}${p.path}">`,
-  )
 
-  return `<!doctype html>
-<html lang="${t.lang}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${t.title}</title>
-<meta name="description" content="${t.description}">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#053c46">
-<script>${restore}</script>
-<link rel="canonical" href="${site}${t.path}">
-${alternates.join('\n')}
-<link rel="alternate" hreflang="x-default" href="${site}">
-<meta property="og:type" content="website">
-<meta property="og:title" content="${t.title}">
-<meta property="og:description" content="${t.description}">
-<meta property="og:url" content="${site}${t.path}">
-<meta property="og:locale" content="${t.locale.replace('-', '_')}">
-<meta property="og:image" content="${site}og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="emit-io">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="${base}favicon.svg" type="image/svg+xml">
-<link rel="preload" href="${base}fonts/aleo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="${base}fonts/atkinson-next.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${base}styles.css">
+  return `${head({
+    lang: t.lang,
+    locale: t.locale,
+    title: t.title,
+    description: t.description,
+    path: t.path,
+    paths: pages,
+    base,
+    site,
+  })}
 <script src="${base}main.js" defer></script>
 <script src="${base}live.js" type="module"></script>
 </head>
@@ -519,7 +470,7 @@ ${sprite}
 <a class="lang" href="${base}${other.path || './'}" lang="${t.other.lang}" hreflang="${t.other.lang}">${t.other.label}</a>
 </nav>
 <div class="display with-js" role="group" aria-label="${t.display.label}">
-<button type="button" id="scheme"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1Z"/><g class="sun"><circle cx="12" cy="12" r="4.6"/><path d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8"/></g></svg><span class="hidden sun">${t.display.light}</span><span class="hidden moon">${t.display.dark}</span></button>
+${schemeButton(t.display)}
 <button type="button" id="motion" aria-label="${t.display.pause}" data-other="${t.display.play}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M7 4.5v15M17 4.5v15"/><path class="play" d="M7 4.5v15l12-7.5Z"/></svg></button>
 </div>
 </div>
@@ -667,6 +618,10 @@ ${mark}
 <code>${install}</code>
 <p class="links"><a href="${repo}#quick-start">${t.start.guide}</a> <a href="${repo}/blob/main/docs/MIGRATION_v3_to_v4.md">${t.start.migrate}</a></p>
 </div>
+<nav class="guides" aria-label="${labels[t.path ? 'pt' : 'en'].guides}">
+<h2>${labels[t.path ? 'pt' : 'en'].guides}</h2>
+${guideList(t, '', 'guides/')}
+</nav>
 <p class="legal">${t.footer}</p>
 </footer>
 </body>

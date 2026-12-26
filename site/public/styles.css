@@ -1598,6 +1598,81 @@ footer a {
   font-size: 1rem;
 }
 
+.guides {
+  max-inline-size: var(--measure);
+  margin: 3.5rem auto 0;
+}
+.guide .guides {
+  margin-block-start: 0;
+}
+.guides h2 {
+  font-size: 1.5rem;
+}
+.guides ul {
+  columns: 2 20rem;
+  column-gap: 3rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.guides li {
+  padding-block: 0.35rem;
+  break-inside: avoid;
+}
+.guides + .legal {
+  margin-block-start: 2.5rem;
+}
+.legal + .legal {
+  margin-block-start: 0.75rem;
+}
+
+/* Guides: one column to read */
+article {
+  max-inline-size: 46rem;
+  margin-inline: auto;
+  padding: clamp(2.5rem, 6vw, 4.5rem) var(--gutter) clamp(3rem, 8vw, 6rem);
+  box-sizing: content-box;
+}
+article .name {
+  white-space: nowrap;
+}
+article h1 {
+  margin-block-end: 1.5rem;
+  font-size: clamp(2.1rem, 1.4rem + 2.6vw, 3.25rem);
+}
+article h2 {
+  margin-block: 2.75rem 0.9rem;
+  font-size: clamp(1.45rem, 1.2rem + 0.9vw, 1.85rem);
+}
+article > :is(p, pre, ul, table) + :is(p, pre, ul, table) {
+  margin-block-start: 1.1rem;
+}
+.guide article ul {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+.guide article li + li {
+  margin-block-start: 0.5rem;
+}
+article :is(p, li, td, th) code {
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+article table {
+  inline-size: 100%;
+}
+article :is(th, td) {
+  padding: 0.65rem 1.4rem 0.65rem 0;
+  text-align: start;
+  vertical-align: top;
+}
+article tbody th {
+  font-weight: 600;
+}
+article .limit {
+  margin-block-start: 3rem;
+}
+
 @media (max-width: 56rem) {
   .opening,
   .panels,
@@ -1633,6 +1708,26 @@ footer a {
   }
 }
 @media (max-width: 40rem) {
+  /* Each row becomes a block, with the name of the column before the value */
+  article thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  article :is(table, tbody, tr, th, td) {
+    display: block;
+  }
+  article tbody tr {
+    padding-block: 0.8rem;
+    border-block-end: 1px solid var(--line);
+  }
+  article tbody :is(th, td) {
+    padding: 0.15rem 0;
+    border: 0;
+  }
+  article td::before {
+    content: attr(data-label) ": ";
+    color: var(--soft);
+  }
   .received {
     grid-template-columns: minmax(0, 1fr);
   }
