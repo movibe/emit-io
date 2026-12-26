@@ -1,0 +1,47 @@
+---
+title: "One entry per request"
+description: "Collect what a request learned in one searchable entry, with errors that explain themselves."
+---
+
+{/* Written by scripts/docs7.mjs from README.md. Edit that file. */}
+
+Add what you know with `set()`. The entry that ends the request has all of it, so you search once instead of piecing lines together. `createError` makes errors that explain themselves:
+
+```typescript
+import { createError } from 'emit-io-core'
+
+emit.set({ user: { id: user.id, plan: user.plan } })
+emit.set({ cart: { items: cart.items.length, total: cart.total } })
+
+throw createError({
+  message: 'Card declined',
+  code: 'CARD_DECLINED',
+  status: 402,
+  why: 'The bank refused the charge',
+  fix: 'Ask for another card',
+})
+```
+
+```json
+{
+  "level": "ERROR",
+  "msg": "request-failed",
+  "context": {
+    "requestId": "3e818f0e",
+    "method": "POST",
+    "path": "/checkout",
+    "user": { "id": "u_82", "plan": "pro" },
+    "cart": { "items": 3, "total": 149.9 },
+    "status": 402,
+    "durationMs": 87
+  },
+  "error": {
+    "message": "Card declined",
+    "code": "CARD_DECLINED",
+    "why": "The bank refused the charge",
+    "fix": "Ask for another card"
+  }
+}
+```
+
+It works inside every framework adapter and `instrumentFetch`. A request without a failure ends with `request-complete`.

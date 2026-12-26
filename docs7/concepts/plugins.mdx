@@ -1,0 +1,25 @@
+---
+title: "Plugins and masking"
+description: "Hide secrets, sample, limit and change entries before they are sent."
+---
+
+{/* Written by scripts/docs7.mjs from README.md. Edit that file. */}
+
+```typescript
+import { EmitIoStrategy, LogLevelEnum, redact, sample, rateLimit, normalizeStack } from 'emit-io-core'
+
+new EmitIoStrategy({
+  plugins: [
+    redact({ paths: ['password', 'user.token', '*.secret'] }),
+    sample({ rate: 0.05, levels: [LogLevelEnum.DEBUG] }),
+    rateLimit({ max: 100, windowMs: 1000 }),
+    normalizeStack({ maxFrames: 10 }),
+  ],
+})
+```
+
+Passwords, tokens, API keys, card numbers and emails are masked in every log entry after your plugins ran. Turn it off with `mask: false`, or adjust it with `mask: { email: false, keys: ['cpf'] }`. Analytics payloads are not masked: use `redact` for them.
+
+Plugins are plain functions `(entry: LogEntry) => LogEntry | null`. Return `null` to drop the entry; a plugin that throws drops it too.
+
+`redact` also applies to analytics payloads (event properties, screen params, `captureError` extra), with paths relative to the payload; pass `events: false` to opt out. It does **not** cover `setUser()`, which sends identity data on purpose, or the text of messages and stacks. Errors are reached with `err.*` paths, for example `err.config.headers`, and a plain object used as `cause` is redacted like the context. The other built-in plugins run on log entries only.

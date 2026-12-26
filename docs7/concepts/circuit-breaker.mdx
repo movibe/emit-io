@@ -1,0 +1,19 @@
+---
+title: "Circuit breaker"
+description: "Stop calling a provider that keeps failing, and try again later."
+---
+
+{/* Written by scripts/docs7.mjs from README.md. Edit that file. */}
+
+```typescript
+import { circuitBreaker, EmitIoStrategy } from 'emit-io-core'
+import { PostHogProvider } from 'emit-io-destinations'
+
+const safePostHog = circuitBreaker(new PostHogProvider({ apiKey }), {
+  failureThreshold: 5,
+  cooldownMs: 30_000,
+  onStateChange: (state, name) => console.warn(`[circuit] ${name}: ${state}`),
+})
+
+new EmitIoStrategy({ providers: [safePostHog] })
+```

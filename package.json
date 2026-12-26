@@ -24,6 +24,7 @@
     "check:packages": "bun run build && node scripts/check-packages.mjs",
     "check:examples": "bun run build && node scripts/check-examples.mjs",
     "site": "node site/build.mjs",
+    "docs7": "node scripts/docs7.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

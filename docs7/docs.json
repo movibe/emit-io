@@ -1,0 +1,97 @@
+{
+  "$schema": "https://context7.com/schema/docs7.json",
+  "theme": "mint",
+  "name": "emit-io",
+  "description": "One typed API for logs, product events and errors, in Node.js, Cloudflare Workers, the browser and React Native.",
+  "colors": {
+    "primary": "#0a6672",
+    "light": "#b9ece5",
+    "dark": "#053c46"
+  },
+  "logo": {
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg"
+  },
+  "favicon": "/favicon.svg",
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get started",
+        "pages": [
+          "index",
+          "quickstart",
+          "coding-agents",
+          "guides"
+        ]
+      },
+      {
+        "group": "Concepts",
+        "pages": [
+          "concepts/typed-events",
+          "concepts/request-entries",
+          "concepts/context",
+          "concepts/plugins",
+          "concepts/consent",
+          "concepts/audit",
+          "concepts/circuit-breaker"
+        ]
+      },
+      {
+        "group": "Frameworks",
+        "pages": [
+          "frameworks/nextjs",
+          "frameworks/nestjs",
+          "frameworks/express",
+          "frameworks/fastify",
+          "frameworks/hono",
+          "frameworks/web",
+          "frameworks/react",
+          "frameworks/react-native"
+        ]
+      },
+      {
+        "group": "Where data goes",
+        "pages": [
+          "data/transports",
+          "data/destinations",
+          "data/opentelemetry",
+          "data/ai"
+        ]
+      },
+      {
+        "group": "Reference",
+        "pages": [
+          "reference/core",
+          "reference/codegen",
+          "reference/cli",
+          "reference/examples",
+          "reference/benchmarks",
+          "reference/migrate-to-v4"
+        ]
+      }
+    ]
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "Website",
+        "href": "https://movibe.github.io/emit-io/"
+      }
+    ],
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/movibe/emit-io"
+    }
+  },
+  "agentSetup": [
+    {
+      "title": "Copy skills command",
+      "description": "Teaches your coding agent to install and use emit-io.",
+      "copy": "npx skills add movibe/emit-io"
+    },
+    {
+      "title": "See the setup for each agent",
+      "href": "/coding-agents"
+    }
+  ]
+}

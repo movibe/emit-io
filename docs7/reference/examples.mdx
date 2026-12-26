@@ -1,0 +1,19 @@
+---
+title: "Examples"
+description: "Complete apps that run, one for each integration."
+---
+
+{/* Written by scripts/docs7.mjs from README.md. Edit that file. */}
+
+Runnable apps per integration in [`examples/`](https://github.com/movibe/emit-io/tree/main/examples):
+
+| App | Stack |
+|---|---|
+| [next-app](https://github.com/movibe/emit-io/tree/main/examples/next-app) | Next.js 15 App Router + `emit-io-next` (middleware + instrumentRoute + onRequestError) |
+| [fastify-server](https://github.com/movibe/emit-io/tree/main/examples/fastify-server) | Fastify 5 + `emit-io-fastify` (plugin + per-request child logger) |
+| [hono-worker](https://github.com/movibe/emit-io/tree/main/examples/hono-worker) | Cloudflare Worker (Hono 4) + `HTTPTransport` remote ingest |
+| [otel-bridge](https://github.com/movibe/emit-io/tree/main/examples/otel-bridge) | Node + NodeSDK + OTLP exporters + `OTelProvider`/`OTelTransport` |
+| [react-vite](https://github.com/movibe/emit-io/tree/main/examples/react-vite) | Vite + React 19 SPA + `emit-io-react` hooks + provider |
+| [react-native-expo](https://github.com/movibe/emit-io/tree/main/examples/react-native-expo) | Expo + expo-router + `emit-io-react-native` |
+
+Single-concept snippets in [`examples/`](https://github.com/movibe/emit-io/tree/main/examples) (files `01-`...`22-`): redact, child loggers, ALS context, HTTP transport, consent, circuit breaker, event registry, framework setup, codegen workflow.

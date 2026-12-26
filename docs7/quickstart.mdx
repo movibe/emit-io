@@ -1,0 +1,65 @@
+---
+title: "Quickstart"
+description: "Install the core and send your first log, event and error."
+---
+
+{/* Written by scripts/docs7.mjs from README.md. Edit that file. */}
+
+## Install
+
+```bash
+npm install emit-io-core
+```
+
+Requires Node.js 22 or later on the server. See [npm package page](https://www.npmjs.com/package/emit-io-core) for versions and stats.
+
+## Core
+
+```typescript
+import { EmitIoStrategy, ConsoleTransport, JSONTransport, LogLevelEnum } from 'emit-io-core'
+
+const emit = new EmitIoStrategy({
+  transports: [
+    new ConsoleTransport({ minLevel: LogLevelEnum.DEBUG }),
+    new JSONTransport({ minLevel: LogLevelEnum.INFO }),
+  ],
+})
+
+emit.debug('query', { sql: 'SELECT 1' })
+emit.info('started', { port: 3000 })
+emit.warn('retrying', { attempt: 2 })
+emit.error('db down', { host: 'pg-primary' })
+emit.fatal('out of memory')
+
+// Pass an Error as `err` to report its stack (warn, error and fatal)
+emit.error('query failed', { err: new Error('timeout'), table: 'users' })
+
+// Analytics error (calls providers + writes to transports)
+emit.captureError('Payments', 'charge_failed', true, new Error('declined'), { orderId: 'x' })
+
+// Analytics event
+emit.event('purchase', { total: 99 })
+
+// Feature info (transports, subject to the analytics consent)
+emit.logFeature('Auth', 'login_success', { method: 'oauth' })
+```
+
+## Fetch handlers
+
+`instrumentFetch` is part of `emit-io-core` and wraps any Web-standard fetch handler (Workers, Bun, Deno and similar):
+
+```typescript
+import { ConsoleTransport, EmitIoStrategy, instrumentFetch } from 'emit-io-core'
+
+const emit = new EmitIoStrategy({ transports: [new ConsoleTransport()] })
+
+export default {
+  fetch: instrumentFetch(
+    async (request: Request) => {
+      emit.info('handling')  // context: { requestId, method, path }
+      return new Response('ok')
+    },
+    { logger: emit },
+  ),
+}
+```

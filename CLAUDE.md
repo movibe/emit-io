@@ -41,6 +41,11 @@ All packages use vitest. Run from repo root.
 `bun run site` writes `site/dist`. The code shown on it lives in `site/snippets/`.
 The guides are in `site/guides.mjs`, also in both languages. `llms.txt`, `llms-full.txt` and `sitemap.xml` are generated.
 
+## Documentation on Docs7
+
+`docs7/` is generated from the READMEs and `docs/MIGRATION_v3_to_v4.md`: never edit it. After changing one of them, run `bun run docs7` and commit the result, or CI fails.
+A new page goes in the list of `scripts/docs7.mjs`.
+
 ## For coding agents
 
 `plugins/emit-io/skills/emit-io/SKILL.md` is the public skill (Claude Code plugin and `npx skills add`), and `context7.json` has the rules of Context7.

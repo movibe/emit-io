@@ -1,0 +1,39 @@
+---
+title: "Transports"
+description: "Write logs to the console, to standard output or to an HTTP endpoint."
+---
+
+{/* Written by scripts/docs7.mjs from README.md. Edit that file. */}
+
+All transports support `enabled?: boolean` (default `true`). Toggle at runtime via feature flags:
+
+```typescript
+import { DevToolsTransport } from 'emit-io-core'
+
+const devtools = new DevToolsTransport({ enabled: false }) // off in production
+// later: devtools.enabled = true   // enable for debugging
+```
+
+| Transport | Description |
+|---|---|
+| `ConsoleTransport` | Pretty or plain console output |
+| `JSONTransport` | NDJSON to stdout (or custom `write`) |
+| `HTTPTransport` | Batched POST with retry + exponential backoff |
+| `DevToolsTransport` | WebSocket to devtools panel; buffers while disconnected |
+
+```typescript
+import { HTTPTransport, LogLevelEnum } from 'emit-io-core'
+
+new HTTPTransport({
+  url: 'https://logs.example.com/ingest',
+  minLevel: LogLevelEnum.WARN,
+  enabled: process.env.NODE_ENV === 'production',
+  batchSize: 50,
+  flushIntervalMs: 5000,
+  maxRetries: 3,
+  headers: { Authorization: 'Bearer token' },
+  maxBufferSize: 10_000,
+})
+```
+
+Network errors, timeouts, 408, 429 and 5xx are retried; other 4xx responses are not. A batch that still fails is dropped, and so are the oldest entries once `maxBufferSize` are waiting. Drops are reported through `onError` and `console.error`. Entries are held in memory only: call `await emit.close()` before the process exits, or `ctx.waitUntil(emit.flush())` on Workers.

@@ -1,0 +1,26 @@
+---
+title: "Consent"
+description: "Send no product event and no error to a provider until the person agrees."
+---
+
+{/* Written by scripts/docs7.mjs from README.md. Edit that file. */}
+
+```typescript
+import { EmitIoStrategy } from 'emit-io-core'
+
+const emit = new EmitIoStrategy({
+  consent: { analytics: false, errors: true },  // default: both true
+})
+
+emit.event('purchase', { total: 99 })  // dropped, not sent later
+
+// Later, after user consent:
+emit.setConsent({ analytics: true })
+emit.getConsent() // { analytics: true, errors: true }
+```
+
+`analytics: false` drops `event()`, `logFeature()`, `logScreen()` and `setUser()`.
+`errors: false` still writes the error to transports but skips analytics providers.
+`debug()`, `info()`, `warn()`, `error()` and `fatal()` are never gated.
+
+Consent is shared by a logger and its children, and checked again when the pre-init buffer is replayed. The gate controls what emit-io sends; asking for consent, storing it and meeting your legal obligations stay with your application.
