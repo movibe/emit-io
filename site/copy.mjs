@@ -1,8 +1,6 @@
 const en = {
   lang: 'en',
   locale: 'en-US',
-  // Lists without the comma before "and", as in the rest of the text
-  lists: 'en-GB',
   path: '',
   title: 'emit-io: one TypeScript API for logs, events and errors',
   description:
@@ -10,6 +8,18 @@ const en = {
   skip: 'Skip to content',
   other: { label: 'Português', lang: 'pt-BR' },
   nav: { label: 'Main', docs: 'Docs' },
+  and: 'and',
+  display: {
+    label: 'Appearance',
+    light: 'Use light theme',
+    dark: 'Use dark theme',
+    pause: 'Pause animations',
+    play: 'Play animations',
+  },
+  colors: {
+    legend: 'Octopuses change color. Pick a species:',
+    names: ['Glowing sucker', 'Blue-ringed', 'Dumbo', 'Glass'],
+  },
   copy: { action: 'Copy', name: 'Copy the install command', done: 'Copied', failed: 'Copy failed' },
 
   heading: 'One API for logs, events and errors',
@@ -48,8 +58,9 @@ const en = {
     heading: 'Set it up in one file',
     body: [
       'Transports receive logs. Providers receive product events, users and errors. Change a tool here and the rest of your code stays as it is.',
-      'There are ready connections for Axiom, Better Stack, Datadog, Grafana Loki, ClickHouse, Sentry, PostHog, OpenPanel, OpenTelemetry and local files. emit-io has no server of its own: your data goes straight to the tools you choose.',
+      'emit-io has no server of its own: your data goes straight to the tools you choose.',
     ],
+    tools: 'Ready connections, plus local files and the console',
   },
   frameworks: {
     heading: 'Then plug it into your framework',
@@ -58,21 +69,22 @@ const en = {
   },
   request: {
     heading: 'One entry tells the whole request',
-    body: 'Add what you know as you learn it. When the request ends, emit-io writes one entry with all of it, so you search once instead of piecing lines together. Errors say why they happened and how to fix them.',
+    body: 'Add what you know as you learn it. When the request ends, emit-io writes one entry with all of it, so you search once instead of piecing lines together. Errors say why they happened and how to fix them. This is what an Express app writes.',
     tabs: 'Result of the payment',
     accepted: 'Card accepted',
     declined: 'Card declined',
   },
   secrets: {
     heading: 'Secrets stay out of your logs',
-    body: 'Passwords, tokens, API keys, card numbers and emails are masked before a log entry leaves your app. It is on by default, and you can add your own fields. Product events are not masked: use <code>redact()</code> for those.',
+    body: 'Passwords, tokens, API keys, card numbers and emails are recognized by field name or by format and masked before a log entry leaves your app. It is on by default. No filter knows every secret, so add the names of your own fields. Product events are not masked: use <code>redact()</code> for those.',
     before: 'You write',
     after: 'Your logs get',
   },
   ai: {
     heading: 'Know what each AI answer cost',
-    body: 'Every answer becomes one entry with its tokens, cost, tools and time, and the request gets the totals. This assistant replied with a 200, but the ticket it promised was never opened.',
-    privacy: 'Prompts and answers are not logged unless you ask for it.',
+    body: 'Every answer becomes one entry with its tokens, tools and time, and with its cost once you list the price of your model. The request gets the totals. This assistant, built with the AI SDK, replied with a 200, but the ticket it promised was never opened.',
+    privacy:
+      'Prompts and answers are not logged unless you ask for it. The message of an API or tool error is logged, and it can quote the prompt.',
     tabs: 'AI library',
     first: 'Model call',
     tool: 'openTicket',
@@ -97,7 +109,7 @@ const en = {
   },
   cli: {
     heading: 'Ask your logs from the terminal',
-    body: 'Filter local log files by any field, find setup problems and verify audit trails. Add <code>--json</code> and your coding agent can read the same answers.',
+    body: 'Filter local log files by level and by the fields of their context, find setup problems and verify audit trails. Add <code>--json</code> to <code>logs</code> or <code>doctor</code> and your coding agent can read the same answers.',
   },
   start: {
     heading: 'Start with the core',
@@ -111,7 +123,6 @@ const en = {
 const pt = {
   lang: 'pt-BR',
   locale: 'pt-BR',
-  lists: 'pt-BR',
   path: 'pt/',
   title: 'emit-io: uma API TypeScript para logs, eventos e erros',
   description:
@@ -119,6 +130,18 @@ const pt = {
   skip: 'Ir para o conteúdo',
   other: { label: 'English', lang: 'en' },
   nav: { label: 'Principal', docs: 'Docs' },
+  and: 'e',
+  display: {
+    label: 'Aparência',
+    light: 'Usar tema claro',
+    dark: 'Usar tema escuro',
+    pause: 'Pausar animações',
+    play: 'Retomar animações',
+  },
+  colors: {
+    legend: 'Polvos mudam de cor. Escolha uma espécie:',
+    names: ['Ventosas de luz', 'Anéis azuis', 'Dumbo', 'Vidro'],
+  },
   copy: {
     action: 'Copiar',
     name: 'Copiar o comando de instalação',
@@ -154,8 +177,9 @@ const pt = {
     heading: 'Configure em um arquivo só',
     body: [
       'Transports recebem logs. Providers recebem eventos de produto, usuários e erros. Troque uma ferramenta aqui e o resto do código continua igual.',
-      'Há conexões prontas para Axiom, Better Stack, Datadog, Grafana Loki, ClickHouse, Sentry, PostHog, OpenPanel, OpenTelemetry e arquivos locais. O emit-io não tem servidor próprio: seus dados vão direto para as ferramentas que você escolher.',
+      'O emit-io não tem servidor próprio: seus dados vão direto para as ferramentas que você escolher.',
     ],
+    tools: 'Conexões prontas, além de arquivos locais e do console',
   },
   frameworks: {
     heading: 'Depois conecte ao seu framework',
@@ -164,21 +188,22 @@ const pt = {
   },
   request: {
     heading: 'Uma entrada conta a requisição inteira',
-    body: 'Acrescente o que você sabe conforme descobre. Quando a requisição termina, o emit-io grava uma entrada com tudo, e você busca uma vez em vez de juntar linhas. Os erros dizem por que aconteceram e como resolver.',
+    body: 'Acrescente o que você sabe conforme descobre. Quando a requisição termina, o emit-io grava uma entrada com tudo, e você busca uma vez em vez de juntar linhas. Os erros dizem por que aconteceram e como resolver. É isto que um app Express grava.',
     tabs: 'Resultado do pagamento',
     accepted: 'Cartão aceito',
     declined: 'Cartão recusado',
   },
   secrets: {
     heading: 'Segredos ficam fora dos seus logs',
-    body: 'Senhas, tokens, chaves de API, números de cartão e emails são mascarados antes de a entrada de log sair do seu app. Já vem ligado, e você pode incluir os seus próprios campos. Eventos de produto não são mascarados: use <code>redact()</code> neles.',
+    body: 'Senhas, tokens, chaves de API, números de cartão e emails são reconhecidos pelo nome do campo ou pelo formato e mascarados antes de a entrada de log sair do seu app. Já vem ligado. Nenhum filtro conhece todos os segredos, então inclua os nomes dos seus campos. Eventos de produto não são mascarados: use <code>redact()</code> neles.',
     before: 'Você escreve',
     after: 'Seus logs recebem',
   },
   ai: {
     heading: 'Saiba quanto custou cada resposta da IA',
-    body: 'Cada resposta vira uma entrada com tokens, custo, ferramentas e tempo, e a requisição recebe os totais. Este assistente respondeu com 200, mas o chamado que ele prometeu nunca foi aberto.',
-    privacy: 'Prompts e respostas não são registrados, a menos que você peça.',
+    body: 'Cada resposta vira uma entrada com tokens, ferramentas e tempo, e com o custo quando você informa o preço do modelo. A requisição recebe os totais. Este assistente, feito com o AI SDK, respondeu com 200, mas o chamado que ele prometeu nunca foi aberto.',
+    privacy:
+      'Prompts e respostas não são registrados, a menos que você peça. A mensagem de erro da API ou de uma ferramenta é registrada e pode citar o prompt.',
     tabs: 'Biblioteca de IA',
     first: 'Chamada ao modelo',
     tool: 'openTicket',
@@ -208,7 +233,7 @@ const pt = {
   },
   cli: {
     heading: 'Pergunte aos seus logs pelo terminal',
-    body: 'Filtre arquivos de log por qualquer campo, encontre problemas na configuração e verifique trilhas de auditoria. Com <code>--json</code>, seu agente de código lê as mesmas respostas.',
+    body: 'Filtre arquivos de log pelo nível e pelos campos do contexto, encontre problemas na configuração e verifique trilhas de auditoria. Com <code>--json</code> em <code>logs</code> ou <code>doctor</code>, seu agente de código lê as mesmas respostas.',
   },
   start: {
     heading: 'Comece pelo core',

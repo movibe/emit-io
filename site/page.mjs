@@ -1,10 +1,78 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { destinations, narrow, octopus, wide } from './octopus.mjs'
 
 const repo = 'https://github.com/movibe/emit-io'
 const install = 'npm install emit-io-core'
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
-const mark = read('./public/mark.svg').replace('<svg ', '<svg aria-hidden="true" ')
+/** The logo with the colors of the chosen species, which the stylesheet sets. */
+const mark = read('./public/mark.svg')
+  .replace('<svg ', '<svg class="mark" aria-hidden="true" ')
+  .replace('fill="#f2705c"', 'class="skin"')
+  .replace('stroke="#f2705c"', 'class="limbs"')
+  .replace('fill="#a9f5e4"', 'class="lights"')
+
+/** The logos of site/icons, once per page, for <use>. */
+const symbol = (file) => {
+  const [, viewBox, shapes] = read(`./icons/${file}`).match(
+    /viewBox="([^"]+)"[^>]*>([\s\S]*)<\/svg>/,
+  )
+  return `<symbol id="i-${file.slice(0, -4)}" viewBox="${viewBox}">${shapes}</symbol>`
+}
+const sprite = `<svg class="sprite" aria-hidden="true">${readdirSync(
+  new URL('./icons/', import.meta.url),
+)
+  .filter((file) => file.endsWith('.svg'))
+  .map(symbol)
+  .join('')}</svg>`
+const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`
+
+const colors = ['glow', 'blue-ringed', 'dumbo', 'glass']
+const tools = [
+  ['axiom', 'Axiom'],
+  ['betterstack', 'Better Stack'],
+  ['datadog', 'Datadog'],
+  ['grafana', 'Grafana Loki'],
+  ['clickhouse', 'ClickHouse'],
+  ['sentry', 'Sentry'],
+  ['posthog', 'PostHog'],
+  ['openpanel', 'OpenPanel'],
+  ['opentelemetry', 'OpenTelemetry'],
+]
+
+/** Runs before the page is painted: marks that scripts work and restores the choices of the visitor. */
+const restore = `(function (root) {
+root.classList.add('js')
+try {
+var color = localStorage.getItem('emit-io-color')
+if (${JSON.stringify(colors)}.indexOf(color) > 0) root.dataset.color = color
+if (localStorage.getItem('emit-io-scheme') === 'light') root.dataset.scheme = 'light'
+} catch (e) {}
+})(document.documentElement)`
+
+/** Specks that sink through the water. The pattern is 480 high, as far as the animation moves it. */
+const snow = [
+  [640, 26],
+  [820, 14],
+]
+  .map(([width, count], layer) => {
+    const specks = Array.from({ length: count }, (_, i) => {
+      // Steps of the golden ratio spread the specks evenly without rows
+      const x = Math.round(((i * 0.618034 + layer * 0.3) % 1) * (width - 12)) + 6
+      const y = Math.round(((i * 0.754878 + layer * 0.5) % 1) * 468) + 6
+      return `<circle cx="${x}" cy="${y}" r="${[0.9, 1.6, 1.1, 2.3][i % 4] + layer * 0.5}"/>`
+    })
+    return `<svg><defs><pattern id="snow-${layer}" width="${width}" height="480" patternUnits="userSpaceOnUse">${specks.join('')}</pattern></defs><rect width="100%" height="100%" fill="url(#snow-${layer})"/></svg>`
+  })
+  .join('')
+
+/** Pigment cells, large at the hero and small at the page: the edge between the two. */
+const cells = (id) => {
+  const dots = [18, 13.5, 10, 7, 4.2, 2].flatMap((r, row) => {
+    const y = row * 20
+    return row % 2 ? [0, 28].map((x) => [x, y, r]) : [[14, y, r]]
+  })
+  return `<svg class="cells" aria-hidden="true"><defs><pattern id="${id}" width="28" height="120" patternUnits="userSpaceOnUse"><rect width="28" height="11"/>${dots.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</pattern></defs><rect width="100%" height="120" fill="url(#${id})"/></svg>`
+}
 
 const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -36,12 +104,12 @@ const json = (value, label) => pre(highlight(JSON.stringify(value, null, 2)), la
 
 const tabs = (id, label, items) => {
   const buttons = items.map(
-    ([name], i) =>
-      `<button type="button" role="tab" id="${id}-${i}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ''}>${name}</button>`,
+    ([name, , logo], i) =>
+      `<button type="button" role="tab" id="${id}-${i}" aria-selected="${i === 0}"${i ? ' tabindex="-1"' : ''}>${logo ? icon(logo) : ''}${name}</button>`,
   )
   const panels = items.map(
-    ([, html], i) =>
-      `<div role="tabpanel" aria-labelledby="${id}-${i}"${i ? ' hidden' : ''}>${html}</div>`,
+    ([name, html], i) =>
+      `<div role="tabpanel" aria-labelledby="${id}-${i}"${i ? '' : ' class="open"'}><h3 class="without-js">${name}</h3>${html}</div>`,
   )
   return `<div class="tabs"><div class="tablist" role="tablist" aria-label="${label}">${buttons.join('')}</div>${panels.join('')}</div>`
 }
@@ -113,7 +181,7 @@ export function page(t, { site, pages }) {
     maximumFractionDigits: 5,
   })
   const [first] = t.demo.calls
-  const list = new Intl.ListFormat(t.lists).format(destinations.logs)
+  const list = `${destinations.logs.slice(0, -1).join(', ')} ${t.and} ${destinations.logs.at(-1)}`
   const alternates = pages.map(
     (p) => `<link rel="alternate" hreflang="${p.lang}" href="${site}${p.path}">`,
   )
@@ -125,8 +193,9 @@ export function page(t, { site, pages }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${t.title}</title>
 <meta name="description" content="${t.description}">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#4a0e20">
+<script>${restore}</script>
 <link rel="canonical" href="${site}${t.path}">
 ${alternates.join('\n')}
 <link rel="alternate" hreflang="x-default" href="${site}">
@@ -147,34 +216,40 @@ ${alternates.join('\n')}
 <script src="${base}main.js" defer></script>
 </head>
 <body>
+${sprite}
 <a class="skip" href="#content">${t.skip}</a>
 <header>
 <div class="top">
 <a class="brand" href="./" aria-label="emit-io">${mark}<span>emit-io</span></a>
 <nav aria-label="${t.nav.label}">
 <a href="${repo}#quick-start">${t.nav.docs}</a>
-<a href="${repo}">GitHub</a>
-<a class="npm" href="https://www.npmjs.com/package/emit-io-core">npm</a>
+<a class="extra" href="${repo}">GitHub</a>
+<a class="extra" href="https://www.npmjs.com/package/emit-io-core">npm</a>
 <a class="lang" href="${base}${other.path || './'}" lang="${t.other.lang}" hreflang="${t.other.lang}">${t.other.label}</a>
 </nav>
+<div class="display with-js" role="group" aria-label="${t.display.label}">
+<button type="button" id="scheme"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1Z"/><g class="sun"><circle cx="12" cy="12" r="4.6"/><path d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8"/></g></svg><span class="hidden sun">${t.display.light}</span><span class="hidden moon">${t.display.dark}</span></button>
+<button type="button" id="motion" aria-label="${t.display.pause}" data-other="${t.display.play}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M7 4.5v15M17 4.5v15"/><path class="play" d="M7 4.5v15l12-7.5Z"/></svg></button>
+</div>
 </div>
 </header>
 <main id="content">
 <div class="hero">
+<div class="snow" aria-hidden="true">${snow}</div>
 <div class="opening">
 <h1>${t.heading}</h1>
 <div class="lead">
 <p>${t.intro}</p>
 <div class="install">
 <code id="install">${install}</code>
-<button type="button" command="--copy" commandfor="install" aria-label="${t.copy.name}" data-done="${t.copy.done}" data-failed="${t.copy.failed}">${t.copy.action}</button>
+<button class="with-js" type="button" command="--copy" commandfor="install" aria-label="${t.copy.name}" data-done="${t.copy.done}" data-failed="${t.copy.failed}">${t.copy.action}</button>
 <span class="tip" role="status"></span>
 </div>
 <a href="${repo}">${t.source}</a>
 </div>
 </div>
-<form class="demo" data-lists="${t.lists}" data-goes="${t.demo.goes}" data-denied="${t.demo.notes.denied}">
-<fieldset>
+<form class="demo" data-and="${t.and}" data-goes="${t.demo.goes}" data-denied="${t.demo.notes.denied}">
+<fieldset class="with-js">
 <legend>${t.demo.legend}</legend>
 <div class="calls">
 ${t.demo.calls.map((call, i) => `<label><input type="radio" name="call" value="${call.id}" data-code="${escapeHtml(call.code).replaceAll('"', '&quot;')}" data-note="${t.demo.notes[call.id]}"${i ? '' : ' checked'}><span>${call.name}</span></label>`).join('\n')}
@@ -185,29 +260,43 @@ ${octopus(wide)}
 ${octopus(narrow)}
 <div class="result">
 <output>${t.demo.goes.replace('{list}', list)} ${t.demo.notes.log}</output>
-<label class="consent"><input type="checkbox" name="consent" checked> ${t.demo.consent}</label>
+<label class="consent with-js"><input type="checkbox" name="consent" checked> ${t.demo.consent}</label>
 </div>
 </form>
+<fieldset class="colors with-js">
+<legend>${t.colors.legend}</legend>
+<div>
+${colors.map((color, i) => `<label data-color="${color}"><input type="radio" name="color" value="${color}"${i ? '' : ' checked'}><span>${mark}${t.colors.names[i]}</span></label>`).join('\n')}
 </div>
+</fieldset>
+</div>
+${cells('cells-top')}
 
 <div class="sections">
+<div class="spine" aria-hidden="true"><i></i></div>
 <section class="split">
+<div>
 ${text(t.setup.heading, t.setup.body)}
+<div class="tools">
+<h3>${t.setup.tools}</h3>
+<ul>${tools.map(([id, name], i) => `<li style="--i:${i}">${icon(id)}${name}</li>`).join('')}</ul>
+</div>
+</div>
 ${code('setup.ts')}
 </section>
 
 <section class="split">
 ${text(t.frameworks.heading, t.frameworks.body)}
 ${tabs('framework', t.frameworks.tabs, [
-  ['Express', code('express.ts')],
-  ['NestJS', code('nestjs.ts')],
-  ['Next.js', code('nextjs.ts')],
-  ['Fastify', code('fastify.ts')],
-  ['Hono', code('hono.ts')],
-  ['SvelteKit', code('sveltekit.ts')],
-  ['Nuxt', code('nuxt.ts')],
-  ['React Native', code('react-native.tsx')],
-  ['Workers', code('fetch.ts')],
+  ['Express', code('express.ts'), 'express'],
+  ['NestJS', code('nestjs.ts'), 'nestjs'],
+  ['Next.js', code('nextjs.ts'), 'nextdotjs'],
+  ['Fastify', code('fastify.ts'), 'fastify'],
+  ['Hono', code('hono.ts'), 'hono'],
+  ['SvelteKit', code('sveltekit.ts'), 'svelte'],
+  ['Nuxt', code('nuxt.ts'), 'nuxt'],
+  ['React Native', code('react-native.tsx'), 'react'],
+  ['Workers', code('fetch.ts'), 'cloudflareworkers'],
 ])}
 </section>
 
@@ -226,7 +315,7 @@ ${tabs('payment', t.request.tabs, [
 ${text(t.secrets.heading, t.secrets.body)}
 <div class="pair">
 <div><h3>${t.secrets.before}</h3>${code('private.ts')}</div>
-<div><h3>${t.secrets.after}</h3>${pre(highlight(masked), t.secrets.after)}</div>
+<div><h3>${t.secrets.after}</h3>${pre(highlight(masked).replace(/<span class="string">('[^']*[*[][^']*')<\/span>/g, '<mark class="ink">$1</mark>'), t.secrets.after)}</div>
 </div>
 </section>
 
@@ -245,9 +334,9 @@ ${text(t.secrets.heading, t.secrets.body)}
 <div><dt>${t.ai.facts.cost}</dt><dd>${cost.format(0.02205)}</dd></div>
 </dl>
 ${tabs('ai', t.ai.tabs, [
-  ['AI SDK', code('ai-sdk.ts')],
-  ['Anthropic', code('ai-anthropic.ts')],
-  ['OpenAI', code('ai-openai.ts')],
+  ['AI SDK', code('ai-sdk.ts'), 'vercel'],
+  ['Anthropic', code('ai-anthropic.ts'), 'anthropic'],
+  ['OpenAI', code('ai-openai.ts'), 'openai'],
 ])}
 </div>
 </section>
@@ -266,7 +355,7 @@ ${text(t.audit.heading, t.audit.body)}
 ${records.map((r) => `<li><code>${r.action}</code><span>${t.audit.by.replace('{actor}', r.actor).replace('{target}', r.target)}</span><strong>${r.outcome}</strong><code class="hash">${r.hash}</code></li>`).join('\n')}
 </ol>
 <div class="verify">
-<button type="button" id="tamper" data-restore="${t.audit.restore}">${t.audit.change}</button>
+<button class="with-js" type="button" id="tamper" data-restore="${t.audit.restore}">${t.audit.change}</button>
 <pre role="status" data-changed="${changed}"><span class="prompt">npx emit-io-cli audit verify audit/</span>
 <span class="verdict">${intact}</span></pre>
 </div>
@@ -280,8 +369,10 @@ ${pre(terminal, 'emit-io-cli').replace('<pre ', '<pre class="terminal" ')}
 </div>
 </main>
 
+${cells('cells-bottom')}
 <footer>
 <div class="start">
+${mark}
 <h2>${t.start.heading}</h2>
 <p>${t.start.body}</p>
 <code>${install}</code>

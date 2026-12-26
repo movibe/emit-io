@@ -34,13 +34,12 @@ for (const list of document.querySelectorAll('[role=tablist]')) {
     tabs.forEach((tab, i) => {
       tab.setAttribute('aria-selected', String(tab === selected))
       tab.tabIndex = tab === selected ? 0 : -1
-      panels[i].hidden = tab !== selected
+      panels[i].classList.toggle('open', tab === selected)
     })
-    const left = selected.offsetLeft - list.offsetLeft
-    list.scrollTo({ left: left - (list.clientWidth - selected.offsetWidth) / 2 })
   }
   list.addEventListener('click', (event) => {
-    if (tabs.includes(event.target)) select(event.target)
+    const tab = event.target.closest('[role=tab]')
+    if (tab) select(tab)
   })
   list.addEventListener('keydown', (event) => {
     const from = tabs.indexOf(event.target)
@@ -65,21 +64,46 @@ const reach = {
   error: { to: [...logs, ...events.filter((name) => name !== 'OpenPanel')], look: 'down' },
 }
 const demo = document.querySelector('.demo')
-const format = new Intl.ListFormat(demo.dataset.lists)
+const join = (names) =>
+  `${names.slice(0, -1).join(', ')} ${demo.dataset.and} ${names[names.length - 1]}`
+let look = ''
 function show() {
   const input = demo.querySelector('[name=call]:checked')
   const denied = input.value === 'event' && !demo.elements.consent.checked
-  const { to, look } = denied ? { to: [] } : reach[input.value]
+  const { to } = denied ? { to: [] } : reach[input.value]
+  look = denied ? '' : reach[input.value].look
   demo.querySelector('.call').textContent = input.dataset.code
   demo.querySelector('output').textContent = denied
     ? demo.dataset.denied
-    : `${demo.dataset.goes.replace('{list}', format.format(to))} ${input.dataset.note}`
-  for (const arm of demo.querySelectorAll('.arm')) {
-    arm.classList.toggle('lit', to.includes(arm.dataset.to))
-  }
-  for (const eyes of demo.querySelectorAll('.eyes')) eyes.dataset.look = look ?? ''
+    : `${demo.dataset.goes.replace('{list}', join(to))} ${input.dataset.note}`
+  const arms = [...demo.querySelectorAll('.arm')]
+  for (const arm of arms) arm.classList.remove('lit')
+  // Reading the layout makes the arms start again from the dark, also when the same call is sent twice
+  demo.getBoundingClientRect()
+  for (const arm of arms) arm.classList.toggle('lit', to.includes(arm.dataset.to))
+  watch()
 }
-demo.addEventListener('change', show)
+/** The eyes look at the arms that got the call, or at a point. */
+function watch(x, y) {
+  for (const eyes of demo.querySelectorAll('.eyes')) {
+    eyes.dataset.look = look
+    eyes.style.translate = ''
+    if (x === undefined) continue
+    const box = eyes.ownerSVGElement.getBoundingClientRect()
+    const dx = x - (box.left + box.width / 2)
+    const dy = y - (box.top + box.height * 0.3)
+    const far = Math.hypot(dx, dy) || 1
+    const reachOfEyes = eyes.closest('.narrow') ? 4 : 8
+    eyes.style.translate = `${(dx / far) * reachOfEyes}px ${(dy / far) * reachOfEyes}px`
+  }
+}
+demo.addEventListener('click', (event) => {
+  if (event.target.matches('input')) show()
+})
+demo.addEventListener('pointermove', (event) => {
+  if (event.pointerType === 'mouse') watch(event.clientX, event.clientY)
+})
+demo.addEventListener('pointerleave', () => watch())
 demo.addEventListener('submit', (event) => event.preventDefault())
 requestAnimationFrame(() => requestAnimationFrame(show))
 
@@ -94,5 +118,92 @@ const texts = {
 }
 tamper.addEventListener('click', () => {
   const changed = section.classList.toggle('changed')
+  section.classList.toggle('restored', !changed)
   ;[tamper.textContent, verdict.textContent, outcome.textContent] = texts[changed]
 })
+
+// Appearance: the new color spreads from the button, as on the skin of an octopus
+const root = document.documentElement
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+const store = (key, value) => {
+  try {
+    if (value) localStorage.setItem(key, value)
+    else localStorage.removeItem(key)
+  } catch {
+    // Storage can be blocked: the choice then lasts until the page closes
+  }
+}
+function spread(from, change) {
+  if (!document.startViewTransition || calm.matches || root.classList.contains('still')) {
+    change()
+    return
+  }
+  const box = from.getBoundingClientRect()
+  const x = box.left + box.width / 2
+  const y = box.top + box.height / 2
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+  document
+    .startViewTransition(change)
+    .ready.then(() =>
+      root.animate(
+        { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 650, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)' },
+      ),
+    )
+    .catch(() => {})
+}
+const paintBar = () => {
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(root)
+    .getPropertyValue('--water')
+    .trim()
+}
+const colors = document.querySelector('.colors')
+const chosen = root.dataset.color || 'glow'
+for (const input of colors.querySelectorAll('input')) input.checked = input.value === chosen
+paintBar()
+colors.addEventListener('change', (event) => {
+  const color = event.target.value
+  store('emit-io-color', color)
+  spread(event.target, () => {
+    root.dataset.color = color
+    paintBar()
+  })
+})
+document.getElementById('scheme').addEventListener('click', (event) => {
+  const light = root.dataset.scheme !== 'light'
+  store('emit-io-scheme', light ? 'light' : '')
+  spread(event.currentTarget, () => {
+    if (light) root.dataset.scheme = 'light'
+    else delete root.dataset.scheme
+    document.querySelector('meta[name=color-scheme]').content = light ? 'light' : 'dark'
+  })
+})
+const motion = document.getElementById('motion')
+motion.addEventListener('click', () => {
+  root.classList.toggle('still')
+  const label = motion.getAttribute('aria-label')
+  motion.setAttribute('aria-label', motion.dataset.other)
+  motion.dataset.other = label
+})
+
+// Parts that play once when they come into view, and the hero, which rests when it is out of view
+const once = document.querySelectorAll('.tools, .timeline, .pair, .audit')
+const hero = document.querySelector('.hero')
+if ('IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue
+        target.classList.add('seen')
+        observer.unobserve(target)
+      }
+    },
+    { rootMargin: '0px 0px -20%' },
+  )
+  for (const part of once) observer.observe(part)
+  new IntersectionObserver(([entry]) => {
+    hero.classList.toggle('away', !entry.isIntersecting)
+  }).observe(hero)
+} else {
+  for (const part of once) part.classList.add('seen')
+}

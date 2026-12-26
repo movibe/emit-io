@@ -1,5 +1,5 @@
-import * as Sentry from '@sentry/node'
 // #region show
+import * as Sentry from '@sentry/node'
 import {
   ConsoleTransport,
   EmitIoStrategy,
@@ -9,6 +9,8 @@ import {
   PostHogProvider,
   SentryProvider,
 } from 'emit-io-destinations'
+
+Sentry.init({ dsn: process.env.SENTRY_DSN })
 
 export const emit = new EmitIoStrategy({
   transports: [

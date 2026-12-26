@@ -35,8 +35,8 @@
 - **Catch event typos at compile time** — `EventRegistry` augmentation makes every `emit.event()` call type-checked.
 - **Consent gate** — with `consent: { analytics: false, errors: false }` no analytics call reaches a provider until you call `setConsent()`. Calls made while consent is denied are dropped, not queued.
 - **One entry per request** — everything you learn during a request ends up in one searchable entry, and errors say [why they happened and how to fix them](#one-entry-per-request).
-- **AI calls with their cost** — tokens, cost, tools and time of every answer, from the AI SDK, Anthropic or OpenAI ([`emit-io-ai`](#ai)).
-- **Secrets masked by default** — passwords, tokens, API keys, cards and emails do not reach your logs.
+- **AI calls with their cost** — tokens, tools and time of every answer, and its cost once you list your prices, from the AI SDK, Anthropic or OpenAI ([`emit-io-ai`](#ai)).
+- **Secrets masked by default** — passwords, tokens, API keys, cards and emails are recognized by field name or format and masked in your logs. Add [your own fields](#plugins): no filter knows every secret.
 - **Governed analytics events** — define events in YAML, generate a typed tracker, detect schema drift in CI.
 
 ```bash
@@ -187,7 +187,7 @@ All 14 packages are released together under one version.
 - **One entry per request** — `emit.set({ user })` adds fields to the entry that ends the request
 - **AI calls** — tokens, cost, tools and latency of the AI SDK 7, Anthropic and OpenAI, per call and per request ([`emit-io-ai`](#ai))
 - **Audit records** — `emit.audit()` writes who did what to what, never sampled out, optionally sealed against changes ([details](#audit))
-- **Secrets masked by default** — passwords, tokens, API keys, cards and emails do not reach the logs ([details](#plugins))
+- **Secrets masked by default** — passwords, tokens, API keys, cards and emails, recognized by field name or format ([details](#plugins))
 - **Fault isolation** — a transport or provider that throws or rejects never affects your code or the other destinations
 - **Zero runtime dependencies** in `emit-io-core`
 
@@ -437,7 +437,7 @@ registerTelemetry(ai.telemetry)               // AI SDK 7: every call, no model 
 const anthropic = new Anthropic({ fetch: ai.fetch })  // or the Anthropic and OpenAI SDKs
 ```
 
-Each operation is one `ai-complete`, `ai-failed` or `ai-aborted` entry, and `request-complete` gets the totals of the request. Prompts and answers are not logged unless you ask for it. See the [package README](./packages/ai/README.md).
+Each operation is one `ai-complete`, `ai-failed` or `ai-aborted` entry, and `request-complete` gets the totals of the request. The cost needs the price of your model in `prices`. Prompts and answers are not logged unless you ask for it, but the message of an API or tool error is, and it can quote the prompt. See the [package README](./packages/ai/README.md).
 
 For [Fastify](./packages/fastify/README.md) and [Hono](./packages/hono/README.md), see the package READMEs.
 
@@ -574,20 +574,25 @@ emit.audit({
 
 The record goes to every transport in an entry `audit`. Sampling, rate limits and consent do not drop it. Masking applies, so identify people by id and not by email.
 
-`auditTrail()` keeps a second copy with the audit records only. With a `secret`, each record is sealed together with the one before it, so a record that is changed, removed or moved is noticed:
+`auditTrail()` wraps a transport that keeps a second copy with the audit records only. With a `secret`, each record is sealed together with the one before it, so the check notices a record that was changed or is missing. The order in which the records are stored does not matter:
 
 ```typescript
-import { auditTrail } from 'emit-io-core'
+import { auditTrail, ConsoleTransport, EmitIoStrategy } from 'emit-io-core'
 import { FileTransport } from 'emit-io-destinations/file'
 
-auditTrail(new FileTransport({ dir: 'audit' }), { secret: process.env.AUDIT_SECRET })
+export const emit = new EmitIoStrategy({
+  transports: [
+    new ConsoleTransport(),
+    auditTrail(new FileTransport({ dir: 'audit' }), { secret: process.env.AUDIT_SECRET }),
+  ],
+})
 ```
 
 ```bash
 AUDIT_SECRET=... npx emit-io-cli audit verify audit/
 ```
 
-There is one chain per process. Records removed from its end, or a whole chain, leave no trace in the rest: compare with another copy for that. `verifyAuditTrail(records, secret)` does the same check in code.
+Each `auditTrail()` starts its own chain each time the process starts. Records are entries of level INFO, so do not raise the `minLevel` of that transport, and call `emit.close()` before the process ends. Records removed from its end, or a whole chain, leave no trace in the rest: compare with another copy for that. `verifyAuditTrail(records, secret)` does the same check in code.
 
 ## Plugins
 

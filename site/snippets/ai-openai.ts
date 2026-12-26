@@ -1,5 +1,5 @@
-import { createAI } from 'emit-io-ai'
 // #region show
+import { createAI } from 'emit-io-ai'
 import OpenAI from 'openai'
 import { emit } from './setup'
 

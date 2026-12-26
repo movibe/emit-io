@@ -17,30 +17,88 @@
   font-display: swap;
 }
 
-:root {
-  color-scheme: light dark;
-
-  /* A deep-sea octopus that gives light from its suckers: wine water, coral skin, pale green glow */
-  --wine: #4a0e20;
-  --coral: #f2705c;
-  --glow: #a9f5e4;
-  --rose: #f3cfd3;
+/* Four octopuses that live in the dark. Each one gives the water, its skin, its suckers and its light;
+   every other color comes from those. */
+:root,
+[data-color="glow"] {
+  --water: #4a0e20;
+  --skin: #f2705c;
   --sucker: #b8463f;
+  --glow: #a9f5e4;
+  --tint: #f3cfd3;
+  --accent: #a3243b;
+}
+[data-color="blue-ringed"] {
+  --water: #14236e;
+  --skin: #f4b73c;
+  --sucker: #b9781a;
+  --glow: #74e1ff;
+  --tint: #cfd8ff;
+  --accent: #2340b8;
+}
+[data-color="dumbo"] {
+  --water: #3b1468;
+  --skin: #ff9db4;
+  --sucker: #c9587f;
+  --glow: #ffe48c;
+  --tint: #e5d4fb;
+  --accent: #7a2a9e;
+}
+[data-color="glass"] {
+  --water: #053c46;
+  --skin: #b9ece5;
+  --sucker: #5fa7a6;
+  --glow: #ffb066;
+  --tint: #c5e8e8;
+  --accent: #0a6672;
+}
 
-  --page: light-dark(#ffffff, #1f0810);
-  --panel: light-dark(#f8f0f2, #310f1b);
-  --line: light-dark(#e6d3d8, #57222f);
-  --ink: light-dark(#2a0a14, #fdf1f3);
-  --soft: light-dark(#694450, #dab5be);
-  --link: light-dark(#a3243b, #ff9f8f);
-  --good: light-dark(#0b6b5d, #a9f5e4);
-  --warm: light-dark(#8a4b00, #f5bd85);
+:root {
+  color-scheme: dark;
+  --deep: color-mix(in oklab, var(--water) 42%, black);
+  --page: color-mix(in oklab, var(--water) 50%, black);
+  --panel: color-mix(in oklab, var(--water) 78%, black);
+  --line: color-mix(in oklab, var(--water) 75%, var(--skin));
+  --ink: color-mix(in oklab, white 94%, var(--skin));
+  --soft: color-mix(in oklab, var(--tint) 88%, var(--water));
+  --link: color-mix(in oklab, var(--skin) 78%, white);
+  --good: var(--glow);
+  --warm: #f9c48c;
+  --arm: var(--skin);
+  --hollow: var(--glow);
 
   --display: Aleo, Rockwell, "Roboto Slab", serif;
   --body: "Atkinson Next", "Atkinson Hyperlegible", system-ui, sans-serif;
   --mono: "Atkinson Mono", ui-monospace, Menlo, Consolas, monospace;
   --gutter: clamp(1.25rem, 5vw, 4rem);
   --measure: 75rem;
+}
+:root[data-scheme="light"] {
+  color-scheme: light;
+  --page: #ffffff;
+  --panel: color-mix(in oklab, var(--water) 6%, white);
+  --line: color-mix(in oklab, var(--water) 18%, white);
+  --ink: color-mix(in oklab, var(--water) 60%, black);
+  --soft: color-mix(in oklab, var(--water) 78%, white);
+  --link: var(--accent);
+  --good: #0b6453;
+  --warm: #864700;
+  --arm: color-mix(in oklab, var(--skin) 70%, var(--accent));
+  --hollow: #ffffff;
+}
+
+.sprite {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+}
+.hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 *,
@@ -101,7 +159,8 @@ input {
   font: inherit;
 }
 :focus-visible {
-  outline: 3px solid var(--focus, var(--link));
+  outline: 3px solid;
+  outline-color: var(--focus, var(--link));
   outline-offset: 3px;
 }
 .skip {
@@ -110,7 +169,7 @@ input {
   z-index: 1;
   padding: 0.5rem 1rem;
   background: var(--glow);
-  color: var(--wine);
+  color: var(--water);
   translate: 0 -200%;
 }
 .skip:focus {
@@ -122,7 +181,7 @@ header,
 .hero {
   --focus: var(--glow);
   padding-inline: var(--gutter);
-  background: var(--wine);
+  background: var(--water);
   color: #fff;
 }
 header a,
@@ -155,6 +214,7 @@ header a,
 }
 .top nav {
   display: flex;
+  margin-inline-start: auto;
   gap: clamp(0.9rem, 2.5vw, 2rem);
   font-size: 1rem;
 }
@@ -163,7 +223,7 @@ header a,
   text-decoration: none;
 }
 .top nav a:hover,
-.top nav .lang {
+.top .lang {
   text-decoration: underline;
 }
 .opening {
@@ -183,7 +243,7 @@ h1 {
   display: grid;
   gap: 1.1rem;
   justify-items: start;
-  color: var(--rose);
+  color: var(--tint);
 }
 .lead a {
   color: #fff;
@@ -195,7 +255,7 @@ h1 {
   max-inline-size: 100%;
   border-radius: 0.5rem;
   background: var(--glow);
-  color: var(--wine);
+  color: var(--water);
 }
 .install code {
   padding: 0.7rem 0 0.7rem 1rem;
@@ -232,7 +292,7 @@ h1 {
 .demo legend {
   inline-size: 100%;
   margin-block-end: 0.6rem;
-  color: var(--rose);
+  color: var(--tint);
   text-align: center;
 }
 .calls {
@@ -258,12 +318,12 @@ h1 {
   border-radius: 2rem;
 }
 .calls label:hover span {
-  border-color: var(--coral);
+  border-color: var(--skin);
 }
 .calls input:checked + span {
-  border-color: var(--coral);
-  background: var(--coral);
-  color: #2a0a14;
+  border-color: var(--skin);
+  background: var(--skin);
+  color: var(--deep);
   font-weight: 600;
 }
 .calls input:focus-visible + span {
@@ -280,6 +340,7 @@ h1 {
 }
 .octopus {
   display: block;
+  overflow: visible;
   inline-size: 100%;
   block-size: auto;
 }
@@ -287,37 +348,99 @@ h1 {
   display: none;
 }
 .dome {
-  fill: var(--coral);
+  fill: var(--skin);
 }
 .arm path {
   fill: none;
-  stroke: var(--coral);
+  stroke: var(--skin);
   stroke-width: 19;
   stroke-linecap: round;
 }
 .narrow .arm path {
   stroke-width: 10;
 }
-.arm circle {
+.arm > circle {
   fill: var(--sucker);
 }
 .arm text {
-  fill: var(--rose);
+  fill: var(--tint);
   font: 500 22px var(--body);
   opacity: 0.75;
 }
 .narrow .arm text {
   font-size: 15px;
 }
-.arm.lit circle {
+.arm.lit > circle {
   fill: var(--glow);
 }
 .arm.lit text {
   fill: #fff;
   opacity: 1;
 }
+.arm .packet {
+  visibility: hidden;
+  fill: #fff;
+}
+.badge {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.badge .disc {
+  fill: var(--water);
+  stroke: var(--skin);
+  stroke-width: 3;
+}
+.badge use {
+  color: var(--tint);
+  fill: currentColor;
+}
+.badge .wave {
+  fill: none;
+  stroke: var(--glow);
+  stroke-width: 3;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.lit .badge .disc {
+  fill: var(--glow);
+  stroke: var(--glow);
+}
+.lit .badge use {
+  color: var(--deep);
+}
+.narrow .disc {
+  stroke-width: 2;
+}
+
+/* Species */
+.fins,
+.rings,
+.gland {
+  display: none;
+}
+.fins {
+  fill: var(--skin);
+}
+.rings {
+  fill: var(--water);
+  stroke: var(--glow);
+  stroke-width: 5;
+}
+.narrow .rings {
+  stroke-width: 3;
+}
+.gland {
+  fill: var(--glow);
+}
+[data-color="dumbo"] .fins,
+[data-color="blue-ringed"] .rings,
+[data-color="glass"] .gland {
+  display: block;
+}
+
 .eyes {
-  fill: var(--wine);
+  fill: var(--water);
 }
 .eyes[data-look="left"] {
   translate: -8px 2px;
@@ -335,22 +458,259 @@ h1 {
   translate: 4px 1px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .arm circle,
-  .arm text {
-    transition: fill 0.15s;
-  }
-  .arm.lit circle {
-    transition-delay: calc(var(--i) * 18ms);
-  }
-  .arm.lit text {
+  .arm > circle,
+  .arm text,
+  .badge .disc,
+  .badge use {
     transition:
-      fill 0.2s 0.5s,
-      opacity 0.2s 0.5s;
+      fill 0.15s,
+      stroke 0.15s,
+      color 0.15s;
+  }
+  .arm.lit > circle {
+    transition-delay: calc(var(--i, 0) * 18ms);
+  }
+  .arm.lit text,
+  .lit .badge .disc,
+  .lit .badge use {
+    transition-delay: calc(var(--i, 32) * 18ms);
+  }
+  .lit .badge {
+    animation: arrive 0.5s calc(var(--i) * 18ms) ease-out;
+  }
+  .lit .badge .wave {
+    animation: wave 2.4s calc(var(--i) * 18ms) ease-out infinite;
+  }
+  .arm.lit .packet {
+    visibility: visible;
+    animation: travel 2.4s calc(1s + var(--n) * 0.17s) cubic-bezier(0.5, 0, 0.7, 1) infinite both;
+  }
+  .head {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: breathe 5s ease-in-out infinite;
   }
   .eyes {
     transition: translate 0.25s ease-out;
   }
+  .eyes circle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: blink 6s 2s infinite;
+  }
+  .snow svg {
+    animation: sink 38s linear infinite;
+  }
+  .snow svg + svg {
+    animation-duration: 64s;
+  }
+  .away .arm.lit .packet,
+  .away .lit .badge .wave,
+  .away :is(.packet, .wave, .head, .eyes circle, .snow svg),
+  .still :is(.head, .eyes circle, .snow svg) {
+    animation-play-state: paused;
+  }
+  .still .arm.lit .packet,
+  .still .lit .badge .wave {
+    visibility: hidden;
+    animation: none;
+  }
 }
+@keyframes arrive {
+  40% {
+    scale: 1.28;
+  }
+}
+@keyframes wave {
+  0% {
+    opacity: 0.9;
+    scale: 1;
+  }
+  45%,
+  100% {
+    opacity: 0;
+    scale: 1.75;
+  }
+}
+@keyframes travel {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  6%,
+  54% {
+    opacity: 1;
+  }
+  60%,
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+@keyframes breathe {
+  50% {
+    scale: 1.025 1.04;
+  }
+}
+@keyframes blink {
+  0%,
+  94%,
+  100% {
+    scale: 1;
+  }
+  97% {
+    scale: 1 0.08;
+  }
+}
+@keyframes sink {
+  to {
+    translate: 0 480px;
+  }
+}
+
+/* What falls through deep water */
+.hero,
+footer {
+  position: relative;
+}
+.hero > :not(.snow) {
+  position: relative;
+}
+.snow {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0.4;
+}
+.snow svg {
+  position: absolute;
+  inset: -480px 0 0;
+  inline-size: 100%;
+  block-size: calc(100% + 480px);
+  fill: var(--tint);
+}
+.snow svg + svg {
+  fill: var(--glow);
+}
+.cells {
+  display: block;
+  inline-size: 100%;
+  block-size: 120px;
+  fill: var(--water);
+}
+.cells:has(+ footer) {
+  scale: 1 -1;
+}
+
+/* Appearance */
+.mark .skin {
+  fill: var(--skin);
+}
+.mark .limbs {
+  stroke: var(--skin);
+}
+.mark .lights {
+  fill: var(--glow);
+}
+.display {
+  display: flex;
+}
+.display button {
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.display button:hover {
+  background: color-mix(in oklab, var(--water) 75%, var(--skin));
+}
+.display svg {
+  inline-size: 1.4rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root:not([data-scheme="light"]) .moon,
+[data-scheme="light"] .sun,
+:root:not(.still) .play,
+.still .pause {
+  display: none;
+}
+.colors {
+  max-inline-size: var(--measure);
+  margin-inline: auto;
+  padding-block-end: 2rem;
+}
+.colors legend {
+  inline-size: 100%;
+  margin-block-end: 0.75rem;
+  color: var(--tint);
+  text-align: center;
+}
+.colors > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 11rem));
+  justify-content: center;
+  gap: 0.75rem;
+}
+.colors label {
+  position: relative;
+  cursor: pointer;
+}
+.colors input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.colors span {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  block-size: 100%;
+  padding: 0.9rem 0.5rem 0.7rem;
+  border: 3px solid color-mix(in oklab, var(--water) 70%, var(--tint));
+  border-radius: 1.4rem;
+  background: var(--water);
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1.25;
+  text-align: center;
+}
+.colors .mark {
+  inline-size: 3.4rem;
+}
+.colors input:checked + span {
+  border-color: var(--glow);
+  font-weight: 600;
+}
+.colors input:focus-visible + span {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .colors .mark {
+    transition: translate 0.25s ease-out;
+  }
+  .colors label:hover .mark,
+  .colors input:checked + span .mark {
+    translate: 0 -0.25rem;
+  }
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 .result {
   display: flex;
   flex-wrap: wrap;
@@ -385,6 +745,95 @@ h1 {
   margin-inline: auto;
   padding: clamp(4rem, 9vw, 7.5rem) var(--gutter);
 }
+.sections {
+  position: relative;
+}
+.sections > section {
+  position: relative;
+}
+
+/* An arm beside the text. Its suckers light up as far as the page was read */
+.spine {
+  --row: 1.5rem;
+  position: absolute;
+  inset-block: 0 3rem;
+  inset-inline-start: max(0.7rem, calc(var(--gutter) * 0.32));
+  inline-size: 1.15rem;
+  border-radius: 2rem;
+  background:
+    radial-gradient(circle, var(--sucker) 0.27rem, transparent 0.32rem) top / 100% var(--row)
+    repeat-y,
+    var(--arm);
+}
+.spine i {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle, var(--hollow) 0.27rem, transparent 0.32rem) top / 100% var(--row)
+    repeat-y;
+  clip-path: inset(0 0 100%);
+}
+@supports (animation-timeline: view()) {
+  .spine {
+    view-timeline: --read block;
+  }
+  .spine i {
+    animation: read linear both;
+    animation-timeline: --read;
+    animation-range: cover 60vh cover calc(100% - 40vh);
+  }
+}
+@keyframes read {
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.icon {
+  flex: none;
+  inline-size: 1.25em;
+  block-size: 1.25em;
+  fill: currentColor;
+}
+.tools {
+  margin-block-start: 2.25rem;
+}
+.tools h3 {
+  margin-block-end: 1.25rem;
+}
+.tools ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9.25rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tools li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font: 600 1.125rem / 1.2 var(--display);
+}
+.tools .icon {
+  inline-size: 3rem;
+  block-size: 3rem;
+  padding: 0.7rem;
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--link);
+}
+.ink {
+  border-radius: 0.6rem 0.9rem 0.5rem 1rem;
+  background: linear-gradient(var(--arm), var(--arm)) no-repeat;
+  color: var(--deep);
+  font-weight: 600;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding: 0.1em 0.45em;
+  margin-inline: -0.2em;
+}
+
 .split,
 .wide-section {
   display: grid;
@@ -444,12 +893,14 @@ pre {
 
 .tablist {
   display: flex;
-  gap: 1.4rem;
-  margin-block-end: 0.75rem;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-block-end: 0.9rem;
 }
 .tablist button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   flex: none;
   padding: 0.4rem 0;
   border: 0;
@@ -462,7 +913,7 @@ pre {
   color: var(--ink);
 }
 .tablist button[aria-selected="true"] {
-  border-color: var(--coral);
+  border-color: var(--skin);
   color: var(--ink);
   font-weight: 600;
 }
@@ -487,10 +938,10 @@ pre {
   inline-size: calc(var(--for) / 784 * 100%);
   margin-inline-start: calc(var(--from) / 784 * 100%);
   border-radius: 1rem;
-  background: light-dark(#e3bcc4, #7d3a4a);
+  background: color-mix(in oklab, var(--soft) 50%, var(--panel));
 }
 .timeline .failed .bar {
-  background: light-dark(#d9483b, var(--coral));
+  background: var(--arm);
 }
 .timeline .failed span:nth-child(2) {
   color: var(--link);
@@ -522,7 +973,7 @@ pre {
 .problem {
   padding: 0.9rem 1.4rem;
   border-radius: 0 0 0.6rem 0.6rem;
-  background: light-dark(#fbdcd8, #5e1a22);
+  background: color-mix(in oklab, var(--page) 76%, #ff2f3f);
   font-size: 0.9375rem;
 }
 
@@ -532,6 +983,7 @@ pre {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .chain li {
+  --n: 0;
   position: relative;
   display: grid;
   align-content: start;
@@ -548,7 +1000,7 @@ pre {
 .chain li::before {
   inset-inline: 0;
   block-size: 0.6rem;
-  background: light-dark(#d9483b, var(--coral));
+  background: var(--arm);
 }
 .chain li:first-child::before {
   border-start-start-radius: 1rem;
@@ -562,9 +1014,9 @@ pre {
   inset-block-start: 0;
   inline-size: 1.3rem;
   block-size: 1.3rem;
-  border: 0.25rem solid light-dark(#d9483b, var(--coral));
+  border: 0.25rem solid var(--arm);
   border-radius: 50%;
-  background: light-dark(#ffffff, var(--glow));
+  background: var(--hollow);
 }
 .chain span,
 .chain .hash {
@@ -631,11 +1083,93 @@ pre {
   color: var(--soft);
 }
 
+/* These play once, when the part they explain comes into view */
+@media (prefers-reduced-motion: no-preference) {
+  .js .tools.seen .icon {
+    animation: light 0.6s calc(var(--i) * 90ms) ease-out;
+  }
+  .js .timeline .bar {
+    transform-origin: left;
+    scale: 0 1;
+  }
+  .js .timeline.seen .bar {
+    animation: grow calc(var(--for) * 2.5ms) calc(var(--from) * 2.5ms) linear both;
+  }
+  .js .pair .ink {
+    background-size: 0 100%;
+    color: inherit;
+  }
+  .js .pair.seen .ink {
+    animation: ink 0.5s 0.35s ease-out forwards;
+  }
+  .js .audit.seen .chain li::after {
+    animation: check 0.45s calc(var(--n) * 0.22s) ease-out;
+  }
+  .js .audit.changed .chain li::after {
+    animation-name: check-again;
+  }
+  .js .audit.restored .chain li::after {
+    animation-name: check-once-more;
+  }
+}
+.chain li:nth-child(2) {
+  --n: 1;
+}
+.chain li:nth-child(3) {
+  --n: 2;
+}
+@keyframes light {
+  45% {
+    background: var(--glow);
+    color: var(--deep);
+    scale: 1.12;
+  }
+}
+@keyframes grow {
+  to {
+    scale: 1;
+  }
+}
+@keyframes ink {
+  to {
+    background-size: 100% 100%;
+    color: var(--deep);
+  }
+}
+@keyframes check {
+  40% {
+    scale: 1.5;
+  }
+}
+@keyframes check-again {
+  40% {
+    scale: 1.5;
+  }
+}
+@keyframes check-once-more {
+  40% {
+    scale: 1.5;
+  }
+}
+
+/* Without scripts every panel shows and the controls that need them do not */
+html:not(.js) .with-js,
+html:not(.js) .tablist,
+.js .without-js,
+.js [role="tabpanel"]:not(.open) {
+  display: none;
+}
+[role="tabpanel"] + [role="tabpanel"] {
+  margin-block-start: 1.5rem;
+}
+.js [role="tabpanel"] {
+  margin: 0;
+}
 /* Footer */
 footer {
   --focus: var(--glow);
   padding: clamp(3rem, 7vw, 5rem) var(--gutter) 2rem;
-  background: var(--wine);
+  background: var(--water);
   color: #fff;
 }
 .start,
@@ -643,14 +1177,20 @@ footer {
   max-inline-size: var(--measure);
   margin-inline: auto;
 }
+.start > .mark {
+  inline-size: clamp(8rem, 24vw, 19rem);
+  grid-area: 1 / 2 / span 5;
+  align-self: center;
+}
 .start {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 1.1rem;
   justify-items: start;
 }
 .start p {
   max-inline-size: 36rem;
-  color: var(--rose);
+  color: var(--tint);
 }
 .start > code {
   color: var(--glow);
@@ -666,7 +1206,7 @@ footer a {
 }
 .legal {
   margin-block-start: 3.5rem;
-  color: var(--rose);
+  color: var(--tint);
   font-size: 1rem;
 }
 
@@ -697,13 +1237,37 @@ footer a {
     border-radius: 0 0 1rem 1rem;
   }
 }
+@media (max-width: 64rem) {
+  .spine {
+    display: none;
+  }
+}
 @media (max-width: 40rem) {
+  .colors > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .start {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .start > .mark {
+    grid-area: auto;
+  }
   body {
     font-size: 1.0625rem;
   }
   .octopus.wide,
-  .top .npm {
+  .top .extra {
     display: none;
+  }
+  .top {
+    gap: 0.4rem;
+  }
+  .brand {
+    gap: 0.4rem;
+    font-size: 1.3rem;
+  }
+  .brand svg {
+    inline-size: 2.1rem;
   }
   .octopus.narrow {
     display: block;
@@ -716,10 +1280,11 @@ footer a {
 }
 @media (forced-colors: active) {
   .calls input:checked + span,
+  .colors input:checked + span,
   .tablist button[aria-selected="true"] {
     border-color: Highlight;
   }
-  .arm.lit circle {
+  .arm.lit > circle {
     fill: Highlight;
   }
 }

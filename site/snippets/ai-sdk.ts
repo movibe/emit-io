@@ -1,5 +1,3 @@
-import { emit } from './setup'
-
 declare const model: Parameters<
   typeof generateText
 >[0]['model']
@@ -8,6 +6,7 @@ declare const prompt: string
 // #region show
 import { generateText, registerTelemetry } from 'ai'
 import { createAI } from 'emit-io-ai'
+import { emit } from './setup'
 
 const ai = createAI({
   logger: emit,
