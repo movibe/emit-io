@@ -296,3 +296,12 @@ describe('consent — pre-init buffer interaction', () => {
     expect(provider.event).toHaveBeenCalledWith('app-open', {})
   })
 })
+
+test('undefined and null keep the current consent', () => {
+  const emit = new EmitIoStrategy({ consent: { analytics: false, errors: false } })
+  emit.setConsent({ analytics: undefined, errors: undefined })
+  emit.setConsent({ analytics: null, errors: null } as any)
+  expect(emit.getConsent()).toEqual({ analytics: false, errors: false })
+  emit.setConsent({ analytics: true })
+  expect(emit.getConsent()).toEqual({ analytics: true, errors: false })
+})

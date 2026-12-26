@@ -1,21 +1,40 @@
-import { type Tracer, trace } from '@opentelemetry/api'
+import { SpanStatusCode, type Tracer, trace } from '@opentelemetry/api'
+import { type LoggerProvider, SeverityNumber } from '@opentelemetry/api-logs'
 import type { AnalyticsProvider } from 'emit-io-core'
+import { exceptionAttributes, toLogAttributes, toSpanAttributes } from './attributes.js'
+import { LogEmitter } from './log-emitter.js'
+import { DEFAULT_SCOPE_NAME, forceFlush, SCOPE_VERSION } from './sdk.js'
 
 export type OTelProviderOptions = {
   name?: string
   enabled?: boolean
+  /** Instrumentation scope name, for spans and for log-based events */
   tracerName?: string
+  /**
+   * 'spans' (default) records each call as a zero-duration span. 'logs' records it as a log-based
+   * event with the same name, correlated to the active span.
+   */
+  signal?: 'spans' | 'logs'
+  /** Used when signal is 'logs'. Default: the provider registered globally */
+  loggerProvider?: LoggerProvider
+  /** User traits that identify() exports besides the id. Default: none, as they may be personal data */
+  identifyTraits?: string[]
 }
 
 export class OTelProvider implements AnalyticsProvider {
   readonly name: string
   enabled: boolean
-  private tracer: Tracer
+  private readonly tracer: Tracer
+  private readonly emitter?: LogEmitter
+  private readonly identifyTraits: string[]
 
   constructor(opts?: OTelProviderOptions) {
+    const scopeName = opts?.tracerName ?? DEFAULT_SCOPE_NAME
     this.name = opts?.name ?? 'otel'
     this.enabled = opts?.enabled ?? true
-    this.tracer = trace.getTracer(opts?.tracerName ?? 'emit-io-otel', '1.0.0')
+    this.identifyTraits = opts?.identifyTraits ?? []
+    this.tracer = trace.getTracer(scopeName, SCOPE_VERSION)
+    if (opts?.signal === 'logs') this.emitter = new LogEmitter(scopeName, opts.loggerProvider)
   }
 
   init(): void {
@@ -23,33 +42,17 @@ export class OTelProvider implements AnalyticsProvider {
   }
 
   event(name: string, properties?: Record<string, any>): void {
-    const span = this.tracer.startSpan(`analytics.${name}`, {
-      attributes: {
-        'analytics.event.name': name,
-        ...flatten(properties),
-      },
-    })
-    span.end()
+    this.record(`analytics.${name}`, { 'analytics.event.name': name, ...properties })
   }
 
   identify(user: { id: string; [key: string]: any }): void {
-    const span = this.tracer.startSpan('analytics.identify', {
-      attributes: {
-        'analytics.user.id': user.id,
-        ...flatten(user, 'analytics.user.'),
-      },
-    })
-    span.end()
+    const attributes: Record<string, unknown> = { 'analytics.user.id': user.id }
+    for (const trait of this.identifyTraits) attributes[`analytics.user.${trait}`] = user[trait]
+    this.record('analytics.identify', attributes)
   }
 
   screen(name: string, params?: Record<string, any>): void {
-    const span = this.tracer.startSpan(`analytics.screen.${name}`, {
-      attributes: {
-        'analytics.screen.name': name,
-        ...flatten(params),
-      },
-    })
-    span.end()
+    this.record(`analytics.screen.${name}`, { 'analytics.screen.name': name, ...params })
   }
 
   error(
@@ -59,37 +62,54 @@ export class OTelProvider implements AnalyticsProvider {
     err: Error,
     extra?: Record<string, any>,
   ): void {
-    const span = this.tracer.startSpan(`analytics.error.${feature}.${name}`, {
-      attributes: {
-        'analytics.error.feature': feature,
-        'analytics.error.name': name,
-        'analytics.error.critical': critical,
+    const eventName = `analytics.error.${feature}.${name}`
+    const attributes = {
+      'analytics.error.feature': feature,
+      'analytics.error.name': name,
+      'analytics.error.critical': critical,
+    }
+
+    if (this.emitter) {
+      this.emitter.emit({
+        eventName,
+        severityNumber: SeverityNumber.ERROR,
+        severityText: 'ERROR',
+        body: err.message,
+        attributes: toLogAttributes({ ...attributes, ...exceptionAttributes(err), ...extra }),
+      })
+      return
+    }
+
+    const span = this.tracer.startSpan(eventName, {
+      attributes: toSpanAttributes({
+        ...attributes,
         'error.message': err.message,
         'error.stack': err.stack ?? '',
-        ...flatten(extra),
-      },
+        ...extra,
+      }),
     })
     span.recordException(err)
+    span.setStatus({ code: SpanStatusCode.ERROR, message: err.message })
     span.end()
   }
 
-  flush(): void {}
-  reset(): void {}
-}
-
-function flatten(
-  obj: Record<string, unknown> | undefined,
-  prefix = '',
-): Record<string, string | number | boolean> {
-  if (!obj) return {}
-  const result: Record<string, string | number | boolean> = {}
-  for (const [k, v] of Object.entries(obj)) {
-    if (v == null) continue
-    if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
-      result[prefix + k] = v
-    } else {
-      result[prefix + k] = JSON.stringify(v)
-    }
+  /** Exports what the SDK has buffered, when its provider supports it. */
+  flush(): Promise<void> {
+    return this.emitter ? this.emitter.flush() : forceFlush(trace.getTracerProvider())
   }
-  return result
+
+  reset(): void {}
+
+  private record(name: string, attributes: Record<string, unknown>): void {
+    if (this.emitter) {
+      this.emitter.emit({
+        eventName: name,
+        severityNumber: SeverityNumber.INFO,
+        severityText: 'INFO',
+        attributes: toLogAttributes(attributes),
+      })
+      return
+    }
+    this.tracer.startSpan(name, { attributes: toSpanAttributes(attributes) }).end()
+  }
 }

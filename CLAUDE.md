@@ -13,20 +13,23 @@ git commit -m "chore: add changeset"
 The lefthook pre-push hook blocks pushes without a changeset on these branches.
 Skip only for non-release changes (docs, CI, typos): `git push --no-verify`
 
-All 8 packages are version-linked — bumping one bumps all.
+All 10 packages share one version (Changesets `fixed` group) — bumping one bumps all.
 
 ## Build
 
 - `emit-io-core` and `emit-io-codegen`: `bun build` (single entry, works)
 - All others: `esbuild --bundle` (barrel re-exports + Bun = broken 260B stubs)
-- `emit-io-react-native`: uses `src/_bundle.ts` as entry (not `src/index.ts`)
+- `emit-io-react-native`: uses `src/_bundle.ts` as entry (re-exports `src/index.ts`) and also emits unbundled CJS to `dist/native` for Metro
+- `build:types` also writes the CommonJS declarations (`scripts/cjs-types.mjs`)
 - After code changes: `bun run build` to regenerate dist/
 
 ## Tests
 
 ```bash
-bun run test              # all ~415 tests
+bun run test              # all tests
 bun run test:coverage     # with coverage
+bun run typecheck         # sources and test files of every package
+bun run check:packages    # builds, packs and tests the packages as published
 ```
 
 All packages use vitest. Run from repo root.
@@ -46,7 +49,7 @@ bun run format            # Biome format --write
 
 ## Tag scheme
 
-- Canonical format: **aggregate `vX.Y.Z`** (all 8 packages share one linked version)
+- Canonical format: **aggregate `vX.Y.Z`** (all 10 packages share one version)
 - Tags + GitHub Releases created automatically by `release.yml` on every publish
 - Do NOT create per-package tags (`emit-io-core@x.y.z`) manually — use aggregate only
 - Local tag line: `v1.0.0` … `v1.0.6` (contiguous, matching npm)

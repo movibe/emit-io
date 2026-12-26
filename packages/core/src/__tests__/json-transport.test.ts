@@ -147,21 +147,34 @@ describe('JSONTransport', () => {
     expect(typeof parsed.ts).toBe('number')
   })
 
-  test('circular reference does not crash — writes fallback line', () => {
+  test('circular reference does not crash — the entry is kept', () => {
     const lines: string[] = []
-    const _transport = new JSONTransport({ write: (l) => lines.push(l) })
-
-    // Build a circular object
     const circular: Record<string, unknown> = { a: 1 }
     circular.self = circular
 
-    // Use a custom serializer that returns a circular object so JSON.stringify fails
-    const circularTransport = new JSONTransport({
+    const transport = new JSONTransport({
       write: (l) => lines.push(l),
       serializer: () => circular,
     })
 
-    expect(() => circularTransport.log(makeEntry())).not.toThrow()
+    expect(() => transport.log(makeEntry())).not.toThrow()
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatch(/\n$/)
+    expect(JSON.parse(lines[0])).toEqual({ a: 1, self: '[Circular]' })
+  })
+
+  test('a value that cannot be serialized does not crash — writes fallback line', () => {
+    const lines: string[] = []
+    const transport = new JSONTransport({
+      write: (l) => lines.push(l),
+      serializer: () => ({
+        toJSON() {
+          throw new Error('nope')
+        },
+      }),
+    })
+
+    expect(() => transport.log(makeEntry())).not.toThrow()
     expect(lines).toHaveLength(1)
     expect(lines[0]).toMatch(/\n$/)
 
@@ -169,6 +182,7 @@ describe('JSONTransport', () => {
     const parsed = JSON.parse(lines[0])
     expect(parsed.level).toBe('ERROR')
     expect(parsed.msg).toBe('serialize failed')
+    expect(parsed.originalMsg).toBe('hello')
   })
 
   test('minLevel is stored and accessible', () => {

@@ -5,8 +5,7 @@
     { "repo": "movibe/emit-io" }
   ],
   "commit": false,
-  "fixed": [],
-  "linked": [
+  "fixed": [
     [
       "emit-io-core",
       "emit-io-react",
@@ -14,12 +13,18 @@
       "emit-io-next",
       "emit-io-fastify",
       "emit-io-hono",
+      "emit-io-express",
+      "emit-io-nestjs",
       "emit-io-otel",
       "emit-io-codegen"
     ]
   ],
+  "linked": [],
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
+  "___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH": {
+    "onlyUpdatePeerDependentsWhenOutOfRange": true
+  },
   "ignore": []
 }

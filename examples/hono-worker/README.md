@@ -9,7 +9,7 @@ The Worker:
 - Uses `loggerMiddleware` from `emit-io-hono` to attach a request-scoped
   child logger (with `requestId`, `method`, `path`) to every Hono context.
 - Defers the final batch flush with
-  `c.executionCtx.waitUntil(emit.close())` so the response returns
+  `c.executionCtx.waitUntil(emit.close())`, after the outcome of the request was logged, so the response returns
   immediately while pending log batches finish in the background.
 
 ## Routes
@@ -21,12 +21,12 @@ The Worker:
 
 ## Run locally
 
-```bash
-# from the repo root
-npm install
+This app is not a workspace member, so it installs the published packages:
 
-# from this folder
+```bash
 cd examples/hono-worker
+npm pkg set dependencies.emit-io-core=latest dependencies.emit-io-hono=latest
+npm install
 npm run dev
 ```
 
@@ -56,12 +56,12 @@ the token to `wrangler.toml`.
 
 ## Notes
 
-- Targets the Cloudflare Workers runtime (edge). No Node-only APIs are used at
-  runtime — `HTTPTransport` relies on `globalThis.fetch`, `setInterval`, and
+- Targets the Cloudflare Workers runtime (edge). `HTTPTransport` relies on `globalThis.fetch`, `setInterval`, and
   `AbortController`, all available on Workers.
-- `nodejs_compat` is enabled in `wrangler.toml` only to keep TypeScript types
-  permissive across `emit-io-core`'s shared core; runtime code paths used
-  here do not require it.
+- `nodejs_compat` is enabled in `wrangler.toml` because `emit-io-core` needs
+  `AsyncLocalStorage` to add the request context to logs made through the base
+  logger. Without the flag the Worker still runs, but only `c.get('logger')`
+  has `requestId`, `method` and `path`.
 - Each request constructs its own logger so that `waitUntil(emit.close())`
   has a well-defined lifecycle. For higher throughput you can hoist the logger
   to module scope and call `emit.flush()` (instead of `close()`) inside

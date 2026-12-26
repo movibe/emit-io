@@ -18,6 +18,6 @@ export const emit = new EmitIoStrategy({
     new ConsoleTransport({ minLevel: LogLevelEnum.DEBUG, pretty: true }),
   ],
   providers: [
-    new ConsoleProvider({ prefix: '[analytics]' }),
+    new ConsoleProvider({ name: 'analytics' }),
   ],
 })

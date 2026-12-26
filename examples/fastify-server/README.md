@@ -5,10 +5,11 @@ Demonstrates `emit-io-fastify` with per-request child loggers, request IDs, auto
 ## Run
 
 ```bash
-cd /Users/movibe/sites/libs/logger
-npm install
+# from the repository root
+bun install
+bun run build
 cd examples/fastify-server
-npm start
+bun run start
 ```
 
 ## Endpoints

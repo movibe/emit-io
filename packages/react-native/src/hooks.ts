@@ -1,5 +1,6 @@
-import { useCallback, useContext, useEffect, useRef } from 'react'
+import { useCallback, useContext, useRef } from 'react'
 import { AnalyticsReactContext } from './context.js'
+import { useTrackOnChange } from './track-on-change.js'
 import type { AnalyticsContextValue } from './types.js'
 
 export function useAnalytics(): AnalyticsContextValue {
@@ -14,6 +15,7 @@ export function useAnalytics(): AnalyticsContextValue {
 }
 
 export type TrackEventOptions = {
+  /** Compared by content, so an inline object is fine. */
   properties?: Record<string, unknown>
   once?: boolean
   unless?: boolean
@@ -23,19 +25,21 @@ export function useEventTracking(eventName: string, options?: TrackEventOptions)
   const analytics = useAnalytics()
   const hasFired = useRef(false)
 
-  useEffect(() => {
-    if (options?.unless) return
-    if (options?.once && hasFired.current) return
-    analytics.event(eventName, options?.properties)
-    hasFired.current = true
-  }, [eventName, analytics, options?.once, options?.unless, options?.properties])
+  useTrackOnChange(
+    () => {
+      if (options?.unless) return
+      if (options?.once && hasFired.current) return
+      analytics.event(eventName, options?.properties)
+      hasFired.current = true
+    },
+    [eventName, analytics, options?.once, options?.unless],
+    options?.properties,
+  )
 }
 
 export function useScreenTracking(screenName: string, params?: Record<string, unknown>): void {
   const analytics = useAnalytics()
-  useEffect(() => {
-    analytics.screen(screenName, params)
-  }, [screenName, analytics, params])
+  useTrackOnChange(() => analytics.screen(screenName, params), [screenName, analytics], params)
 }
 
 export function useIdentify(): (user: { id: string; [key: string]: unknown }) => void {

@@ -1,17 +1,17 @@
 import type { EmitIoStrategy } from 'emit-io-core'
-import { useEffect, useRef } from 'react'
-
-declare function require(module: string): any
+import { type RefObject, useCallback, useEffect, useRef } from 'react'
+import { loadExpoRouter } from './load-expo-router.js'
+import { loadReactNavigation } from './load-react-navigation.js'
+import { useTrackOnChange } from './track-on-change.js'
 
 export function useExpoRouterTracking(client: EmitIoStrategy): void {
-  const { usePathname, useGlobalSearchParams } = require('expo-router')
+  const { usePathname, useGlobalSearchParams } = loadExpoRouter()
 
   const pathname = usePathname()
   const params = useGlobalSearchParams()
 
-  useEffect(() => {
-    client.logScreen?.(pathname, params as Record<string, unknown>)
-  }, [pathname, params, client.logScreen])
+  // Expo Router returns a new params object when any part of the navigation state changes
+  useTrackOnChange(() => client.logScreen?.(pathname, params), [pathname, client], params)
 }
 
 /**
@@ -32,26 +32,23 @@ export function useExpoRouterTracking(client: EmitIoStrategy): void {
  *   }
  */
 export function useNavigationTracking(client: EmitIoStrategy): {
-  ref: {
-    current: {
-      getCurrentRoute(): { name: string; params?: Record<string, unknown> } | undefined
-    } | null
-  }
+  /** Untyped, because NavigationContainer wants its own ref type and that package is optional */
+  ref: RefObject<any>
   onReady: () => void
   onStateChange: () => void
 } {
-  const { useNavigationContainerRef } = require('@react-navigation/native')
+  const { useNavigationContainerRef } = loadReactNavigation()
   const navigationRef = useNavigationContainerRef()
-  const routeNameRef = useRef<string>()
+  const routeNameRef = useRef<string | undefined>(undefined)
 
-  const track = () => {
+  const track = useCallback(() => {
     const route = navigationRef.current?.getCurrentRoute?.()
     if (!route) return
     if (route.name !== routeNameRef.current) {
       routeNameRef.current = route.name
       client.logScreen?.(route.name, route.params)
     }
-  }
+  }, [client, navigationRef])
 
   return {
     ref: navigationRef,

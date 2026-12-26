@@ -2,6 +2,7 @@ import { EmitIoStrategy, HTTPTransport, ConsoleTransport, LogLevelEnum } from 'e
 
 // HTTPTransport batches entries and flushes them on an interval or when
 // the batch size is reached. On process shutdown, call close() to drain.
+// Network errors, timeouts, 408, 429 and 5xx are retried; other 4xx are not.
 const emit = new EmitIoStrategy({
   transports: [
     new ConsoleTransport({ minLevel: LogLevelEnum.DEBUG, pretty: true }),
@@ -11,6 +12,10 @@ const emit = new EmitIoStrategy({
       batchSize: 50,
       flushIntervalMs: 5_000,
       maxRetries: 3,
+      maxBufferSize: 10_000, // beyond this the oldest entries are dropped
+      onError: (err, dropped) => {
+        console.error(`${dropped.length} log entries lost:`, err.message)
+      },
       headers: {
         Authorization: `Bearer ${process.env.LOG_TOKEN}`,
         'X-Source': 'my-service',

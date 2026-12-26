@@ -8,12 +8,12 @@
 
 <p align="center">
   Stop wiring together a logger, an analytics SDK, and an error tracker.<br/>
-  emit-io unifies all three behind a single, zero-dependency API that works identically<br/>
+  emit-io puts all three behind a single API, with a zero-dependency core,<br/>
   on Node.js, Cloudflare Workers, browser, and React Native.
 </p>
 
 <p align="center">
-  <strong>Logs · Analytics · Errors &nbsp;·&nbsp; One API &nbsp;·&nbsp; Node · Edge · Browser · React Native &nbsp;·&nbsp; Zero deps · Fully typed</strong>
+  <strong>Logs · Analytics · Errors &nbsp;·&nbsp; One API &nbsp;·&nbsp; Node · Edge · Browser · React Native &nbsp;·&nbsp; Zero-dep core · Fully typed</strong>
 </p>
 
 <p align="center">
@@ -28,11 +28,11 @@
 
 ---
 
-- **Replace 3 tools with 1** — logger + analytics SDK + error tracker behind one typed object. No config drift, no duplicated consent flows.
-- **Write once, run anywhere** — identical API on Node.js, Cloudflare Workers, browser, and React Native.
-- **Catch event typos at compile time** — `EventRegistry` augmentation makes every `emit.event()` call fully type-checked.
-- **GDPR-ready by default** — built-in consent gate (`{ analytics, errors }`) blocks providers until the user opts in. Pre-init buffer replays queued events on consent.
-- **Governed analytics events** — define events in YAML, auto-generate typed trackers, detect schema drift in CI.
+- **One API instead of three** — logs, product events and errors go through one typed object, which forwards them to the transports and providers you plug in.
+- **Same API on every runtime** — Node.js, Cloudflare Workers, browser, and React Native.
+- **Catch event typos at compile time** — `EventRegistry` augmentation makes every `emit.event()` call type-checked.
+- **Consent gate** — with `consent: { analytics: false, errors: false }` no analytics call reaches a provider until you call `setConsent()`. Calls made while consent is denied are dropped, not queued.
+- **Governed analytics events** — define events in YAML, generate a typed tracker, detect schema drift in CI.
 
 ```bash
 npm install emit-io-core
@@ -52,7 +52,10 @@ npm install emit-io-core
   - [Core](#core)
   - [React](#react)
   - [Next.js](#nextjs)
-  - [React Native](#react-native-1)
+  - [React Native](#react-native)
+  - [Express](#express)
+  - [NestJS](#nestjs)
+  - [Fetch handlers](#fetch-handlers)
 - [Transports](#transports)
 - [Plugins](#plugins)
 - [Codegen](#codegen)
@@ -75,23 +78,17 @@ npm install emit-io-core
 
 Most TypeScript stacks bolt together **three separate systems**: a logger (pino/winston) for structured logs, an analytics SDK (Segment/PostHog/GA4) for product events, and an error tracker (Sentry) for crashes — each with its own API, configuration, consent model, and runtime compatibility matrix.
 
-**emit-io collapses all three into one type-safe API** that runs identically on Node.js, Cloudflare Workers, browser, and React Native:
+**emit-io puts all three behind one type-safe API** on Node.js, Cloudflare Workers, browser, and React Native:
 
 | | pino | winston | Sentry | Segment | **emit-io** |
 |---|:---:|:---:|:---:|:---:|:---:|
-| Structured logs (DEBUG→FATAL) | ✅ | ✅ | — | — | ✅ |
+| Structured logs | ✅ | ✅ | ✅ | — | ✅ |
 | Product analytics events | — | — | — | ✅ | ✅ |
 | Error capture | — | — | ✅ | — | ✅ |
-| Type-safe event registry | — | — | — | — | ✅ |
-| GDPR consent gate | — | — | partial | partial | ✅ |
-| YAML-driven codegen | — | — | — | — | ✅ |
-| Runs on edge / Cloudflare Workers | — | — | partial | — | ✅ |
-| Runs on React Native | — | — | ✅ | ✅ | ✅ |
-| Zero runtime deps (core) | — | — | — | — | ✅ |
-| Pre-init analytics buffer | — | — | — | — | ✅ |
-| Circuit breaker for providers | — | — | — | — | ✅ |
+| Typed event code generated from a schema | — | — | — | ✅ (Typewriter) | ✅ (YAML) |
+| Zero runtime dependencies | — | — | — | — | ✅ (core) |
 
-> **Note:** pino and winston are best-in-class loggers; Sentry and Segment are category leaders in error tracking and analytics. This table shows **breadth** — one API covering all four areas — not depth in any single niche.
+> **Note:** pino and winston are best-in-class loggers; Sentry and Segment are category leaders in error tracking and analytics, with their own backends. emit-io has no backend: it delivers to the transports and providers you configure, which can include any of these.
 
 ```typescript
 import { EmitIoStrategy, JSONTransport, ConsoleTransport, redact, sample, LogLevelEnum } from 'emit-io-core'
@@ -110,6 +107,7 @@ const emit = new EmitIoStrategy({
 
 emit.info('Server started', { port: 3000 })
 emit.warn('Slow query', { ms: 1200 })
+emit.error('Query failed', { err: new Error('timeout'), table: 'users' })  // stack is reported
 emit.captureError('Auth', 'login_failed', false, new Error('bad token'))
 
 const reqLog = emit.child({ requestId: 'abc-123' })
@@ -129,14 +127,16 @@ await runWithContext({ traceId: 'tx' }, async () => {
 emit-io-core          ← zero-dep core: transports, plugins, providers, ALS context
 ├── emit-io-react          React hooks + AnalyticsProvider + server actions
 ├── emit-io-react-native   Expo/RN hooks + AppState + navigation tracking
-├── emit-io-next           Next.js middleware + instrumentRoute
+├── emit-io-next           Next.js middleware/proxy + instrumentRoute + onRequestError
+├── emit-io-nestjs         NestJS module: Nest logger, request context, error capture
+├── emit-io-express        Express middleware + error middleware
 ├── emit-io-fastify        Fastify plugin + per-request child logger
 ├── emit-io-hono           Hono middleware + ALS propagation
 ├── emit-io-otel           OTel spans (OTelProvider) + OTel logs (OTelTransport)
 └── emit-io-codegen        CLI: YAML events → typed TS tracker + drift detection
 ```
 
-All 8 packages share a single linked version and are released together on every push to `main`.
+All 10 packages are released together under one version.
 
 ---
 
@@ -147,7 +147,9 @@ All 8 packages share a single linked version and are released together on every 
 | `emit-io-core` | Core: logs, transports, plugins, providers | [![npm](https://img.shields.io/npm/v/emit-io-core)](https://www.npmjs.com/package/emit-io-core) |
 | `emit-io-react` | React (DOM/RSC): hooks, provider, server actions | [![npm](https://img.shields.io/npm/v/emit-io-react)](https://www.npmjs.com/package/emit-io-react) |
 | `emit-io-react-native` | React Native: AppState, navigation, hooks | [![npm](https://img.shields.io/npm/v/emit-io-react-native)](https://www.npmjs.com/package/emit-io-react-native) |
-| `emit-io-next` | Next.js: middleware, route handler instrumentation | [![npm](https://img.shields.io/npm/v/emit-io-next)](https://www.npmjs.com/package/emit-io-next) |
+| `emit-io-next` | Next.js: middleware/proxy, route handlers, `onRequestError` | [![npm](https://img.shields.io/npm/v/emit-io-next)](https://www.npmjs.com/package/emit-io-next) |
+| `emit-io-nestjs` | NestJS: Nest logger, request id, async context, error capture | [![npm](https://img.shields.io/npm/v/emit-io-nestjs)](https://www.npmjs.com/package/emit-io-nestjs) |
+| `emit-io-express` | Express: middleware, request id, child logger per request | [![npm](https://img.shields.io/npm/v/emit-io-express)](https://www.npmjs.com/package/emit-io-express) |
 | `emit-io-fastify` | Fastify: plugin, request id, child logger per request | [![npm](https://img.shields.io/npm/v/emit-io-fastify)](https://www.npmjs.com/package/emit-io-fastify) |
 | `emit-io-hono` | Hono: middleware with context propagation | [![npm](https://img.shields.io/npm/v/emit-io-hono)](https://www.npmjs.com/package/emit-io-hono) |
 | `emit-io-otel` | OpenTelemetry: spans + logs bridge | [![npm](https://img.shields.io/npm/v/emit-io-otel)](https://www.npmjs.com/package/emit-io-otel) |
@@ -159,19 +161,21 @@ All 8 packages share a single linked version and are released together on every 
 
 - **Log levels** — DEBUG, INFO, WARN, ERROR, FATAL with per-transport `minLevel` filtering
 - **Transport system** — `ConsoleTransport`, `JSONTransport`, `HTTPTransport` (batched, retried), `DevToolsTransport`; fully pluggable
-- **Plugin pipeline** — `(entry) => entry | null` functions run before every transport: `redact`, `sample`, `rateLimit`, `normalizeStack`
-- **Child loggers** — `emit.child({ requestId })` inherits all transports and providers, merges bindings
-- **AsyncLocalStorage context** — `runWithContext` auto-propagates trace data to every log call in scope (Node + edge)
+- **Plugin pipeline** — `(entry) => entry | null` functions run before every transport: `redact`, `sample`, `rateLimit`, `normalizeStack`. `redact` also covers analytics payloads
+- **Child loggers** — `emit.child({ requestId })` adds bindings to every log entry and shares everything else with its parent
+- **AsyncLocalStorage context** — `runWithContext` adds trace data to every log call in scope ([where it works](#child-loggers--als-context))
+- **Request logging** — request id, timings and failures for Next.js, NestJS, Express, Fastify, Hono and any Web-standard fetch handler
+- **Fault isolation** — a transport or provider that throws or rejects never affects your code or the other destinations
 - **Zero runtime dependencies** in `emit-io-core`
 
 **Analytics & errors**
 
 - **Bring-your-own providers** — implement the `AnalyticsProvider` interface once (GA4, PostHog, Sentry, custom…) and emit-io fans out to all of them via `event()`, `logScreen()`, `setUser()`, `captureError()`
 - **Type-safe events** — `EventRegistry` module augmentation gives compile-time-checked event names + payloads; falls back to loose strings without augmentation
-- **`captureError`** — writes to transports always (consent-independent) and fires analytics providers only if `consent.errors !== false`
-- **Consent gate** — `setConsent({ analytics, errors })` for GDPR; queued events replay on consent via pre-init buffer
-- **Pre-init buffer** — analytics events queued before `init()` flush automatically when providers are ready
-- **Circuit breaker** — wraps any flaky provider; opens after N failures, self-recovers after cooldown
+- **`captureError`** — always writes to transports, and calls the providers unless `consent.errors` is `false`
+- **Consent gate** — `setConsent({ analytics, errors })` blocks provider calls; what is denied is dropped, never replayed
+- **Pre-init buffer** — with `preInitBuffer: { size }`, analytics calls wait until `init()` and then go through the consent gate again
+- **Circuit breaker** — wraps any flaky provider; opens after N consecutive failures, tries again after a cooldown
 
 ## Quick Start
 
@@ -181,7 +185,7 @@ All 8 packages share a single linked version and are released together on every 
 npm install emit-io-core
 ```
 
-See [npm package page](https://www.npmjs.com/package/emit-io-core) for versions and stats.
+Requires Node.js 22 or later on the server. See [npm package page](https://www.npmjs.com/package/emit-io-core) for versions and stats.
 
 ### Core
 
@@ -201,13 +205,16 @@ emit.warn('retrying', { attempt: 2 })
 emit.error('db down', { host: 'pg-primary' })
 emit.fatal('out of memory')
 
-// Analytics error (fires providers + writes to transport)
-emit.captureError('Payments', 'charge_failed', true, err, { orderId: 'x' })
+// Pass an Error as `err` to report its stack (warn, error and fatal)
+emit.error('query failed', { err: new Error('timeout'), table: 'users' })
+
+// Analytics error (calls providers + writes to transports)
+emit.captureError('Payments', 'charge_failed', true, new Error('declined'), { orderId: 'x' })
 
 // Analytics event
 emit.event('purchase', { total: 99 })
 
-// Feature info (analytics)
+// Feature info (transports, subject to the analytics consent)
 emit.logFeature('Auth', 'login_success', { method: 'oauth' })
 ```
 
@@ -223,7 +230,7 @@ import { EmitIoStrategy } from 'emit-io-core'
 
 const emit = new EmitIoStrategy({ /* ... */ })
 
-function App() {
+export function App() {
   return (
     <AnalyticsProvider client={emit} autoTrack>
       <Routes />
@@ -245,7 +252,7 @@ npm install emit-io-core emit-io-next
 ```
 
 ```typescript
-// middleware.ts
+// middleware.ts — in Next.js 16, put the same code in proxy.ts
 import { withLogger } from 'emit-io-next'
 import { NextResponse } from 'next/server'
 import { emit } from './lib/emit'
@@ -257,12 +264,18 @@ export default withLogger(
 
 // app/api/orders/route.ts
 import { instrumentRoute } from 'emit-io-next'
-import { emit } from './lib/emit'
+import { emit } from '../../../lib/emit'
 
 export const GET = instrumentRoute(
   async (req) => Response.json({ ok: true }),
   { logger: emit, eventName: 'get-orders' }
 )
+
+// instrumentation.ts — Next.js 15 and later: errors in pages, server actions and routes
+import { createOnRequestError } from 'emit-io-next'
+import { emit } from './lib/emit'
+
+export const onRequestError = createOnRequestError({ logger: emit })
 ```
 
 ### React Native
@@ -272,6 +285,7 @@ npm install emit-io-core emit-io-react-native
 ```
 
 ```tsx
+import { Button } from 'react-native'
 import { AnalyticsProvider, useAnalytics, useScreenTracking } from 'emit-io-react-native'
 import { EmitIoStrategy } from 'emit-io-core'
 
@@ -292,11 +306,84 @@ function HomeScreen() {
 }
 ```
 
+### Express
+
+```bash
+npm install emit-io-core emit-io-express
+```
+
+```typescript
+import express from 'express'
+import { ConsoleTransport, EmitIoStrategy } from 'emit-io-core'
+import { errorMiddleware, loggerMiddleware } from 'emit-io-express'
+
+const emit = new EmitIoStrategy({ transports: [new ConsoleTransport()] })
+const app = express()
+
+app.use(loggerMiddleware({ logger: emit }))  // first, before body parsers
+app.get('/orders', (req, res) => {
+  req.log_.info('listing orders')  // context: { requestId, method, path }
+  res.json([])
+})
+app.use(errorMiddleware({ logger: emit }))   // after the routes
+
+app.listen(3000)
+```
+
+### NestJS
+
+```bash
+npm install emit-io-core emit-io-nestjs
+```
+
+```typescript
+import { Module } from '@nestjs/common'
+import { NestFactory } from '@nestjs/core'
+import { ConsoleTransport, EmitIoStrategy } from 'emit-io-core'
+import { EmitIoLogger, EmitIoModule } from 'emit-io-nestjs'
+
+const emit = new EmitIoStrategy({ transports: [new ConsoleTransport()] })
+
+@Module({ imports: [EmitIoModule.forRoot({ logger: emit })] })
+class AppModule {}
+
+const app = await NestFactory.create(AppModule, { bufferLogs: true })
+app.useLogger(app.get(EmitIoLogger))  // Nest's own logs go through emit-io
+app.enableShutdownHooks()             // flushes on SIGTERM
+await app.listen(3000)
+```
+
+Inject the emitter with `@InjectEmitIo()`. See the [package README](./packages/nestjs/README.md) for async configuration, error capture, gateways and microservices.
+
+### Fetch handlers
+
+`instrumentFetch` is part of `emit-io-core` and wraps any Web-standard fetch handler (Workers, Bun, Deno and similar):
+
+```typescript
+import { ConsoleTransport, EmitIoStrategy, instrumentFetch } from 'emit-io-core'
+
+const emit = new EmitIoStrategy({ transports: [new ConsoleTransport()] })
+
+export default {
+  fetch: instrumentFetch(
+    async (request: Request) => {
+      emit.info('handling')  // context: { requestId, method, path }
+      return new Response('ok')
+    },
+    { logger: emit },
+  ),
+}
+```
+
+For [Fastify](./packages/fastify/README.md) and [Hono](./packages/hono/README.md), see the package READMEs.
+
 ## Transports
 
 All transports support `enabled?: boolean` (default `true`). Toggle at runtime via feature flags:
 
 ```typescript
+import { DevToolsTransport } from 'emit-io-core'
+
 const devtools = new DevToolsTransport({ enabled: false }) // off in production
 // later: devtools.enabled = true   // enable for debugging
 ```
@@ -309,7 +396,7 @@ const devtools = new DevToolsTransport({ enabled: false }) // off in production
 | `DevToolsTransport` | WebSocket to devtools panel; buffers while disconnected |
 
 ```typescript
-import { HTTPTransport } from 'emit-io-core'
+import { HTTPTransport, LogLevelEnum } from 'emit-io-core'
 
 new HTTPTransport({
   url: 'https://logs.example.com/ingest',
@@ -319,13 +406,16 @@ new HTTPTransport({
   flushIntervalMs: 5000,
   maxRetries: 3,
   headers: { Authorization: 'Bearer token' },
+  maxBufferSize: 10_000,
 })
 ```
+
+Network errors, timeouts, 408, 429 and 5xx are retried; other 4xx responses are not. A batch that still fails is dropped, and so are the oldest entries once `maxBufferSize` are waiting. Drops are reported through `onError` and `console.error`. Entries are held in memory only: call `await emit.close()` before the process exits, or `ctx.waitUntil(emit.flush())` on Workers.
 
 ## Plugins
 
 ```typescript
-import { redact, sample, rateLimit, normalizeStack } from 'emit-io-core'
+import { EmitIoStrategy, LogLevelEnum, redact, sample, rateLimit, normalizeStack } from 'emit-io-core'
 
 new EmitIoStrategy({
   plugins: [
@@ -337,7 +427,9 @@ new EmitIoStrategy({
 })
 ```
 
-Plugins are plain functions `(entry: LogEntry) => LogEntry | null`. Return `null` to drop the entry.
+Plugins are plain functions `(entry: LogEntry) => LogEntry | null`. Return `null` to drop the entry; a plugin that throws drops it too.
+
+`redact` also applies to analytics payloads (event properties, screen params, `captureError` extra), with paths relative to the payload; pass `events: false` to opt out. It does **not** cover `setUser()`, which sends identity data on purpose, or the text of messages and stacks. Errors are reached with `err.*` paths, for example `err.config.headers`, and a plain object used as `cause` is redacted like the context. The other built-in plugins run on log entries only.
 
 ## Codegen
 
@@ -378,14 +470,16 @@ events:
 npx emit-io-codegen generate --input events.yml --output src/tracker.ts
 ```
 
-This produces a `tracker.ts` with full `EventRegistry` module augmentation — so every `emit.event('purchase', ...)` call is type-checked against your YAML schema.
+This produces a `tracker.ts` with the `EventRegistry` module augmentation, so every `emit.event('purchase', ...)` call is type-checked against your YAML schema, and `createTracker(emit)`, which has one method per event.
 
 **3. Detect schema drift in CI:**
 
 ```bash
 npx emit-io-codegen check --input events.yml --output src/tracker.ts
-# Exits non-zero if generated code is out of sync — use in pre-commit or CI
+# Exits non-zero on breaking schema changes or if generated code is out of sync
 ```
+
+The first run creates `.analytics-schema.snapshot.json` next to the schema. Commit it, so that CI has something to compare with.
 
 **4. Export to JSON Schema or Avro:**
 
@@ -394,7 +488,7 @@ npx emit-io-codegen export --format json-schema --input events.yml
 npx emit-io-codegen export --format avro --input events.yml
 ```
 
-**PII detection**: the codegen flags properties marked `pii: true`, letting you enforce redaction rules per event in your pipeline.
+**PII detection**: `generate` and `check` accept `--detect-pii`, which warns about properties marked `pii: true` or named like PII (`email`, `phone`, ...), and `--strict-pii`, which fails.
 
 See [`examples/15-codegen-workflow.md`](./examples/15-codegen-workflow.md) for a full end-to-end example.
 
@@ -409,7 +503,7 @@ import { OTelTransport, OTelProvider } from 'emit-io-otel'
 const emit = new EmitIoStrategy({
   transports: [
     new ConsoleTransport({ minLevel: LogLevelEnum.INFO }),
-    new OTelTransport({ loggerProvider }),   // logs → OTel LogRecords
+    new OTelTransport(),                      // logs → OTel LogRecords
   ],
   providers: [
     new OTelProvider(),                       // events → OTel spans
@@ -420,16 +514,20 @@ const emit = new EmitIoStrategy({
 emit.info('request processed', { status: 200 })
 emit.error('db timeout', { host: 'pg-1' })
 
-// These go ONLY to OTelProvider (as spans)
+// These go only to OTelProvider (as spans)
 emit.event('purchase', { total: 99 })
 emit.logScreen('/checkout')
-emit.captureError('Payments', 'charge', true, err)
+
+// This goes to both: a span with status ERROR and an ERROR log
+emit.captureError('Payments', 'charge', true, new Error('declined'))
 ```
+
+Start the OTel SDK before creating the emitter; both use the globally registered providers.
 
 | Export | What | For |
 |---|---|---|
 | `OTelTransport` | Each log call → `otelLogger.emit()` (LogRecord) | Grafana Loki, Elastic, any OTLP log backend |
-| `OTelProvider` | Each event/screen/error → `tracer.startSpan()` (Span) | Grafana Tempo, Jaeger, Honeycomb |
+| `OTelProvider` | Each event/screen/error → `tracer.startSpan()` (Span), or a log-based event with `signal: 'logs'` | Grafana Tempo, Jaeger, Honeycomb |
 
 ## Type-Safe Events
 
@@ -448,37 +546,48 @@ emit.event('unknown', {})  // TS error
 ## Child Loggers + ALS Context
 
 ```typescript
-// Child logger — inherits all transports and providers, adds bindings
+import { runWithContext } from 'emit-io-core'
+
+// Child logger — adds bindings to its log entries, shares everything else with its parent
 const reqLog = emit.child({ requestId: 'abc-123', userId: 'u-1' })
 reqLog.info('request received')  // context: { requestId, userId }
 
 // AsyncLocalStorage — auto-merges into every log call in scope
-import { runWithContext } from 'emit-io-core'
-
 await runWithContext({ traceId: 'trace-abc' }, async () => {
   await processOrder()  // all logs inside get traceId automatically
 })
 ```
 
+A parent and its children share transports, providers, plugins, consent and `init()` state: `addTransport()` or `setConsent()` on one applies to all. Bindings and async context go into log entries, not into event properties.
+
+`runWithContext` needs `AsyncLocalStorage`: Node.js, Bun, edge runtimes, and Cloudflare Workers with the `nodejs_compat` compatibility flag. In browsers, React Native and Workers without the flag the callback runs but the context is not added to the logs. Child bindings work everywhere.
+
 ## Consent Gate
 
 ```typescript
+import { EmitIoStrategy } from 'emit-io-core'
+
 const emit = new EmitIoStrategy({
-  consent: { analytics: false, errors: true },
+  consent: { analytics: false, errors: true },  // default: both true
 })
+
+emit.event('purchase', { total: 99 })  // dropped, not sent later
 
 // Later, after user consent:
 emit.setConsent({ analytics: true })
 emit.getConsent() // { analytics: true, errors: true }
 ```
 
-`analytics: false` blocks `event()`, `logFeature()`, `logScreen()`, `setUser()`.
+`analytics: false` drops `event()`, `logFeature()`, `logScreen()` and `setUser()`.
 `errors: false` still writes the error to transports but skips analytics providers.
+`debug()`, `info()`, `warn()`, `error()` and `fatal()` are never gated.
+
+Consent is shared by a logger and its children, and checked again when the pre-init buffer is replayed. The gate controls what emit-io sends; asking for consent, storing it and meeting your legal obligations stay with your application.
 
 ## Circuit Breaker
 
 ```typescript
-import { circuitBreaker } from 'emit-io-core'
+import { circuitBreaker, EmitIoStrategy } from 'emit-io-core'
 import { PostHogProvider } from './providers/posthog'
 
 const safePostHog = circuitBreaker(new PostHogProvider(), {
@@ -496,18 +605,18 @@ Runnable apps per integration in [`examples/`](./examples):
 
 | App | Stack |
 |---|---|
-| [next-app](./examples/next-app) | Next.js 15 App Router + `emit-io-next` (middleware + instrumentRoute) |
+| [next-app](./examples/next-app) | Next.js 15 App Router + `emit-io-next` (middleware + instrumentRoute + onRequestError) |
 | [fastify-server](./examples/fastify-server) | Fastify 5 + `emit-io-fastify` (plugin + per-request child logger) |
 | [hono-worker](./examples/hono-worker) | Cloudflare Worker (Hono 4) + `HTTPTransport` remote ingest |
 | [otel-bridge](./examples/otel-bridge) | Node + NodeSDK + OTLP exporters + `OTelProvider`/`OTelTransport` |
 | [react-vite](./examples/react-vite) | Vite + React 19 SPA + `emit-io-react` hooks + provider |
-| [react-native-expo](./examples/react-native-expo) | Expo SDK 52 + expo-router + `emit-io-react-native` |
+| [react-native-expo](./examples/react-native-expo) | Expo + expo-router + `emit-io-react-native` |
 
-Single-concept snippets in [`examples/`](./examples) (files `01-`...`15-`): redact, child loggers, ALS context, HTTP transport, consent, circuit breaker, event registry, codegen workflow.
+Single-concept snippets in [`examples/`](./examples) (files `01-`...`18-`): redact, child loggers, ALS context, HTTP transport, consent, circuit breaker, event registry, framework setup, codegen workflow.
 
 ## Benchmarks
 
-~1.2M ops/s on Node v22 arm64 (simple `info()` + JSONTransport to `/dev/null`). Runs ~2× behind pino in raw throughput; roughly on par with winston in simple scenarios, faster in context-heavy ones. See [BENCHMARKS.md](./BENCHMARKS.md) for the full breakdown.
+~1.2M ops/s on Node v22 arm64 (simple `info()` + JSONTransport to `/dev/null`). Runs ~2× behind pino in raw throughput; about 20% behind winston for a plain `info()`, on par with child loggers, faster with context. Measured in May 2026 on an earlier release. See [BENCHMARKS.md](./BENCHMARKS.md) for the full breakdown.
 
 ## Migration v2 → v3
 

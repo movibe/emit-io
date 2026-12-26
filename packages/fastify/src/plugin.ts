@@ -1,6 +1,5 @@
-import { randomUUID } from 'node:crypto'
-import type { EmitIoStrategy } from 'emit-io-core'
-import type { FastifyPluginAsync } from 'fastify'
+import { type EmitIoStrategy, type RequestLifecycle, startRequest } from 'emit-io-core'
+import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify'
 import fp from 'fastify-plugin'
 
 declare module 'fastify' {
@@ -12,46 +11,63 @@ declare module 'fastify' {
 
 export type LoggerPluginOptions = {
   logger: EmitIoStrategy
-  /** Header name for request id (default 'x-request-id') */
+  /** Header name for request id, in any case (default 'x-request-id') */
   requestIdHeader?: string
-  /** Auto log request start/end (default true) */
+  /** Auto log request start/end/abort (default true). Errors are always logged. */
   autoLog?: boolean
 }
 
 const pluginImpl: FastifyPluginAsync<LoggerPluginOptions> = async (fastify, opts) => {
-  const headerName = opts.requestIdHeader ?? 'x-request-id'
-  const autoLog = opts.autoLog ?? true
-  const baseLogger = opts.logger
+  const headerName = (opts.requestIdHeader ?? 'x-request-id').toLowerCase()
+  const lifecycles = new WeakMap<FastifyRequest, RequestLifecycle>()
+  const { autoLog = true } = opts
+
+  // Called by every hook: when an earlier plugin's onRequest hook replies or fails, Fastify skips
+  // ours and goes straight to onError and onResponse.
+  function lifecycleOf(req: FastifyRequest, reply: FastifyReply): RequestLifecycle {
+    const existing = lifecycles.get(req)
+    if (existing) return existing
+    const lifecycle = startRequest(opts.logger, {
+      method: req.method,
+      url: req.url,
+      requestId: req.headers[headerName],
+      autoLog,
+    })
+    lifecycles.set(req, lifecycle)
+    req.requestId = lifecycle.requestId
+    req.log_ = lifecycle.logger
+    reply.header(headerName, lifecycle.requestId)
+    if (autoLog) {
+      const startedAt = Date.now()
+      // onResponse never runs when the client disconnects first
+      let finished = false
+      reply.raw.once('finish', () => {
+        finished = true
+      })
+      reply.raw.once('close', () => {
+        if (finished) return
+        lifecycle.logger.info('request-aborted', { durationMs: Date.now() - startedAt })
+      })
+    }
+    return lifecycle
+  }
 
   fastify.decorateRequest('log_', null as any)
   fastify.decorateRequest('requestId', '')
 
-  fastify.addHook('onRequest', async (req, reply) => {
-    const requestId = (req.headers[headerName] as string | undefined) ?? randomUUID()
-    req.requestId = requestId
-    req.log_ = baseLogger.child({ requestId, method: req.method, path: req.url })
-    reply.header(headerName, requestId)
-    ;(req as any).__start = Date.now()
-    if (autoLog) {
-      req.log_.info('request-start', { method: req.method, path: req.url })
-    }
+  // Callback-style, because the rest of the request runs inside done()
+  fastify.addHook('onRequest', (req, reply, done) => {
+    lifecycleOf(req, reply).run(done)
   })
 
-  fastify.addHook('onResponse', async (req, reply) => {
-    if (!autoLog) return
-    const start = (req as any).__start as number
-    req.log_.info('request-complete', {
-      status: reply.statusCode,
-      durationMs: Date.now() - start,
-    })
+  fastify.addHook('onError', (req, reply, err, done) => {
+    lifecycleOf(req, reply).fail(err)
+    done()
   })
 
-  fastify.addHook('onError', async (req, _reply, err) => {
-    req.log_.error('request-failed', {
-      method: req.method,
-      path: req.url,
-      error: err.message,
-    })
+  fastify.addHook('onResponse', (req, reply, done) => {
+    lifecycleOf(req, reply).complete(reply.statusCode)
+    done()
   })
 }
 

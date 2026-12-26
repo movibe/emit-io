@@ -239,3 +239,43 @@ describe('pre-init buffer — log-level methods NOT buffered', () => {
     expect(transport.log).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('reset() before init()', () => {
+  function setup() {
+    const calls: string[] = []
+    const emit = new EmitIoStrategy({
+      providers: [
+        {
+          name: 'p',
+          enabled: true,
+          identify: (user) => void calls.push(`identify ${user.id}`),
+          reset: () => void calls.push('reset'),
+          event: (name) => void calls.push(`event ${String(name)}`),
+        },
+      ],
+      preInitBuffer: {},
+      emitAppOpenOnInit: false,
+    })
+    return { emit, calls }
+  }
+
+  test('a user that logged out is not identified again', () => {
+    const { emit, calls } = setup()
+    emit.setUser({ id: 'A' })
+    emit.reset()
+    emit.event('x' as any)
+    expect(calls).toEqual(['reset'])
+    emit.init()
+    expect(calls).toEqual(['reset', 'identify A', 'reset', 'event x'])
+  })
+
+  test('also when consent is denied at the time of the reset', () => {
+    const { emit, calls } = setup()
+    emit.setUser({ id: 'A' })
+    emit.setConsent({ analytics: false })
+    emit.reset()
+    emit.setConsent({ analytics: true })
+    emit.init()
+    expect(calls.at(-1)).toBe('reset')
+  })
+})

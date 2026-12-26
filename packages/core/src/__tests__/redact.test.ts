@@ -1,5 +1,7 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
+import { EmitIoStrategy } from '../index.js'
 import { redact } from '../plugins/redact.js'
+import { createMockTransport } from '../test-utils.js'
 import type { LogEntry } from '../types.js'
 import { LogLevel } from '../types.js'
 
@@ -110,5 +112,117 @@ describe('redact', () => {
     expect('secret' in (result.context?.a as any)).toBe(false)
     expect((result.context?.a as any).keep).toBe(1)
     expect('secret' in (result.context?.b as any)).toBe(false)
+  })
+})
+
+describe('redact: entry.error', () => {
+  const plugin = (...paths: string[]) => redact({ paths })
+  const withError = (error: Error, context?: Record<string, unknown>) =>
+    ({ ...makeEntry(context), error }) satisfies LogEntry
+
+  test('err.* and error.* paths reach the error without changing the original', () => {
+    const error = Object.assign(new TypeError('ax'), {
+      config: { headers: { Authorization: 'Bearer S' } },
+    })
+    for (const root of ['err', 'error', '*']) {
+      const result = plugin(`${root}.config.headers.Authorization`)(withError(error))?.error as any
+      expect(result.config.headers.Authorization).toBe('[REDACTED]')
+      expect(result).toBeInstanceOf(TypeError)
+      expect(result.stack).toBe(error.stack)
+    }
+    expect(error.config.headers.Authorization).toBe('Bearer S')
+  })
+
+  test('paths apply to an object cause, also at the end of a chain', () => {
+    const cause = { password: 'hunter2', code: 1 }
+    const inner = new Error('inner', { cause })
+    const outer = new Error('outer', { cause: inner })
+    const result = plugin('password')(withError(outer))?.error as any
+    expect(result.message).toBe('outer')
+    expect(result.cause).toBeInstanceOf(Error)
+    expect(result.cause.cause).toEqual({ password: '[REDACTED]', code: 1 })
+    expect(inner.cause).toBe(cause)
+    expect(cause.password).toBe('hunter2')
+  })
+
+  test('err.cause.* works too', () => {
+    const error = new Error('x', { cause: { token: 't' } })
+    expect((plugin('err.cause.token')(withError(error))?.error as any).cause.token).toBe(
+      '[REDACTED]',
+    )
+  })
+
+  test('the same error is kept when no path matches or its causes are circular', () => {
+    const plain = new Error('x', { cause: { a: 1 } })
+    expect(plugin('password')(withError(plain))?.error).toBe(plain)
+    const circular = new Error('y')
+    circular.cause = circular
+    expect(plugin('password')(withError(circular))?.error).toBe(circular)
+  })
+
+  test('a path that is the error itself hides its message and stack', () => {
+    for (const remove of [false, true]) {
+      const result = redact({ paths: ['err'], remove })(withError(new Error('secret')))
+      expect(result?.error?.message).toBe('[REDACTED]')
+      expect(result?.error?.stack).toBeUndefined()
+    }
+  })
+
+  test('works from the public API, for logs and for providers', () => {
+    const transport = createMockTransport()
+    const error = vi.fn()
+    const emit = new EmitIoStrategy({
+      plugins: [plugin('password')],
+      transports: [transport],
+      providers: [{ name: 'p', enabled: true, error }],
+    })
+    const err = new Error('x', { cause: { password: 'hunter2' } })
+    emit.error('failed', { err })
+    emit.captureError('f', 'n', false, err)
+    for (const received of [...transport.entries.map((e) => e.error), error.mock.calls[0][3]]) {
+      expect((received as Error).cause).toEqual({ password: '[REDACTED]' })
+    }
+  })
+})
+
+describe('redact: toJSON', () => {
+  class Doc {
+    _doc = { password: 'hunter2', n: 1 }
+    toJSON() {
+      return this._doc
+    }
+  }
+
+  test('redacts what will be serialized instead of exposing internal fields', () => {
+    const doc = new Doc()
+    const result = redact({ paths: ['user.password'] })(makeEntry({ user: doc }))
+    expect(result?.context?.user).toEqual({ password: '[REDACTED]', n: 1 })
+    expect(doc._doc.password).toBe('hunter2')
+  })
+
+  test('an own toJSON cannot bring the value back', () => {
+    const user = {
+      password: 'hunter2',
+      toJSON() {
+        return this
+      },
+    }
+    const result = redact({ paths: ['user.password'] })(makeEntry({ user }))
+    expect(JSON.stringify(result?.context)).toBe('{"user":{"password":"[REDACTED]"}}')
+  })
+
+  test('a throwing toJSON is censored', () => {
+    const user = {
+      toJSON() {
+        throw new Error('x')
+      },
+    }
+    const result = redact({ paths: ['user.password'] })(makeEntry({ user }))
+    expect(result?.context?.user).toBe('[REDACTED]')
+  })
+
+  test('dates are untouched', () => {
+    const at = new Date()
+    expect(redact({ paths: ['*.password'] })(makeEntry({ at }))?.context?.at).toBe(at)
   })
 })

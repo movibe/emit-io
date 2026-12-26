@@ -31,4 +31,4 @@ emit.event('signup', { method: 'oauth', plan: 'pro' })
 // TypeScript errors (uncomment to see):
 // emit.event('purchase', { orderId: 'x' })          // missing total + currency
 // emit.event('unknown-event', {})                   // not in registry
-// emit.event('purchase', { currency: 'GBP', ... })  // GBP not assignable
+// emit.event('purchase', { orderId: 'x', total: 1, currency: 'GBP' })  // GBP not assignable

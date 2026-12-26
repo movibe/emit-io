@@ -1,10 +1,9 @@
-import React from 'react'
+import { Component, type ReactNode } from 'react'
 import { EmitIoStrategy, type AnalyticsProvider } from 'emit-io-core'
 import {
   AnalyticsProvider as AnalyticsContext,
   useAnalytics,
   useEventTracking,
-  AnalyticsErrorBoundary,
 } from 'emit-io-react'
 
 // Create the EmitIoStrategy once at module level — share via context
@@ -17,15 +16,30 @@ const consoleProvider: AnalyticsProvider = {
 
 const emit = new EmitIoStrategy({ providers: [consoleProvider] })
 
-// Root — wrap with AnalyticsContext and AnalyticsErrorBoundary
+// emit-io-react has no error boundary: report from your own with captureError
+class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  componentDidCatch(err: Error) {
+    emit.captureError('App', 'render-error', true, err)
+  }
+
+  render() {
+    return this.state.failed ? <p>Something went wrong</p> : this.props.children
+  }
+}
+
+// Root — wrap with AnalyticsContext
 export function App() {
   return (
     <AnalyticsContext client={emit} autoTrack>
-      <AnalyticsErrorBoundary
-        onError={(err, info) => emit.captureError('App', 'render-error', true, err)}
-      >
+      <ErrorBoundary>
         <Home />
-      </AnalyticsErrorBoundary>
+      </ErrorBoundary>
     </AnalyticsContext>
   )
 }
@@ -33,7 +47,7 @@ export function App() {
 // useEventTracking fires on mount, useAnalytics exposes the logger methods
 function Home() {
   useEventTracking('home-viewed')
-  const { event, captureError } = useAnalytics()
+  const { event } = useAnalytics()
 
   function handleClick() {
     event('cta-clicked', { location: 'hero' })

@@ -12,12 +12,15 @@
     "README.md",
     "LICENSE"
   ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "bun build ./src/index.ts --outdir=dist --target=node --format=esm --minify",
     "build:types": "bun x tsc --emitDeclarationOnly",
     "build:all": "bun run build && bun run build:types",
-    "test": "bun test",
-    "prepare": "bun run build:all"
+    "test": "vitest run --root ../.. packages/codegen/",
+    "prepack": "bun run build:all"
   },
   "dependencies": {
     "js-yaml": "^4.1.0"

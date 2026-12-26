@@ -523,7 +523,7 @@ describe('timeout', () => {
       timeoutMs: 2_000,
       maxRetries: 0, // drop immediately after timeout
       retryBackoffMs: 100,
-      fetch: fetchMock,
+      fetch: fetchMock as unknown as typeof fetch,
       onError,
     })
 
@@ -617,7 +617,7 @@ describe('concurrent batch + close safety', () => {
       batchSize: 2,
       flushIntervalMs: 60_000,
       maxRetries: 0,
-      fetch: fetchMock,
+      fetch: fetchMock as unknown as typeof fetch,
     })
 
     // Trigger first batch

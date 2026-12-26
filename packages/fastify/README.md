@@ -74,10 +74,28 @@ app.get('/users/:id', async (req) => {
 When `autoLog: true` (default):
 
 - `onRequest` — logs `request-start` with `{ method, path }`
-- `onResponse` — logs `request-complete` with `{ status, durationMs }`
-- `onError` — logs `request-failed` with `{ method, path, error }`
+- `onError` — logs `request-failed` at ERROR with `{ method, path, durationMs, error }`, and the error with its stack as `entry.error`. Also with `autoLog: false`.
+- `onResponse` — logs `request-complete` with `{ status, durationMs }`, also after an error
+- When the client disconnects before the response, `request-aborted` with `{ durationMs }` is logged instead
 
-The `x-request-id` (or configured header) is echoed back in the response.
+`path` never contains the query string.
+
+The request ID header is matched in any case and echoed back in the response. A value that is not 1-128 letters, digits or `. _ : / + = @ -` is replaced with a UUID.
+
+### Async Context
+
+The rest of the request, from the hooks registered after the plugin to the handler, runs in the request context. Every entry logged there, also through the base logger, has `requestId`, `method` and `path`:
+
+```typescript
+app.get('/orders', async () => {
+  await processOrder()
+  return { ok: true }
+})
+
+async function processOrder() {
+  emit.info('order processed') // context: { requestId, method, path }
+}
+```
 
 ### TypeScript Augmentation
 
@@ -95,7 +113,7 @@ app.get('/', async (req) => {
 
 | Package | Version |
 |---|---|
-| `emit-io-core` | `^1.0.0` |
+| `emit-io-core` | The release published with this package |
 | `fastify` | `^4.0.0 \|\| ^5.0.0` |
 
 ## License

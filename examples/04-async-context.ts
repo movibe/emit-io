@@ -2,6 +2,8 @@ import { EmitIoStrategy, ConsoleTransport, runWithContext, LogLevelEnum } from '
 
 // runWithContext uses AsyncLocalStorage to propagate context across await
 // boundaries without passing it manually through every function signature.
+// Cloudflare Workers need the nodejs_compat flag. In browsers and React Native the
+// callback runs, but the context is not added to the logs.
 const emit = new EmitIoStrategy({
   transports: [new ConsoleTransport({ minLevel: LogLevelEnum.DEBUG })],
 })

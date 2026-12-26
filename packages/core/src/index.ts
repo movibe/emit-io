@@ -1,4 +1,5 @@
 import { getContext } from './context.js'
+import { guard, settlesWithin } from './guard.js'
 import type {
   AnalyticsProvider,
   BeginCheckoutEvent,
@@ -17,13 +18,40 @@ import type {
 } from './types.js'
 import { LogLevel as LogLevelEnum } from './types.js'
 
-function createLogEntry(
-  level: LogLevelEnum,
-  message: string,
-  context?: Record<string, unknown>,
-  error?: Error,
-): LogEntry {
-  return { level, message, timestamp: new Date(), context, error }
+/** How long flush() and close() wait for a provider that does not finish its own flush */
+const PROVIDER_FLUSH_TIMEOUT_MS = 5000
+
+/** Sets only the given values: consent that is undefined or null is unknown, not granted. */
+function mergeConsent(current: ConsentState, update: Partial<ConsentState>): ConsentState {
+  return {
+    analytics: update.analytics ?? current.analytics,
+    errors: update.errors ?? current.errors,
+  }
+}
+
+/** Shared by reference between an emitter and all its descendants. */
+type SharedState<TProvider, TLegacy> = {
+  readonly providers: TProvider[]
+  readonly legacyStrategies: TLegacy[]
+  readonly legacyStrategyMap: Map<string, TLegacy>
+  readonly transports: Transport[]
+  readonly plugins: Plugin[]
+  consent: ConsentState
+  initialized: boolean
+  emitAppOpenOnInit: boolean
+  /** Analytics calls waiting for init(); undefined when not buffering */
+  preInitBuffer?: Array<() => void>
+  preInitBufferSize: number
+}
+
+/** Moves an Error passed as `context.err` to `error`, where transports look for the stack. */
+function promoteErr(context?: Record<string, unknown>): {
+  context?: Record<string, unknown>
+  error?: Error
+} {
+  if (!(context?.err instanceof Error)) return { context }
+  const { err, ...rest } = context
+  return { context: Object.keys(rest).length > 0 ? rest : undefined, error: err as Error }
 }
 
 export class EmitIoStrategy<
@@ -34,28 +62,26 @@ export class EmitIoStrategy<
   TPurchase extends { type: string } = PurchaseLogEvent,
   TEvent extends Record<string, any> = RegisteredEvents,
 > {
-  private providers: AnalyticsProvider<TEvent, TUser>[] = []
-  private legacyStrategies: LoggerStrategyType<
-    TLogTags,
-    TNetworkTags,
-    TUser,
-    TBeginCheckout,
-    TPurchase,
-    TEvent
-  >[] = []
-  private legacyStrategyMap = new Map<
-    string,
+  private state: SharedState<
+    AnalyticsProvider<TEvent, TUser>,
     LoggerStrategyType<TLogTags, TNetworkTags, TUser, TBeginCheckout, TPurchase, TEvent>
-  >()
-  private transports: Transport[] = []
-  private plugins: Plugin[] = []
-  private emitAppOpenOnInit: boolean
-  private initialized = false
+  > = {
+    providers: [],
+    legacyStrategies: [],
+    legacyStrategyMap: new Map(),
+    transports: [],
+    plugins: [],
+    consent: { analytics: true, errors: true },
+    initialized: false,
+    emitAppOpenOnInit: true,
+    preInitBufferSize: 100,
+  }
   private bindings: Record<string, unknown> = {}
-  private preInitBuffer?: Array<() => void>
-  private preInitBufferSize = 100
-  private isBuffering = false
-  private consent: ConsentState = { analytics: true, errors: true }
+
+  /** Read at runtime by emit-io-react */
+  private get providers(): AnalyticsProvider<TEvent, TUser>[] {
+    return this.state.providers
+  }
 
   constructor(
     config?:
@@ -81,68 +107,73 @@ export class EmitIoStrategy<
           TEvent
         >[],
   ) {
-    this.emitAppOpenOnInit = true
+    const { state } = this
 
     if (!config) return
 
     if (Array.isArray(config)) {
       console.warn(
-        '[EmitIoStrategy] LoggerStrategyConstructor array is deprecated; pass EmitIoStrategyConfig with AnalyticsProvider instances. will be removed in emit-io v2.0.',
+        '[EmitIoStrategy] LoggerStrategyConstructor array is deprecated; pass EmitIoStrategyConfig with AnalyticsProvider instances. It will be removed in a future major version.',
       )
       for (const injector of config) {
         if (injector.enabled) {
-          this.legacyStrategies.push(injector.class)
+          state.legacyStrategies.push(injector.class)
           const id = injector.class.getId?.()
           if (id) {
-            this.legacyStrategyMap.set(id, injector.class)
+            state.legacyStrategyMap.set(id, injector.class)
           }
         }
       }
     } else {
       if (config.providers) {
-        this.providers.push(...config.providers.filter((p) => p.enabled))
+        state.providers.push(...config.providers.filter((p) => p.enabled))
       }
       if (config.transports) {
-        this.transports.push(...config.transports)
+        state.transports.push(...config.transports)
       }
       if (config.plugins) {
-        this.plugins.push(...config.plugins)
+        state.plugins.push(...config.plugins)
       }
       if (config.emitAppOpenOnInit !== undefined) {
-        this.emitAppOpenOnInit = config.emitAppOpenOnInit
+        state.emitAppOpenOnInit = config.emitAppOpenOnInit
       }
       if (config.preInitBuffer) {
-        this.preInitBufferSize = config.preInitBuffer.size ?? 100
-        this.preInitBuffer = []
-        this.isBuffering = true
+        state.preInitBufferSize = config.preInitBuffer.size ?? 100
+        state.preInitBuffer = []
       }
       if (config.consent) {
-        this.consent = { analytics: true, errors: true, ...config.consent }
+        state.consent = mergeConsent(state.consent, config.consent)
       }
     }
   }
 
+  /**
+   * Updates consent for this emitter, its parent and all children. Keys that are missing, undefined
+   * or null keep their current value.
+   */
   setConsent(state: Partial<ConsentState>): void {
-    this.consent = { ...this.consent, ...state }
+    this.state.consent = mergeConsent(this.state.consent, state)
   }
 
   getConsent(): ConsentState {
-    return { ...this.consent }
+    return { ...this.state.consent }
   }
 
-  // ============================================================
-  // Pre-init buffer
-  // ============================================================
+  /**
+   * Runs an analytics call if consent allows it, or buffers it until init(). Replaying goes through
+   * here again, so consent revoked in the meantime discards the buffered call.
+   */
+  private track(fn: () => void): void {
+    if (this.state.consent.analytics === false) return
+    if (this.state.preInitBuffer) this.buffer(fn)
+    else fn()
+  }
 
-  private bufferOrRun(fn: () => void): void {
-    if (this.isBuffering && this.preInitBuffer) {
-      if (this.preInitBuffer.length >= this.preInitBufferSize) {
-        this.preInitBuffer.shift()
-      }
-      this.preInitBuffer.push(fn)
-      return
-    }
-    fn()
+  private buffer(fn: () => void): void {
+    const { preInitBuffer, preInitBufferSize } = this.state
+    if (!preInitBuffer) return
+    if (preInitBuffer.length >= preInitBufferSize) preInitBuffer.shift()
+    preInitBuffer.push(fn)
   }
 
   // ============================================================
@@ -150,110 +181,150 @@ export class EmitIoStrategy<
   // ============================================================
 
   addPlugin(plugin: Plugin): void {
-    this.plugins.push(plugin)
+    this.state.plugins.push(plugin)
   }
 
   addTransport(transport: Transport): void {
-    this.transports.push(transport)
+    this.state.transports.push(transport)
   }
 
   addProvider(provider: AnalyticsProvider<TEvent, TUser>): void {
     if (provider.enabled) {
-      this.providers.push(provider)
+      this.state.providers.push(provider)
     }
   }
 
-  private runPipeline(entry: LogEntry): LogEntry | null {
+  private runPipeline(entry: LogEntry, plugins: Plugin[]): LogEntry | null {
     let current: LogEntry | null = entry
-    for (const plugin of this.plugins) {
-      current = plugin(current)
-      if (current === null) return null
+    try {
+      for (const plugin of plugins) {
+        current = plugin(current)
+        if (!current) return null
+      }
+      return current
+    } catch (e) {
+      // Fail closed: redaction may not have run
+      console.error('[EmitIoStrategy] plugin error, entry dropped:', e)
+      return null
     }
-    return current
   }
 
+  /**
+   * Runs the plugins that opted in through `Plugin.events` on an analytics payload.
+   * Returns null when the payload must not be delivered.
+   */
+  private preparePayload<T>(
+    name: string,
+    payload: T,
+    error?: Error,
+  ): { payload: T; error?: Error } | null {
+    const plugins = this.state.plugins.filter((p) => p.events)
+    const canRun = payload === undefined || (typeof payload === 'object' && payload !== null)
+    if (plugins.length === 0 || !canRun) return { payload, error }
+    const entry = this.runPipeline(
+      {
+        level: error ? LogLevelEnum.ERROR : LogLevelEnum.INFO,
+        message: name,
+        timestamp: new Date(),
+        context: payload as Record<string, unknown> | undefined,
+        error,
+      },
+      plugins,
+    )
+    return entry && { payload: entry.context as T, error: entry.error }
+  }
+
+  /**
+   * Creates an emitter that adds `bindings` to every log entry. Everything else (providers,
+   * transports, plugins, consent, init state and pre-init buffer) is shared with this emitter.
+   */
   child(
     bindings: Record<string, unknown>,
   ): EmitIoStrategy<TLogTags, TNetworkTags, TUser, TBeginCheckout, TPurchase, TEvent> {
     const c = new EmitIoStrategy<TLogTags, TNetworkTags, TUser, TBeginCheckout, TPurchase, TEvent>()
-    c.providers = this.providers
-    c.legacyStrategies = this.legacyStrategies
-    c.legacyStrategyMap = this.legacyStrategyMap
-    c.transports = this.transports
-    c.plugins = this.plugins
+    c.state = this.state
     c.bindings = { ...this.bindings, ...bindings }
-    c.initialized = this.initialized
-    c.emitAppOpenOnInit = false
-    c.consent = { ...this.consent }
     return c
   }
 
-  private emitToTransports(entry: LogEntry): void {
+  private createEntry(
+    level: LogLevelEnum,
+    message: string,
+    context?: Record<string, unknown>,
+    error?: Error,
+  ): LogEntry {
     const alsCtx = getContext()
     const hasAlsCtx = alsCtx !== undefined && Object.keys(alsCtx).length > 0
     const hasBindings = Object.keys(this.bindings).length > 0
-    const hasEntryCtx = entry.context !== undefined
-
-    let merged: LogEntry
-    if (hasAlsCtx || hasBindings || hasEntryCtx) {
-      merged = {
-        ...entry,
-        context: { ...alsCtx, ...this.bindings, ...entry.context },
-      }
-    } else {
-      merged = entry
-    }
-
-    const processed = this.runPipeline(merged)
-    if (processed === null) return
-
-    for (const transport of this.transports) {
-      if (transport.enabled !== false && processed.level >= transport.minLevel) {
-        transport.log(processed)
-      }
+    return {
+      level,
+      message,
+      timestamp: new Date(),
+      context:
+        hasAlsCtx || hasBindings || context !== undefined
+          ? { ...alsCtx, ...this.bindings, ...context }
+          : undefined,
+      error,
     }
   }
 
-  private forEachTransport(fn: (t: Transport) => void): void {
-    for (const transport of this.transports) {
-      fn(transport)
+  private emitToTransports(entry: LogEntry): void {
+    const processed = this.runPipeline(entry, this.state.plugins)
+    if (processed === null) return
+
+    for (const transport of this.state.transports) {
+      guard(`[EmitIoStrategy] transport error in ${transport.name}.log:`, () => {
+        if (transport.enabled !== false && processed.level >= transport.minLevel) {
+          return transport.log(processed)
+        }
+      })
     }
   }
 
   // ============================================================
   // Log Level-based methods (v2 API) — NOT buffered
+  //
+  // warn(), error() and fatal() take an Error as `context.err`: it becomes `entry.error`, so every
+  // transport reports its stack, and is removed from the context.
   // ============================================================
 
   debug(message: string, context?: Record<string, unknown>): void {
-    this.emitToTransports(createLogEntry(LogLevelEnum.DEBUG, message, context))
+    this.emitToTransports(this.createEntry(LogLevelEnum.DEBUG, message, context))
   }
 
+  /** Pass an Error as `context.err` to report its stack: `warn('...', { err })`. */
   warn(message: string, context?: Record<string, unknown>): void {
-    this.emitToTransports(createLogEntry(LogLevelEnum.WARN, message, context))
+    this.emitWithErr(LogLevelEnum.WARN, message, context)
   }
 
+  /** Pass an Error as `context.err` to report its stack: `fatal('...', { err })`. */
   fatal(message: string, context?: Record<string, unknown>): void {
-    this.emitToTransports(createLogEntry(LogLevelEnum.FATAL, message, context))
+    this.emitWithErr(LogLevelEnum.FATAL, message, context)
+  }
+
+  private emitWithErr(
+    level: LogLevelEnum,
+    message: string,
+    context?: Record<string, unknown>,
+  ): void {
+    const { context: rest, error } = promoteErr(context)
+    this.emitToTransports(this.createEntry(level, message, rest, error))
   }
 
   // ============================================================
   // Provider execution
   // ============================================================
 
-  private executeOnProviders<T>(
+  private executeOnProviders(
     methodName: string,
-    callback: (provider: AnalyticsProvider<TEvent, TUser>) => T,
-  ): void {
-    for (const provider of this.providers) {
-      try {
-        callback(provider)
-      } catch (e) {
-        console.error(`[EmitIoStrategy] provider error in ${methodName}:`, e)
-      }
-    }
+    callback: (provider: AnalyticsProvider<TEvent, TUser>) => unknown,
+  ): Array<Promise<void> | undefined> {
+    return this.state.providers.map((provider) =>
+      guard(`[EmitIoStrategy] provider error in ${methodName}:`, () => callback(provider)),
+    )
   }
 
-  private executeOnLegacy<T>(
+  private executeOnLegacy(
     methodName: string,
     callback: (
       strategy: LoggerStrategyType<
@@ -264,34 +335,51 @@ export class EmitIoStrategy<
         TPurchase,
         TEvent
       >,
-    ) => T,
-  ): void {
-    for (const strategy of this.legacyStrategies) {
-      try {
-        callback(strategy)
-      } catch (e) {
-        console.error(`[EmitIoStrategy] legacy error in ${methodName}:`, e)
-      }
-    }
+    ) => unknown,
+  ): Array<Promise<void> | undefined> {
+    return this.state.legacyStrategies.map((strategy) =>
+      guard(`[EmitIoStrategy] legacy error in ${methodName}:`, () => callback(strategy)),
+    )
   }
 
-  private executeOnAll<T>(
+  private executeOnAll(
     methodName: string,
     legacyFn: (
       s: LoggerStrategyType<TLogTags, TNetworkTags, TUser, TBeginCheckout, TPurchase, TEvent>,
-    ) => T,
-    providerFn: (p: AnalyticsProvider<TEvent, TUser>) => T,
-  ): void {
-    this.executeOnLegacy(methodName, legacyFn)
-    this.executeOnProviders(methodName, providerFn)
+    ) => unknown,
+    providerFn: (p: AnalyticsProvider<TEvent, TUser>) => unknown,
+  ): Array<Promise<void> | undefined> {
+    return [
+      ...this.executeOnLegacy(methodName, legacyFn),
+      ...this.executeOnProviders(methodName, providerFn),
+    ]
+  }
+
+  private executeOnTransports(methodName: 'flush' | 'close'): Array<Promise<void> | undefined> {
+    return this.state.transports.map((transport) =>
+      guard(`[EmitIoStrategy] transport error in ${transport.name}.${methodName}:`, () =>
+        transport[methodName]?.(),
+      ),
+    )
+  }
+
+  /** Reports an invalid analytics call as an error, subject to the errors consent. */
+  private reportInvalid(methodName: string, message: string): void {
+    if (this.state.consent.errors === false) return
+    this.executeOnAll(
+      'error',
+      (s) => s.error?.('EmitIoStrategy', methodName, false, new Error(message)),
+      (p) => p.error?.('EmitIoStrategy', methodName, false, new Error(message)),
+    )
   }
 
   // ============================================================
   // error() — log-level only (v3 API)
   // ============================================================
 
+  /** Pass an Error as `context.err` to report its stack: `error('...', { err })`. */
   error(message: string, context?: Record<string, unknown>): void {
-    this.emitToTransports(createLogEntry(LogLevelEnum.ERROR, message, context))
+    this.emitWithErr(LogLevelEnum.ERROR, message, context)
   }
 
   // ============================================================
@@ -306,15 +394,19 @@ export class EmitIoStrategy<
     extra?: Record<string, unknown>,
   ): void {
     // Always emit to transport (structural log) regardless of consent
+    const message = `[${feature}] ${name}`
     this.emitToTransports(
-      createLogEntry(LogLevelEnum.ERROR, `[${feature}] ${name}`, { ...extra, critical }, err),
+      this.createEntry(LogLevelEnum.ERROR, message, { ...extra, critical }, err),
     )
     // Analytics error gate: only call providers if errors consent is granted
-    if (this.consent.errors === false) return
+    if (this.state.consent.errors === false) return
+    const safe = this.preparePayload(message, extra, err)
+    if (!safe) return
+    const error = safe.error ?? err
     this.executeOnAll(
       'captureError',
-      (s) => s.error?.(feature, name, critical, err, extra),
-      (p) => p.error?.(feature, name, critical, err, extra),
+      (s) => s.error?.(feature, name, critical, error, safe.payload),
+      (p) => p.error?.(feature, name, critical, error, safe.payload),
     )
   }
 
@@ -322,10 +414,16 @@ export class EmitIoStrategy<
   // Legacy analytics methods (backward compatible)
   // ============================================================
 
+  /**
+   * Initializes the providers once, replays the buffered calls and emits `app-open`. State is
+   * shared with children, so calling it on any of them has the same effect.
+   */
   init(): void {
-    if (this.initialized) return
-    this.initialized = true
-    this.isBuffering = false
+    const { state } = this
+    if (state.initialized) return
+    state.initialized = true
+    const buffered = state.preInitBuffer ?? []
+    state.preInitBuffer = undefined
 
     this.executeOnAll(
       'init',
@@ -333,44 +431,38 @@ export class EmitIoStrategy<
       (p) => p.init?.(),
     )
 
-    if (this.preInitBuffer) {
-      const buf = this.preInitBuffer
-      this.preInitBuffer = undefined
-      for (const fn of buf) fn()
-    }
+    for (const fn of buffered) this.track(fn)
 
-    if (this.emitAppOpenOnInit) {
+    if (state.emitAppOpenOnInit) {
       this.event('app-open' as any)
     }
   }
 
   log(name: TLogTags, properties?: Record<string, any>): void {
-    if (this.consent.analytics === false) return
-    this.bufferOrRun(() => {
-      this.executeOnLegacy('log', (s) => {
-        s.log?.(name, properties)
-      })
-      this.emitToTransports(createLogEntry(LogLevelEnum.INFO, String(name), properties))
+    const entry = this.createEntry(LogLevelEnum.INFO, String(name), properties)
+    this.track(() => {
+      const safe = this.preparePayload(String(name), properties)
+      if (safe) this.executeOnLegacy('log', (s) => s.log?.(name, safe.payload))
+      this.emitToTransports(entry)
     })
   }
 
   event<K extends keyof TEvent>(name: K, properties?: TEvent[K]): void {
-    if (this.consent.analytics === false) return
-    this.bufferOrRun(() => {
+    this.track(() => {
+      const safe = this.preparePayload(String(name), properties)
+      if (!safe) return
       this.executeOnAll(
         'event',
-        (s) => s.event?.(name, properties),
-        (p) => p.event?.(name, properties),
+        (s) => s.event?.(name, safe.payload),
+        (p) => p.event?.(name, safe.payload),
       )
     })
   }
 
   network(name: TNetworkTags, properties?: Record<string, any>): void {
-    if (this.consent.analytics === false) return
-    this.bufferOrRun(() => {
-      this.executeOnLegacy('network', (s) => {
-        s.network?.(name, properties)
-      })
+    this.track(() => {
+      const safe = this.preparePayload(String(name), properties)
+      if (safe) this.executeOnLegacy('network', (s) => s.network?.(name, safe.payload))
     })
   }
 
@@ -379,7 +471,7 @@ export class EmitIoStrategy<
   // ============================================================
 
   info(message: string, context?: Record<string, unknown>): void {
-    this.emitToTransports(createLogEntry(LogLevelEnum.INFO, message, context))
+    this.emitToTransports(this.createEntry(LogLevelEnum.INFO, message, context))
   }
 
   // ============================================================
@@ -391,55 +483,49 @@ export class EmitIoStrategy<
     name: string,
     properties?: Record<string, any> | string | boolean,
   ): void {
-    if (this.consent.analytics === false) return
-    this.bufferOrRun(() => {
-      this.executeOnLegacy('info', (s) => {
-        s.info?.(feature, name, properties)
-      })
-      this.emitToTransports(
-        createLogEntry(LogLevelEnum.INFO, `[${feature}] ${name}`, { properties }),
-      )
+    const message = `[${feature}] ${name}`
+    const entry = this.createEntry(LogLevelEnum.INFO, message, { properties })
+    this.track(() => {
+      const safe = this.preparePayload(message, properties)
+      if (!safe) return
+      this.executeOnLegacy('info', (s) => s.info?.(feature, name, safe.payload))
+      this.emitToTransports({ ...entry, context: { ...entry.context, properties: safe.payload } })
     })
   }
 
   logScreen(screenName: string, params?: Record<string, any>): void {
-    if (this.consent.analytics === false) return
-    this.bufferOrRun(() => {
+    this.track(() => {
+      const safe = this.preparePayload(screenName, params)
+      if (!safe) return
       this.executeOnAll(
         'screen',
-        (s) => s.logScreen?.(screenName, params),
-        (p) => p.screen?.(screenName, params),
+        (s) => s.logScreen?.(screenName, safe.payload),
+        (p) => p.screen?.(screenName, safe.payload),
       )
     })
   }
 
   setUserId(userId: string): void {
-    if (this.consent.analytics === false) return
-    this.bufferOrRun(() => {
-      this.executeOnLegacy('setUserId', (s) => {
-        s.setUserId?.(userId)
-      })
+    this.track(() => {
+      this.executeOnLegacy('setUserId', (s) => s.setUserId?.(userId))
     })
   }
 
+  /** The value is identity data: plugins such as redact() do not see it. */
   setUserProperty(name: string, value: Record<string, any>): void {
-    if (this.consent.analytics === false) return
-    this.bufferOrRun(() => {
-      this.executeOnLegacy('setUserProperty', (s) => {
-        s.setUserProperty?.(name, value)
-      })
+    this.track(() => {
+      this.executeOnLegacy('setUserProperty', (s) => s.setUserProperty?.(name, value))
     })
   }
 
+  /**
+   * Identifies the user on every provider. The traits are explicit identity data, so plugins such
+   * as redact() do not see them: pass only what the providers may receive.
+   */
   setUser(properties: TUser): void {
-    if (this.consent.analytics === false) return
-    this.bufferOrRun(() => {
+    this.track(() => {
       if (!properties?.id) {
-        this.executeOnAll(
-          'error',
-          (s) => s.error?.('EmitIoStrategy', 'setUser', false, new Error('User ID is required')),
-          (p) => p.error?.('EmitIoStrategy', 'setUser', false, new Error('User ID is required')),
-        )
+        this.reportInvalid('setUser', 'User ID is required')
         return
       }
 
@@ -451,104 +537,85 @@ export class EmitIoStrategy<
     })
   }
 
+  /** The properties are identity data: plugins such as redact() do not see them. */
   setUserProperties(properties: Record<string, any>): void {
-    if (this.consent.analytics === false) return
-    this.bufferOrRun(() => {
+    this.track(() => {
       if (!properties || Object.keys(properties).length === 0) {
         return
       }
 
-      this.executeOnLegacy('setUserProperties', (s) => {
-        s.setUserProperties?.(properties)
-      })
+      this.executeOnLegacy('setUserProperties', (s) => s.setUserProperties?.(properties))
     })
   }
 
   logBeginCheckout(checkoutId: string, params: TBeginCheckout): void {
-    if (this.consent.analytics === false) return
-    this.bufferOrRun(() => {
+    this.track(() => {
       if (!checkoutId) {
-        this.executeOnAll(
-          'error',
-          (s) =>
-            s.error?.(
-              'EmitIoStrategy',
-              'logBeginCheckout',
-              false,
-              new Error('Checkout ID is required'),
-            ),
-          (p) =>
-            p.error?.(
-              'EmitIoStrategy',
-              'logBeginCheckout',
-              false,
-              new Error('Checkout ID is required'),
-            ),
-        )
+        this.reportInvalid('logBeginCheckout', 'Checkout ID is required')
         return
       }
 
-      this.executeOnLegacy('logBeginCheckout', (s) => {
-        s.logBeginCheckout?.(checkoutId, params)
-      })
+      const safe = this.preparePayload('logBeginCheckout', params)
+      if (!safe) return
+      this.executeOnLegacy('logBeginCheckout', (s) =>
+        s.logBeginCheckout?.(checkoutId, safe.payload),
+      )
     })
   }
 
   logPaymentSuccess(checkoutId: string, params: TPurchase): void {
-    if (this.consent.analytics === false) return
-    this.bufferOrRun(() => {
+    this.track(() => {
       if (!checkoutId || !params?.type) {
-        this.executeOnAll(
-          'error',
-          (s) =>
-            s.error?.(
-              'EmitIoStrategy',
-              'logPaymentSuccess',
-              false,
-              new Error('Checkout ID and payment type are required'),
-            ),
-          (p) =>
-            p.error?.(
-              'EmitIoStrategy',
-              'logPaymentSuccess',
-              false,
-              new Error('Checkout ID and payment type are required'),
-            ),
-        )
+        this.reportInvalid('logPaymentSuccess', 'Checkout ID and payment type are required')
         return
       }
 
-      this.executeOnLegacy('logPaymentSuccess', (s) => {
-        s.logPaymentSuccess?.(checkoutId, params)
-      })
+      const safe = this.preparePayload('logPaymentSuccess', params)
+      if (!safe) return
+      this.executeOnLegacy('logPaymentSuccess', (s) =>
+        s.logPaymentSuccess?.(checkoutId, safe.payload),
+      )
     })
   }
 
-  flush(): void {
-    this.executeOnAll(
+  private async flushProviders(): Promise<void> {
+    const flushes = this.executeOnAll(
       'flush',
       (s) => s.flush?.(),
       (p) => p.flush?.(),
     )
-    this.forEachTransport((t) => t.flush?.())
+    if (await settlesWithin(Promise.all(flushes), PROVIDER_FLUSH_TIMEOUT_MS)) return
+    console.error(
+      `[EmitIoStrategy] a provider did not finish flush() in ${PROVIDER_FLUSH_TIMEOUT_MS} ms`,
+    )
   }
 
+  /**
+   * Flushes providers and transports. Resolves when all have settled, waiting at most 5 seconds for
+   * the providers, and never rejects.
+   */
+  async flush(): Promise<void> {
+    await Promise.all([this.flushProviders(), ...this.executeOnTransports('flush')])
+  }
+
+  /** Flushes everything, then closes every transport. Never rejects. */
   async close(): Promise<void> {
-    this.executeOnAll(
-      'flush',
-      (s) => s.flush?.(),
-      (p) => p.flush?.(),
-    )
-    await Promise.all(this.transports.map((t) => Promise.resolve(t.flush?.())))
-    await Promise.all(this.transports.map((t) => Promise.resolve(t.close?.())))
+    await this.flush()
+    await Promise.all(this.executeOnTransports('close'))
   }
 
+  /** Forgets the user on every provider. */
   reset(): void {
-    this.executeOnAll(
-      'reset',
-      (s) => s.reset?.(),
-      (p) => p.reset?.(),
-    )
+    const reset = () => {
+      this.executeOnAll(
+        'reset',
+        (s) => s.reset?.(),
+        (p) => p.reset?.(),
+      )
+    }
+    reset()
+    // Again after a buffered setUser() is replayed, or init() would identify the user once more
+    this.buffer(reset)
   }
 
   getStrategy(
@@ -559,11 +626,11 @@ export class EmitIoStrategy<
     | undefined {
     const fromProviders = this.providers.find((p) => p.name === id)
     if (fromProviders) return fromProviders
-    return this.legacyStrategyMap.get(id)
+    return this.state.legacyStrategyMap.get(id)
   }
 
   hasStrategy(id: string): boolean {
-    return this.providers.some((p) => p.name === id) || this.legacyStrategyMap.has(id)
+    return this.providers.some((p) => p.name === id) || this.state.legacyStrategyMap.has(id)
   }
 }
 
@@ -582,6 +649,8 @@ export {
 export { getContext, runWithContext } from './context.js'
 export type { DevToolsTransportOptions } from './devtools-transport.js'
 export { DevToolsTransport } from './devtools-transport.js'
+// Must stay `export *`: see event-registry.ts
+export * from './event-registry.js'
 export type { HTTPTransportOptions } from './http-transport.js'
 export { HTTPTransport } from './http-transport.js'
 export type { JSONTransportOptions } from './json-transport.js'
@@ -594,6 +663,13 @@ export type {
   StackFrame,
 } from './plugins/index.js'
 export { normalizeStack, rateLimit, redact, sample } from './plugins/index.js'
+export type {
+  FetchRequest,
+  InstrumentFetchOptions,
+  RequestLifecycle,
+  StartRequestOptions,
+} from './request.js'
+export { instrumentFetch, startRequest } from './request.js'
 // Re-export all public types
 export type {
   AnalyticsProvider,
@@ -602,7 +678,6 @@ export type {
   ConsentState,
   EmitIoStrategyConfig,
   EVENT_TAGS,
-  EventRegistry,
   Item,
   LOG_TAGS,
   LogEntry,

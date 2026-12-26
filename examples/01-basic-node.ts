@@ -14,5 +14,8 @@ emit.warn('Connection retry', { attempts: 3 })
 emit.error('Database error', { query: 'SELECT *', ms: 5000 })
 emit.fatal('Out of memory')
 
+// Pass an Error as `err` to report its stack (warn, error and fatal)
+emit.error('Query failed', { err: new Error('timeout'), table: 'users' })
+
 // Flush transports and close gracefully
 await emit.close()

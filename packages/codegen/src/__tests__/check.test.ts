@@ -155,6 +155,56 @@ describe('diffSnapshots', () => {
   })
 })
 
+describe('diffSnapshots property changes', () => {
+  const event = (type: string, optional: boolean): ParsedEvent => ({
+    name: 'purchase',
+    fields: [{ name: 'total', type, optional }],
+  })
+  const diff = (current: ParsedEvent, prev: ParsedEvent) =>
+    diffSnapshots(buildSnapshot([current]), buildSnapshot([prev]))
+  const total = { event: 'purchase', property: 'total' }
+
+  test('detects a type change', () => {
+    const result = diff(event('string', false), event('number', false))
+    expect(result.propsTypeChanged).toEqual([{ ...total, from: 'number', to: 'string' }])
+  })
+
+  test('a different spelling of the same type is not a change', () => {
+    const result = diff(event(`"b" | 'a'`, false), event(`'a'|'b'`, false))
+    expect(result.propsTypeChanged).toEqual([])
+  })
+
+  test('detects optional -> required and required -> optional', () => {
+    const toRequired = diff(event('number', false), event('number', true))
+    expect(toRequired.propsMadeRequired).toEqual([total])
+    expect(toRequired.propsMadeOptional).toEqual([])
+    const toOptional = diff(event('number', true), event('number', false))
+    expect(toOptional.propsMadeRequired).toEqual([])
+    expect(toOptional.propsMadeOptional).toEqual([total])
+  })
+
+  test('snapshots without optionality report no optionality change', () => {
+    const legacy: Snapshot = {
+      version: 1,
+      events: { purchase: { properties: { total: { type: 'number' } } } },
+    }
+    for (const optional of [true, false]) {
+      const result = diffSnapshots(buildSnapshot([event('number', optional)]), legacy)
+      expect(result.propsMadeRequired).toEqual([])
+      expect(result.propsMadeOptional).toEqual([])
+    }
+  })
+
+  test('names shared with Object.prototype are compared like any other', () => {
+    const prev = buildSnapshot([makeEvent('constructor', [{ name: 'toString', type: 'string' }])])
+    const current = buildSnapshot([makeEvent('constructor', [])])
+    expect(diffSnapshots(current, prev).propsRemoved).toEqual([
+      { event: 'constructor', property: 'toString' },
+    ])
+    expect(diffSnapshots(buildSnapshot([]), prev).removed).toEqual(['constructor'])
+  })
+})
+
 describe('snapshot save/load round-trip', () => {
   let tmpDir: string
 

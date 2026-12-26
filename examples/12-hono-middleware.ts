@@ -8,20 +8,22 @@ const emit = new EmitIoStrategy({
   ],
 })
 
-const app = new Hono()
+type Variables = { logger: EmitIoStrategy; requestId: string }
+
+const app = new Hono<{ Variables: Variables }>()
 
 // loggerMiddleware attaches a child logger to the context for each request.
 // Access it via c.get('logger') in route handlers.
-app.use('*', loggerMiddleware({ logger }))
+app.use('*', loggerMiddleware({ logger: emit }))
 
 app.get('/', (c) => {
-  const log = c.get('logger' as any)
+  const log = c.get('logger')
   log.info('home request handled')
   return c.text('hello')
 })
 
 app.get('/items/:id', (c) => {
-  const log = c.get('logger' as any)
+  const log = c.get('logger')
   log.info('fetching item', { itemId: c.req.param('id') })
   return c.json({ id: c.req.param('id'), name: 'Widget' })
 })

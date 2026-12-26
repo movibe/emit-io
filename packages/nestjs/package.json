@@ -1,0 +1,78 @@
+{
+  "name": "emit-io-nestjs",
+  "version": "3.0.0",
+  "description": "NestJS module for emit-io — LoggerService, request context, error capture",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --outfile=dist/index.js --format=esm --platform=node --external:emit-io-core --external:@nestjs/common --external:@nestjs/core --external:rxjs --minify --keep-names && esbuild src/index.ts --bundle --outfile=dist/index.cjs --format=cjs --platform=node --external:emit-io-core --external:@nestjs/common --external:@nestjs/core --external:rxjs --minify --keep-names",
+    "build:types": "bun x tsc --emitDeclarationOnly && node ../../scripts/cjs-types.mjs",
+    "build:all": "bun run build && bun run build:types",
+    "test": "vitest run --root ../.. packages/nestjs/",
+    "prepack": "bun run build:all"
+  },
+  "peerDependencies": {
+    "emit-io-core": "^2.0.0",
+    "@nestjs/common": "^11.0.0 || ^12.0.0",
+    "@nestjs/core": "^11.0.0 || ^12.0.0",
+    "rxjs": "^7.0.0"
+  },
+  "devDependencies": {
+    "emit-io-core": "workspace:*",
+    "@types/node": "^20.11.19",
+    "typescript": "^5.3.3",
+    "@nestjs/common": "^12.0.0",
+    "@nestjs/core": "^12.0.0",
+    "@nestjs/platform-express": "^12.0.0",
+    "@nestjs/platform-fastify": "^12.0.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/movibe/emit-io.git",
+    "directory": "packages/nestjs"
+  },
+  "keywords": [
+    "nestjs",
+    "nest",
+    "server",
+    "logging",
+    "analytics",
+    "typescript",
+    "observability",
+    "emit-io"
+  ],
+  "bugs": {
+    "url": "https://github.com/movibe/emit-io/issues"
+  },
+  "homepage": "https://github.com/movibe/emit-io#readme",
+  "author": "Movibe",
+  "license": "MIT"
+}

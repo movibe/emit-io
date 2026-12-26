@@ -17,11 +17,13 @@ function mockRes(status = 200) {
 }
 
 function mockLogger() {
-  return {
+  const logger: any = {
     info: vi.fn(),
     error: vi.fn(),
     event: vi.fn(),
-  } as any
+    child: () => logger,
+  }
+  return logger
 }
 
 describe('withLogger middleware', () => {

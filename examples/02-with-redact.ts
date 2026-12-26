@@ -1,6 +1,7 @@
 import { EmitIoStrategy, JSONTransport, redact, LogLevelEnum } from 'emit-io-core'
 
-// Redact plugin runs in the pipeline before any transport receives the entry.
+// Redact plugin runs in the pipeline before any transport receives the entry. It also covers
+// analytics payloads such as event() properties, but not the traits passed to setUser().
 // Patterns support exact paths, dot-notation, and wildcards.
 const emit = new EmitIoStrategy({
   transports: [new JSONTransport({ minLevel: LogLevelEnum.INFO })],

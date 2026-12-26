@@ -13,7 +13,7 @@
         "default": "./dist/index.js"
       },
       "require": {
-        "types": "./dist/index.d.ts",
+        "types": "./dist/cjs/index.d.ts",
         "default": "./dist/index.cjs"
       }
     },
@@ -23,9 +23,16 @@
         "default": "./dist/server.js"
       },
       "require": {
-        "types": "./dist/server.d.ts",
+        "types": "./dist/cjs/server.d.ts",
         "default": "./dist/server.cjs"
       }
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "server": [
+        "./dist/server.d.ts"
+      ]
     }
   },
   "sideEffects": false,
@@ -34,11 +41,14 @@
     "README.md",
     "LICENSE"
   ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "esbuild src/index.ts --bundle --outfile=dist/index.js --format=esm --platform=neutral --external:react --external:react/jsx-runtime --external:react-dom --external:emit-io-core --minify --jsx=automatic && esbuild src/index.ts --bundle --outfile=dist/index.cjs --format=cjs --platform=neutral --external:react --external:react/jsx-runtime --external:react-dom --external:emit-io-core --minify --jsx=automatic && esbuild src/server.ts --bundle --outfile=dist/server.js --format=esm --platform=neutral --external:react --external:react/jsx-runtime --external:react-dom --external:emit-io-core --minify --jsx=automatic && esbuild src/server.ts --bundle --outfile=dist/server.cjs --format=cjs --platform=neutral --external:react --external:react/jsx-runtime --external:react-dom --external:emit-io-core --minify --jsx=automatic",
-    "build:types": "bun x tsc --emitDeclarationOnly",
+    "build:types": "bun x tsc --emitDeclarationOnly && node ../../scripts/cjs-types.mjs",
     "build:all": "bun run build && bun run build:types",
-    "test": "bun test",
+    "test": "vitest run --root ../.. packages/react/",
     "prepack": "bun run build:all"
   },
   "peerDependencies": {

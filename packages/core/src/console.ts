@@ -1,3 +1,4 @@
+import { safeStringify } from './serialize.js'
 import type { AnalyticsProvider, LogEntry, Transport } from './types.js'
 import { LEVEL_LABELS, LogLevel, resolveEnabled } from './types.js'
 
@@ -10,17 +11,24 @@ const LEVEL_COLORS: Record<LogLevel, string> = {
   [LogLevel.FATAL]: '\x1b[41;97m',
 }
 
-function formatEntry(entry: LogEntry): string {
-  const color = LEVEL_COLORS[entry.level]
+function formatError(error: Error): string {
+  const stack = error.stack ?? ''
+  // WebKit and Hermes stacks may hold only the frames, without the message
+  return stack.includes(error.message) ? stack : `${error.name}: ${error.message}\n${stack}`
+}
+
+function formatEntry(entry: LogEntry, pretty: boolean): string {
   const label = LEVEL_LABELS[entry.level]
-  const ctx = entry.context ? ` ${JSON.stringify(entry.context)}` : ''
-  const err = entry.error ? `\n  ${entry.error.stack ?? entry.error.message}` : ''
-  return `${entry.timestamp.toISOString()} ${color}${label}${RESET} ${entry.message}${ctx}${err}`
+  const level = pretty ? `${LEVEL_COLORS[entry.level]}${label}${RESET}` : `[${label}]`
+  const ctx = entry.context ? ` ${safeStringify(entry.context)}` : ''
+  const err = entry.error ? `\n  ${formatError(entry.error)}` : ''
+  return `${entry.timestamp.toISOString()} ${level} ${entry.message}${ctx}${err}`
 }
 
 export type ConsoleTransportOptions = {
   name?: string
   minLevel?: LogLevel
+  /** Color the level (default true). Both formats include context, error and ISO timestamp. */
   pretty?: boolean
   enabled?: boolean
 }
@@ -39,9 +47,7 @@ export class ConsoleTransport implements Transport {
   }
 
   log(entry: LogEntry): void {
-    const formatted = this.pretty
-      ? formatEntry(entry)
-      : `${entry.timestamp} [${LEVEL_LABELS[entry.level]}] ${entry.message}`
+    const formatted = formatEntry(entry, this.pretty)
     const fn =
       entry.level >= LogLevel.ERROR
         ? console.error

@@ -31,6 +31,7 @@ sdk.start()
 // --- Logs -----------------------------------------------------------------
 // The Logs SDK is separate from NodeSDK; we register a global LoggerProvider
 // so `logs.getLoggerProvider()` (used by OTelTransport) resolves to it.
+// Newer SDKs have no addLogRecordProcessor(): pass `processors: [...]` to the constructor.
 const loggerProvider = new LoggerProvider()
 loggerProvider.addLogRecordProcessor(
   new SimpleLogRecordProcessor(new OTLPLogExporter({ url: `${endpoint}/v1/logs` })),

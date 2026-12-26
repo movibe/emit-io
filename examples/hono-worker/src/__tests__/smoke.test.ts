@@ -94,4 +94,12 @@ describe('hono-worker smoke tests', () => {
     expect(body.ok).toBe(false)
     expect(body.error).toBe('invalid-json')
   })
+
+  test('ships the outcome of the request before the Worker stops', async () => {
+    await app.request('/', {}, env, mockCtx as unknown as ExecutionContext)
+    await Promise.all(mockCtx.waitUntil.mock.calls.map(([promise]) => promise))
+    const shipped = vi.mocked(fetch).mock.calls.map(([, init]) => String(init?.body)).join()
+    expect(shipped).toContain('request-start')
+    expect(shipped).toContain('request-complete')
+  })
 })

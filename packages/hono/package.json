@@ -13,7 +13,7 @@
         "default": "./dist/index.js"
       },
       "require": {
-        "types": "./dist/index.d.ts",
+        "types": "./dist/cjs/index.d.ts",
         "default": "./dist/index.cjs"
       }
     }
@@ -24,16 +24,19 @@
     "README.md",
     "LICENSE"
   ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "esbuild src/index.ts --bundle --outfile=dist/index.js --format=esm --platform=node --external:hono --external:emit-io-core --minify && esbuild src/index.ts --bundle --outfile=dist/index.cjs --format=cjs --platform=node --external:hono --external:emit-io-core --minify",
-    "build:types": "bun x tsc --emitDeclarationOnly",
+    "build:types": "bun x tsc --emitDeclarationOnly && node ../../scripts/cjs-types.mjs",
     "build:all": "bun run build && bun run build:types",
-    "test": "vitest run",
+    "test": "vitest run --root ../.. packages/hono/",
     "prepack": "bun run build:all"
   },
   "peerDependencies": {
     "emit-io-core": "^2.0.0",
-    "hono": "^4.0.0"
+    "hono": "^4.0.0 || ^5.0.0"
   },
   "devDependencies": {
     "emit-io-core": "workspace:*",

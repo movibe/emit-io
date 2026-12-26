@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import {
-  AnalyticsErrorBoundary,
   useAnalytics,
   useEventTracking,
   useTrackEvent,
 } from 'emit-io-react'
 import { CrashButton } from './components/CrashButton'
+import { ErrorBoundary } from './components/ErrorBoundary'
 
 function Dashboard() {
   useEventTracking('app-mounted', { properties: { source: 'react-vite-example' } })
@@ -45,7 +45,7 @@ function Dashboard() {
         <h2 style={styles.h2}>Error Boundary Demo</h2>
         <p style={styles.muted}>
           The button below throws — the boundary catches it and reports via
-          <code> analytics.captureError</code>.
+          <code> emit.captureError</code>.
         </p>
         <CrashButton />
       </section>
@@ -55,7 +55,7 @@ function Dashboard() {
 
 export function App() {
   return (
-    <AnalyticsErrorBoundary
+    <ErrorBoundary
       fallback={
         <div style={styles.errorFallback}>
           <h2>Boundary caught a crash</h2>
@@ -64,7 +64,7 @@ export function App() {
       }
     >
       <Dashboard />
-    </AnalyticsErrorBoundary>
+    </ErrorBoundary>
   )
 }
 

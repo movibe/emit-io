@@ -1,0 +1,14 @@
+<!doctype html>
+<script type="importmap">
+  { "imports": { "emit-io-core": "/core.js" } }
+</script>
+<script type="module">
+  import { EmitIoStrategy, HTTPTransport } from 'emit-io-core'
+
+  const report = (body) => fetch('/error', { method: 'POST', body })
+  // No `fetch` option: the browser's own fetch rejects calls with the wrong receiver
+  const transport = new HTTPTransport({ url: '/logs', maxRetries: 0, onError: (e) => report(e.stack) })
+  const emit = new EmitIoStrategy({ transports: [transport] })
+  emit.info('from the browser', { page: location.pathname })
+  await emit.close()
+</script>

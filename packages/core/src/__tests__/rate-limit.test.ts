@@ -78,4 +78,24 @@ describe('rateLimit plugin', () => {
     // Different user but same default 'global' bucket → dropped
     expect(plugin(entryB)).toBeNull()
   })
+
+  test('expired buckets are released', () => {
+    const live = new Set<unknown>()
+    const set = vi.spyOn(Map.prototype, 'set')
+    const del = vi.spyOn(Map.prototype, 'delete')
+    try {
+      const plugin = rateLimit({ max: 1, windowMs: 1000, key: (e) => `k:${e.context?.userId}` })
+      for (let i = 0; i < 5000; i++) {
+        plugin(makeEntry(`u${i}`))
+        vi.advanceTimersByTime(10)
+      }
+      for (const [key] of set.mock.calls) if (String(key).startsWith('k:')) live.add(key)
+      for (const [key] of del.mock.calls) live.delete(key)
+    } finally {
+      set.mockRestore()
+      del.mockRestore()
+    }
+    // 100 keys per window; a sweep runs once per window
+    expect(live.size).toBeLessThanOrEqual(200)
+  })
 })

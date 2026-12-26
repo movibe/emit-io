@@ -5,6 +5,7 @@
 // in EmitIoStrategy (which compares entry.level >= transport.minLevel).
 // This matches the behaviour of ConsoleTransport.
 
+import { safeStringify } from './serialize.js'
 import type { LogEntry, Transport } from './types.js'
 import { LEVEL_LABELS, LogLevel, resolveEnabled } from './types.js'
 
@@ -51,9 +52,9 @@ export class JSONTransport implements Transport {
 
     let line: string
     try {
-      line = `${JSON.stringify(obj)}\n`
+      line = `${safeStringify(obj)}\n`
     } catch {
-      // Circular reference or other stringify error — write fallback
+      // A throwing getter or toJSON — write fallback
       const fallback: Record<string, unknown> = {
         level: 'ERROR',
         msg: 'serialize failed',
@@ -85,11 +86,7 @@ export class JSONTransport implements Transport {
     }
 
     if (entry.error) {
-      obj.error = {
-        name: entry.error.name,
-        message: entry.error.message,
-        stack: entry.error.stack,
-      }
+      obj.error = entry.error
     }
 
     return obj

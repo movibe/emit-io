@@ -1,4 +1,4 @@
-import { emit } from '../lib/logger.js'
+import { emit } from '../lib/logger'
 
 export default async function HomePage() {
   emit.info('rendering HomePage (RSC)')

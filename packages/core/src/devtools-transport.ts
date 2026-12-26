@@ -1,3 +1,4 @@
+import { safeStringify } from './serialize.js'
 import type { LogEntry, Transport } from './types.js'
 import { LEVEL_LABELS, LogLevel, resolveEnabled } from './types.js'
 
@@ -34,6 +35,7 @@ export class DevToolsTransport implements Transport {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private onState?: DevToolsTransportOptions['onState']
   private closed = false
+  private started = false
 
   constructor(opts?: DevToolsTransportOptions) {
     this.name = opts?.name ?? 'devtools'
@@ -54,11 +56,12 @@ export class DevToolsTransport implements Transport {
       console.warn('[DevToolsTransport] WebSocket not available; entries will buffer only')
       return
     }
-    this.connect()
+    if (this.enabled) this.connect()
   }
 
   private connect(): void {
     if (this.closed) return
+    this.started = true
     this.onState?.('connecting')
     try {
       this.ws = new this.WSClass(this.url)
@@ -89,27 +92,39 @@ export class DevToolsTransport implements Transport {
     if (this.reconnectTimer) return
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null
+      if (!this.enabled) {
+        // log() connects again if it is turned back on
+        this.started = false
+        return
+      }
       this.currentReconnectMs = Math.min(this.currentReconnectMs * 2, 30_000)
       this.connect()
     }, this.currentReconnectMs)
   }
 
   private drainBuffer(): void {
-    while (this.buffer.length > 0 && this.ws && this.ws.readyState === 1) {
-      const entry = this.buffer.shift()!
-      this.send(entry)
+    while (this.buffer.length > 0) {
+      if (!this.trySend(this.buffer[0])) return
+      this.buffer.shift()
     }
   }
 
-  private send(entry: LogEntry): void {
-    if (this.ws?.readyState !== 1) {
-      this.enqueue(entry)
-      return
+  /** Returns false when the socket cannot take the entry now, so it is worth keeping. */
+  private trySend(entry: LogEntry): boolean {
+    if (this.ws?.readyState !== 1) return false
+    let data: string
+    try {
+      data = safeStringify(serializeEntry(entry))
+    } catch (err) {
+      // Retrying cannot help: report it and let the rest of the buffer through
+      console.error('[DevToolsTransport] dropped an entry that cannot be serialized:', err)
+      return true
     }
     try {
-      this.ws.send(JSON.stringify(serializeEntry(entry)))
+      this.ws.send(data)
+      return true
     } catch {
-      this.enqueue(entry)
+      return false
     }
   }
 
@@ -121,7 +136,9 @@ export class DevToolsTransport implements Transport {
   }
 
   log(entry: LogEntry): void {
-    this.send(entry)
+    // Turned on after the constructor
+    if (!this.started && this.WSClass) this.connect()
+    if (!this.trySend(entry)) this.enqueue(entry)
   }
 
   async close(): Promise<void> {
@@ -148,12 +165,6 @@ function serializeEntry(entry: LogEntry): Record<string, unknown> {
     msg: entry.message,
     time: entry.timestamp.toISOString(),
     context: entry.context && Object.keys(entry.context).length > 0 ? entry.context : undefined,
-    error: entry.error
-      ? {
-          name: entry.error.name,
-          message: entry.error.message,
-          stack: entry.error.stack,
-        }
-      : undefined,
+    error: entry.error,
   }
 }

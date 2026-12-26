@@ -7,13 +7,20 @@ type Store = {
 
 function createStore(): Store {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { AsyncLocalStorage } = require('node:async_hooks') as typeof import('node:async_hooks')
-    const als = new AsyncLocalStorage<Context>()
-    return {
-      run: (ctx, fn) => als.run(ctx, fn),
-      getStore: () => als.getStore(),
+    // No static `node:async_hooks` import: it would break Workers without a compatibility flag and
+    // browser bundlers. The global covers edge runtimes, getBuiltinModule covers Node and Workers
+    // with nodejs_compat, and require covers older Node versions.
+    const runtime = globalThis as {
+      AsyncLocalStorage?: new () => Store
+      process?: {
+        getBuiltinModule?(id: string): { AsyncLocalStorage?: new () => Store } | undefined
+      }
     }
+    const AsyncLocalStorage: new () => Store =
+      runtime.AsyncLocalStorage ??
+      runtime.process?.getBuiltinModule?.('node:async_hooks')?.AsyncLocalStorage ??
+      require('node:async_hooks').AsyncLocalStorage
+    return new AsyncLocalStorage()
   } catch {
     return {
       run: (_ctx, fn) => fn(),
@@ -24,6 +31,11 @@ function createStore(): Store {
 
 const store = createStore()
 
+/**
+ * Runs `fn` with `ctx` merged into every log entry emitted inside it, across awaits.
+ * Where the runtime has no AsyncLocalStorage (browsers, React Native, Workers without
+ * `nodejs_compat`) `fn` still runs, but the context is not propagated.
+ */
 export function runWithContext<T>(ctx: Context, fn: () => T): T {
   const parent = store.getStore()
   const merged = parent ? { ...parent, ...ctx } : ctx

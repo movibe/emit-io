@@ -6,16 +6,19 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "react-native": "./dist/index.js",
+  "react-native": "./dist/native/index.js",
   "exports": {
     ".": {
-      "react-native": "./dist/index.js",
+      "react-native": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/native/index.js"
+      },
       "import": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
       "require": {
-        "types": "./dist/index.d.ts",
+        "types": "./dist/cjs/index.d.ts",
         "default": "./dist/index.cjs"
       }
     }
@@ -26,15 +29,20 @@
     "README.md",
     "LICENSE"
   ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "build": "esbuild src/_bundle.ts --bundle --outfile=dist/index.js --format=esm --platform=browser --external:react --external:react/jsx-runtime --external:react-native --external:@react-navigation/native --external:expo-router --external:emit-io-core --minify --jsx=automatic && esbuild src/_bundle.ts --bundle --outfile=dist/index.cjs --format=cjs --platform=browser --external:react --external:react/jsx-runtime --external:react-native --external:@react-navigation/native --external:expo-router --external:emit-io-core --minify --jsx=automatic",
-    "build:types": "bun x tsc --emitDeclarationOnly",
+    "build": "esbuild src/_bundle.ts --bundle --outfile=dist/index.js --format=esm --platform=browser --external:react --external:react/jsx-runtime --external:react-native --external:@react-navigation/native --external:expo-router --external:emit-io-core --minify --jsx=automatic && esbuild src/_bundle.ts --bundle --outfile=dist/index.cjs --format=cjs --platform=browser --external:react --external:react/jsx-runtime --external:react-native --external:@react-navigation/native --external:expo-router --external:emit-io-core --minify --jsx=automatic && esbuild src/*.ts src/*.tsx --outdir=dist/native --format=cjs --jsx=automatic",
+    "build:types": "bun x tsc --emitDeclarationOnly && node ../../scripts/cjs-types.mjs dist/native",
     "build:all": "bun run build && bun run build:types",
-    "test": "vitest run",
+    "test": "vitest run --root ../.. packages/react-native/",
     "prepack": "bun run build:all"
   },
   "peerDependencies": {
     "emit-io-core": "^2.0.0",
+    "@react-navigation/native": ">=6.0.0",
+    "expo-router": ">=2.0.0",
     "react": "^18.0.0 || ^19.0.0",
     "react-native": ">=0.72.0"
   },

@@ -1,3 +1,5 @@
+import type { EventRegistry } from './event-registry.js'
+
 // ============================================================
 // NOVA ARQUITETURA — Log Levels, Transport, Plugin, Provider
 // ============================================================
@@ -39,34 +41,57 @@ export function resolveEnabled(options?: { enabled?: boolean }): boolean {
   return options?.enabled ?? true
 }
 
-export type Plugin = (entry: LogEntry) => LogEntry | null
+/**
+ * Transforms an entry before it reaches the transports; return null to drop it. A plugin that
+ * throws also drops the entry, because it may not have finished redacting it.
+ */
+export type Plugin = {
+  (entry: LogEntry): LogEntry | null
+  /**
+   * Set to true to also run on analytics payloads before they reach providers and legacy
+   * strategies: event properties, screen params, captureError extra and
+   * log/logFeature/network/checkout properties. The payload arrives as `entry.context` and only the
+   * returned `context` is used; returning null drops the call. Traits from setUser and the other
+   * setUser* methods never go through plugins.
+   */
+  events?: boolean
+}
 
+/**
+ * Analytics destination. Methods may be sync or async: a throw or a rejected promise is reported
+ * through console.error and never reaches the caller. `flush()` promises are awaited by the
+ * emitter's flush() and close(); any other return value is ignored.
+ */
 export interface AnalyticsProvider<
-  TEvent extends Record<string, any> = Record<string, any>,
+  // Follows EventRegistry once augmented: an emitter infers its events from its providers, so a
+  // looser default would turn off the checks on event()
+  TEvent extends Record<string, any> = keyof EventRegistry extends never
+    ? Record<string, any>
+    : EventRegistry,
   TUser extends { id: string } = { id: string },
 > {
   readonly name: string
   enabled: boolean
-  init?(): void
-  event?<K extends keyof TEvent>(name: K, properties?: TEvent[K]): void
-  identify?(user: TUser): void
-  screen?(name: string, params?: Record<string, any>): void
+  init?(): unknown
+  event?<K extends keyof TEvent>(name: K, properties?: TEvent[K]): unknown
+  identify?(user: TUser): unknown
+  screen?(name: string, params?: Record<string, any>): unknown
   error?(
     feature: string,
     name: string,
     critical: boolean,
     error: Error,
     extra?: Record<string, unknown>,
-  ): void
-  flush?(): void
-  reset?(): void
+  ): unknown
+  flush?(): unknown
+  reset?(): unknown
 }
 
 // ============================================================
 // Event Registry — module-augmentation hook
 // ============================================================
 
-export type EventRegistry = {}
+export * from './event-registry.js'
 
 export type RegisteredEvents = keyof EventRegistry extends never ? EVENT_TAGS : EventRegistry
 
@@ -76,7 +101,7 @@ export type ConsentState = {
 }
 
 export interface EmitIoStrategyConfig<
-  TEvent extends Record<string, any> = EVENT_TAGS,
+  TEvent extends Record<string, any> = RegisteredEvents,
   TUser extends { id: string } = User,
 > {
   providers?: AnalyticsProvider<TEvent, TUser>[]
@@ -156,7 +181,7 @@ export interface LoggerStrategyConstructor<
   TUser extends { id: string } = User,
   TBeginCheckout extends { currency?: string; value?: number } = BeginCheckoutEvent,
   TPurchase extends { type: string } = PurchaseLogEvent,
-  TEvent extends Record<string, any> = EVENT_TAGS,
+  TEvent extends Record<string, any> = RegisteredEvents,
 > {
   class: LoggerStrategyType<TLogTags, TNetworkTags, TUser, TBeginCheckout, TPurchase, TEvent>
   enabled: boolean
@@ -169,7 +194,7 @@ export abstract class LoggerStrategyType<
   TUser extends { id: string } = User,
   TBeginCheckout extends { currency?: string; value?: number } = BeginCheckoutEvent,
   TPurchase extends { type: string } = PurchaseLogEvent,
-  TEvent extends Record<string, any> = EVENT_TAGS,
+  TEvent extends Record<string, any> = RegisteredEvents,
 > {
   abstract init(): void
   abstract log?(name: TLogTags, properties?: Record<string, any>): void

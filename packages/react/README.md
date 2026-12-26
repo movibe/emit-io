@@ -51,13 +51,19 @@ function ProductPage() {
 
 **Props:** `client: EmitIoStrategy`, `autoTrack?: boolean`, `children: ReactNode`
 
+The provider calls `client.init()` when it mounts, before any effect of its children, so events they send on mount reach initialized providers.
+
+`autoTrack` reports the first page and every later path change, including `history.pushState` and `history.replaceState`. A change of query string, fragment or history state on the same path is not a new page. Apps that route through the fragment (`/#/products`) should call `usePageTracking('/products')` instead.
+
+`autoTrack` and `usePageTracking` send `url` and `referrer` without the query string and fragment, which often hold tokens. To record a parameter, send it yourself with `useAnalytics().screen(name, { tab })`.
+
 ## Hooks
 
 | Hook | Returns | Description |
 |---|---|---|
 | `useAnalytics()` | `AnalyticsContextValue` | Access the full context object |
 | `useTrackEvent()` | `(name, props?) => void` | Returns a stable event sender |
-| `useEventTracking(name, opts?)` | `void` | Auto-fires event on mount |
+| `useEventTracking(name, opts?)` | `void` | Auto-fires event on mount and when the name or properties change |
 | `usePageTracking(path?)` | `void` | Auto-fires screen view on mount |
 | `useIdentify()` | `(user) => void` | Returns identify function |
 | `useFormAnalytics(formName)` | `{ pending: boolean }` | Tracks form submission lifecycle (React 19) |
@@ -72,9 +78,11 @@ useEventTracking('product-viewed', {
 })
 ```
 
+`properties` are compared by content, so an inline object does not send the event again on every render. Functions inside them are ignored in the comparison.
+
 ### `useFormAnalytics`
 
-Requires React 19 (`react-dom >= 19`). Must be used inside a child of a `<form action={...}>` element.
+Requires React 19 (`react-dom >= 19`) and throws when called with React 18; the rest of the package works with both. Must be used inside a child of a `<form action={...}>` element.
 
 ```tsx
 function SubmitButton({ formName }: { formName: string }) {
@@ -89,6 +97,8 @@ Fires `form-submit-start` and `form-submit-complete` events automatically.
 
 Safe to import in server components and server actions — no `'use client'` directive.
 
+Always import `withAnalytics` from `emit-io-react/server` in server code. The main entry also exports it, but that entry is a client module, so a server component or action only gets a client reference it cannot call.
+
 ```typescript
 import { withAnalytics } from 'emit-io-react/server'
 import { emit } from './lib/emit'
@@ -99,8 +109,8 @@ export const submitForm = withAnalytics(
   },
   {
     eventName: 'submit-contact-form',
-    logger,
-    extractProps: (fd) => ({ email: fd.get('email') }),
+    logger: emit,
+    extractProps: (fd) => ({ topic: fd.get('topic') }),
   }
 )
 ```
@@ -110,6 +120,8 @@ Fires `eventName` with `status: 'success' | 'error'` and `durationMs` automatica
 ## Context Value Shape
 
 ```typescript
+import type { AnalyticsProvider, EmitIoStrategy } from 'emit-io-core'
+
 interface AnalyticsContextValue {
   client: EmitIoStrategy
   providers: AnalyticsProvider[]
@@ -124,7 +136,7 @@ interface AnalyticsContextValue {
 
 | Package | Version |
 |---|---|
-| `emit-io-core` | `^1.0.0` |
+| `emit-io-core` | The release published with this package |
 | `react` | `^18.0.0 \|\| ^19.0.0` |
 | `react-dom` | `^18.0.0 \|\| ^19.0.0` |
 
