@@ -1,6 +1,6 @@
 {
   "name": "emit-io-web",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "Request logging for SvelteKit, Nuxt, Nitro, Elysia, React Router, TanStack Start and Astro with emit-io",
   "type": "module",
   "exports": {
@@ -106,7 +106,7 @@
   "peerDependencies": {
     "@tanstack/react-start": "^1.0.0",
     "elysia": "^1.4.0",
-    "emit-io-core": "^4.0.0",
+    "emit-io-core": "^4.0.1",
     "h3": "^1.15.0 || ^2.0.0",
     "react-router": "^7.9.0 || ^8.0.0"
   },

@@ -1,5 +1,11 @@
 # emit-io-express
 
+## 4.0.1
+
+### Patch Changes
+
+- [#20](https://github.com/movibe/emit-io/pull/20) [`930f1df`](https://github.com/movibe/emit-io/commit/930f1dfcd17ee77f150abd3e0ba2a80ad2fa6023) Thanks [@movibe](https://github.com/movibe)! - Better npm descriptions and keywords, and links to the website. No code changes.
+
 ## 4.0.0
 
 ### Major Changes
