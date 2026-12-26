@@ -1,7 +1,7 @@
 {
   "name": "emit-io-core",
   "version": "4.0.0",
-  "description": "A flexible and type-safe logging system for JavaScript/TypeScript applications",
+  "description": "One type-safe API for logs, product events and errors in Node.js, Cloudflare Workers, the browser and React Native",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -83,14 +83,23 @@
     "emit-io",
     "transport",
     "type-safe",
-    "opentelemetry"
+    "opentelemetry",
+    "structured-logging",
+    "error-tracking",
+    "nodejs",
+    "cloudflare-workers",
+    "react-native",
+    "browser",
+    "posthog",
+    "sentry",
+    "audit-log"
   ],
   "author": "Movibe",
   "license": "MIT",
   "bugs": {
     "url": "https://github.com/movibe/emit-io/issues"
   },
-  "homepage": "https://github.com/movibe/emit-io#readme",
+  "homepage": "https://movibe.github.io/emit-io/",
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@typescript-eslint/eslint-plugin": "^7.0.1",

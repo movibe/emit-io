@@ -80,12 +80,15 @@
     "analytics",
     "typescript",
     "observability",
-    "emit-io"
+    "emit-io",
+    "logger",
+    "error-tracking",
+    "screen-tracking"
   ],
   "bugs": {
     "url": "https://github.com/movibe/emit-io/issues"
   },
-  "homepage": "https://github.com/movibe/emit-io#readme",
+  "homepage": "https://movibe.github.io/emit-io/",
   "author": "Movibe",
   "license": "MIT"
 }
