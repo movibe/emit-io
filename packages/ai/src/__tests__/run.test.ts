@@ -1,4 +1,4 @@
-import { startRequest } from 'emit-io-core'
+import { runWithContext, startRequest } from 'emit-io-core'
 import { createTestEmitter } from 'emit-io-core/test'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { type AIRun, createAI } from '../index.js'
@@ -64,4 +64,45 @@ describe('startRun', () => {
     ai.startRun({ provider: 'x', model: 'm', input: 'my card is 4111 1111 1111 1111' }).end()
     expect(transport.entries[0].context?.['ai.input']).toBe('my card is ****1111')
   })
+})
+
+describe('the context of a run', () => {
+  const run = (emit: ReturnType<typeof createTestEmitter>['emit']) =>
+    createAI({ logger: emit }).startRun({ provider: 'x', model: 'm' })
+  const start = (emit: ReturnType<typeof createTestEmitter>['emit'], requestId: string) =>
+    startRequest(emit, { method: 'GET', url: '/', requestId })
+
+  test('is the one it started in, not the one it ends in', () => {
+    const { emit, transport } = createTestEmitter()
+    const [a, b] = [start(emit, 'a'), start(emit, 'b')]
+    const inA = a.run(() => run(emit))
+    const outside = run(emit)
+    b.run(() =>
+      runWithContext({ onlyInB: true }, () => {
+        inA.end()
+        outside.end()
+      }),
+    )
+    a.complete(200)
+    b.complete(200)
+    const [first, second] = transport.entries.filter((e) => e.message === 'ai-complete')
+    expect(first.context).toMatchObject({ requestId: 'a' })
+    expect(first.context).not.toHaveProperty('onlyInB')
+    expect(second.context).not.toHaveProperty('requestId')
+    const ends = transport.entries.filter((e) => e.message === 'request-complete')
+    expect(ends.map((e) => e.context?.['ai.runs'])).toEqual([1, undefined])
+  })
+})
+
+test('a rejected onRun is reported', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const { emit } = createTestEmitter()
+  const failure = new Error('billing down')
+  createAI({ logger: emit, onRun: () => Promise.reject(failure) })
+    .startRun({ provider: 'x', model: 'm' })
+    .end()
+  await vi.waitFor(() =>
+    expect(error).toHaveBeenCalledWith('[emit-io-ai] could not report a run:', failure),
+  )
+  error.mockRestore()
 })

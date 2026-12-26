@@ -1,6 +1,6 @@
 import { guard } from './guard.js'
 import { createId } from './id.js'
-import { safeStringify } from './serialize.js'
+import { safeStringify, snapshotEntry } from './serialize.js'
 import type { LogEntry, Transport } from './types.js'
 
 /** Who did it, or what it was done to. Use ids: names and emails may be masked. */
@@ -36,7 +36,20 @@ export type AuditRecord = AuditEvent & {
   seal?: AuditSeal
 }
 
-/** The record of an entry written by `logger.audit()`, otherwise undefined. */
+/**
+ * Set on the entries of `logger.audit()`, because anyone can log a context that looks like a record.
+ * A registered symbol: the emitter and `auditTrail()` may come from two copies of this package.
+ */
+const IS_AUDIT = Symbol.for('emit-io.audit')
+
+export function markAudit(entry: LogEntry): LogEntry {
+  return Object.assign({ ...entry }, { [IS_AUDIT]: true })
+}
+
+/**
+ * The audit record in the context of an entry, or of a parsed log line, otherwise undefined. It goes
+ * by the shape of `context.audit`; `auditTrail()` also checks that `logger.audit()` wrote it.
+ */
 export function getAuditRecord(entry: Pick<LogEntry, 'context'>): AuditRecord | undefined {
   const audit = entry.context?.audit as Partial<AuditRecord> | undefined
   return typeof audit?.action === 'string' && typeof audit.id === 'string'
@@ -93,8 +106,9 @@ export function auditTrail(transport: Transport, options: AuditTrailOptions = {}
   let previousHash = ''
   let tail: Promise<void> | undefined
 
-  const seal = async (entry: LogEntry, record: AuditRecord): Promise<LogEntry> => {
+  const seal = async (entry: LogEntry): Promise<LogEntry> => {
     const sign = await signer!
+    const record = getAuditRecord(entry) as AuditRecord
     const sealed = { ...record, seal: { chain, seq: seq + 1, previousHash, hash: '' } }
     sealed.seal.hash = await sign(sealed)
     seq = sealed.seal.seq
@@ -109,14 +123,15 @@ export function auditTrail(transport: Transport, options: AuditTrailOptions = {}
       return transport.enabled
     },
     log(entry) {
-      const record = getAuditRecord(entry)
+      const record = IS_AUDIT in entry && getAuditRecord(entry)
       if (!record) return
       if (!signer) return transport.log(entry)
+      const current = snapshotEntry(entry)
       // One at a time: each record needs the hash of the one before it
       const previous = tail
       tail = guard(`[auditTrail] record ${record.id} was not delivered:`, async () => {
         await previous
-        await transport.log(await seal(entry, record))
+        await transport.log(await seal(current))
       })
       return tail
     },

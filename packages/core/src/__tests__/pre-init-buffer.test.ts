@@ -1,5 +1,5 @@
 import { describe, expect, type Mock, test, vi } from 'vitest'
-import { EmitIoStrategy } from '../index.js'
+import { EmitIoStrategy, getContext, runWithContext } from '../index.js'
 import type { AnalyticsProvider, Transport } from '../types.js'
 import { LogLevel } from '../types.js'
 
@@ -248,5 +248,53 @@ describe('reset() before init()', () => {
     emit.setConsent({ analytics: true })
     emit.init()
     expect(calls.at(-1)).toBe('reset')
+  })
+})
+
+describe('pre-init buffer — consent and context', () => {
+  function setup() {
+    const calls: unknown[] = []
+    const provider: AnalyticsProvider = {
+      name: 'p',
+      enabled: true,
+      init: () => void calls.push('init'),
+      event: (name) => void calls.push([name, getContext()?.userId]),
+      identify: ({ id }) => void calls.push(['identify', id]),
+      reset: () => void calls.push('reset'),
+    }
+    const emit = new EmitIoStrategy({
+      providers: [provider],
+      emitAppOpenOnInit: false,
+      preInitBuffer: {},
+    })
+    return { emit, calls }
+  }
+
+  test('revoked consent discards what was buffered, also when it is granted again', () => {
+    const { emit, calls } = setup()
+    emit.setUser({ id: 'u1' })
+    emit.event('old' as any)
+    emit.child({}).setConsent({ analytics: false })
+    emit.setConsent({ analytics: true })
+    emit.event('new' as any)
+    emit.init()
+    expect(calls).toEqual(['init', ['new', undefined]])
+  })
+
+  test('a reset is kept, also without consent', () => {
+    const { emit, calls } = setup()
+    emit.setUser({ id: 'u1' })
+    emit.reset()
+    emit.setConsent({ analytics: false })
+    emit.init()
+    expect(calls).toEqual(['reset', 'init', 'reset'])
+  })
+
+  test('calls keep the context they were made in', () => {
+    const { emit, calls } = setup()
+    runWithContext({ userId: 'alice' }, () => emit.event('a' as any))
+    emit.event('b' as any)
+    runWithContext({ userId: 'bob' }, () => emit.init())
+    expect(calls).toEqual(['init', ['a', 'alice'], ['b', undefined]])
   })
 })

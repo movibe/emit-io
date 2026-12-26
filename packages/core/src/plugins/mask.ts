@@ -16,15 +16,24 @@ const SECRET_KEY = new RegExp(`(?:${SECRET_NAME})$`, 'i')
 // Every repetition before a required character is bounded, so that no input is slow to scan
 const EMAIL = /([\w%+-])[\w.%+-]{0,63}@[a-z\d-]{1,63}(?:\.[a-z\d-]{1,63}){0,8}(\.[a-z]{2,24})\b/gi
 const CARD = /(?<![\w.-])[2-6](?:[ -]?\d){13,15}(?![\w-]|\.\d)/g
+/**
+ * Only 19 digits, and only the issuers that have such cards: ids of 17 and 18 digits are common, and
+ * one in ten passes the checksum.
+ */
+const LONG_CARD =
+  /(?<![\w.-])(?=(?:4|6[ -]?(?:2|5|4[ -]?[4-9]|0[ -]?1[ -]?1)|3[ -]?5))\d(?:[ -]?\d){18}(?![\w-]|\.\d)/g
 const SECRETS: Array<[pattern: RegExp, replacement: string]> = [
   [
     /-----BEGIN ([A-Z ]{0,40}PRIVATE KEY)-----[\s\S]*?(?:-----END \1-----|$)/g,
     `-----BEGIN $1-----${REDACTED}`,
   ],
   [/\beyJ[\w-]{5,}\.eyJ[\w-]+\.[\w-]*/g, 'eyJ***'],
-  [/\b(Bearer) +(?=[^\s"']{0,200}\d)[\w.~+/=-]{8,}/gi, '$1 ***'],
+  [/(authorization["']?\s{0,4}[:=]\s{0,4}["']?Bearer +)[\w.~+/=-]{8,}/gi, '$1***'],
+  // Elsewhere a digit, or more letters in a row than any word has, tells a token from prose
+  [/\b(Bearer) +(?=[^\s"']{0,200}\d|[a-z]{24})[\w.~+/=-]{8,}/gi, '$1 ***'],
+  [/\b([rs]k_live_|gh[opsur]_|github_pat_|xox[abp]-|xapp-)[\w-]{16,}/g, '$1***'],
   [
-    /\b(sk-ant-|sk-proj-|sk-|[rs]k_live_|gh[opsur]_|github_pat_|npm_|xox[abp]-|xapp-|AKIA|ASIA|AIza)(?=[\w-]{0,60}\d)[\w-]{16,}/g,
+    /\b(sk-ant-|sk-proj-|sk-|npm_|AKIA|ASIA|AIza)(?=[\w-]{0,60}\d|[A-Za-z]{24}|[A-Z]{16}\b)[\w-]{16,}/g,
     '$1***',
   ],
   [/(:\/\/[^\s:/?#@]{0,200}):[^\s/?#@]{1,200}@/g, '$1:***@'],
@@ -49,7 +58,8 @@ function passesLuhn(number: string): boolean {
   return sum % 10 === 0
 }
 
-const maskCard = (match: string) => (passesLuhn(match) ? `****${match.slice(-4)}` : match)
+const maskCard = (match: string) =>
+  passesLuhn(match) ? `****${match.replace(/\D/g, '').slice(-4)}` : match
 
 /**
  * Replaces credentials, card numbers and email addresses anywhere in an entry: message, context and
@@ -82,7 +92,7 @@ export function mask(options: MaskOptions = {}): Plugin {
     if (!SUSPECT.test(text)) return text
     let result = text
     for (const [pattern, replacement] of SECRETS) result = result.replace(pattern, replacement)
-    result = result.replace(CARD, maskCard)
+    result = result.replace(CARD, maskCard).replace(LONG_CARD, maskCard)
     return email ? result.replace(EMAIL, '$1***@***$2') : result
   }
 
@@ -116,10 +126,7 @@ export function mask(options: MaskOptions = {}): Plugin {
     if (typeof (value as { toJSON?: unknown }).toJSON === 'function') {
       // What will be serialized, which may hide fields on purpose
       const json = (value as { toJSON(): unknown }).toJSON()
-      if (json !== value) {
-        const masked = maskValue(json, ancestors)
-        return masked === json ? value : masked
-      }
+      if (json !== value) return maskValue(json, ancestors)
     }
 
     let copy: any

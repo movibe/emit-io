@@ -95,7 +95,10 @@ export function trackRequest(
           if (error !== undefined) finish(status, () => lifecycle.fail(error, status))
           else tracker.end(status)
         },
-        (stream) => waitUntil?.(stream.then(() => logger.flush())),
+        {
+          method: request.method,
+          onStream: (stream) => waitUntil?.(stream.then(() => logger.flush())),
+        },
       )
       return withHeader(sent, getHeaderName(options), lifecycle.requestId)
     },

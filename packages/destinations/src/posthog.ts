@@ -167,7 +167,8 @@ function createHttpClient(options: Extract<PostHogProviderOptions, { apiKey: str
       send('$exception', { ...properties, $exception_list: toExceptionList(error) }),
     reset() {},
     flush: () => transport.flush(),
-  } satisfies PostHogClient
+    close: () => transport.close(),
+  } satisfies PostHogClient & { close(): unknown }
 }
 
 /**
@@ -178,25 +179,33 @@ export class PostHogProvider implements AnalyticsProvider {
   readonly name: string
   enabled: boolean
   private readonly client: PostHogClient
+  /** Not the one of your own instance, which may be in use elsewhere */
+  private readonly closeClient?: () => unknown
 
   constructor(options: PostHogProviderOptions) {
     this.name = options.name ?? 'posthog'
     this.enabled = options.enabled ?? true
-    this.client = 'client' in options ? options.client : createHttpClient(options)
+    if ('client' in options) {
+      this.client = options.client
+    } else {
+      const client = createHttpClient(options)
+      this.client = client
+      this.closeClient = client.close
+    }
   }
 
-  event(name: string, properties: Properties = {}): void {
+  event(name: string, properties: Properties = {}): unknown {
     const event = toAIEvent(name, properties)
-    this.client.capture(event.name, event.properties)
+    return this.client.capture(event.name, event.properties)
   }
 
-  identify({ id, ...traits }: { id: string; [key: string]: any }): void {
-    this.client.identify(id, traits)
+  identify({ id, ...traits }: { id: string; [key: string]: any }): unknown {
+    return this.client.identify(id, traits)
   }
 
-  screen(name: string, params?: Properties): void {
-    if (this.client.screen) this.client.screen(name, params)
-    else this.client.capture('$screen', { ...params, $screen_name: name })
+  screen(name: string, params?: Properties): unknown {
+    if (this.client.screen) return this.client.screen(name, params)
+    return this.client.capture('$screen', { ...params, $screen_name: name })
   }
 
   error(
@@ -205,15 +214,19 @@ export class PostHogProvider implements AnalyticsProvider {
     critical: boolean,
     error: Error,
     extra?: Record<string, unknown>,
-  ): void {
-    this.client.captureException(error, { ...extra, feature, name, critical })
+  ): unknown {
+    return this.client.captureException(error, { ...extra, feature, name, critical })
   }
 
   flush(): unknown {
     return this.client.flush?.()
   }
 
-  reset(): void {
-    this.client.reset()
+  close(): unknown {
+    return this.closeClient?.()
+  }
+
+  reset(): unknown {
+    return this.client.reset()
   }
 }

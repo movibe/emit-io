@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { HTTPTransport, type HTTPTransportOptions } from '../http-transport.js'
+import { createError, EmitError, EmitIoStrategy } from '../index.js'
 import type { LogEntry } from '../types.js'
 import { LogLevel } from '../types.js'
 
@@ -317,6 +318,8 @@ describe('a send that never settles', () => {
         timeoutMs: 50,
         maxRetries: 0,
       })
+      // Its timeout belongs to the request that ended too
+      vi.spyOn(globalThis, 'setTimeout').mockReturnValueOnce(0 as never)
       transport.log(entry('lost'))
       transport.log(entry('a'))
       await vi.advanceTimersByTimeAsync(500)
@@ -366,3 +369,79 @@ test('random failures, small buffers and concurrent flushes lose and repeat noth
     expect((transport as unknown as { pending: number }).pending).toBe(0)
   }
 }, 20_000)
+
+describe('what is sent is the entry as it was logged', () => {
+  test('a secret added before the flush is not delivered', async () => {
+    let body = ''
+    const transport = create({
+      fetch: async (_u, init) => {
+        body = init!.body as string
+        return new Response('ok')
+      },
+    })
+    const emit = new EmitIoStrategy({ transports: [transport] })
+    const user: Record<string, unknown> = { id: 1, tags: ['a'] }
+    const at = new Date(0)
+    const cause = { step: 'pay' } as Record<string, unknown>
+    emit.error('x', { user, at, err: new Error('boom', { cause }) })
+    user.password = 'secret'
+    ;(user.tags as string[]).push('secret')
+    cause.password = 'secret'
+    at.setTime(1)
+    await emit.close()
+    expect(body).not.toContain('secret')
+    expect(JSON.parse(body).entries[0]).toMatchObject({
+      context: { user: { id: 1, tags: ['a'] }, at: '1970-01-01T00:00:00.000Z' },
+      error: { message: 'boom', cause: { step: 'pay' } },
+    })
+  })
+
+  test('a serializer still gets errors, class instances and shared values', async () => {
+    let entries: LogEntry[] = []
+    const transport = create({
+      fetch: async () => new Response('ok'),
+      serializer: (batch) => {
+        entries = batch
+        return ''
+      },
+    })
+    class Money {
+      constructor(readonly cents: number) {}
+      toJSON() {
+        return `${this.cents / 100} USD`
+      }
+    }
+    const shared = { a: 1 }
+    const context: Record<string, unknown> = {
+      map: new Map([['k', 1]]),
+      price: new Money(150),
+      first: shared,
+      second: shared,
+    }
+    context.self = context
+    const error = createError({ message: 'x', code: 'E1' })
+    transport.log(entry('a', { context, error }))
+    await transport.close()
+    expect(entries[0].context).toEqual({
+      map: new Map([['k', 1]]),
+      price: '1.5 USD',
+      first: { a: 1 },
+      second: { a: 1 },
+      self: '[Circular]',
+    })
+    expect(entries[0].error).toBeInstanceOf(EmitError)
+    expect(entries[0].error).toMatchObject({ message: 'x', code: 'E1', stack: error.stack })
+  })
+})
+
+test('a fetch that never settles is given up, reported, and does not hold flush()', async () => {
+  const onError = vi.fn()
+  const fetchMock = vi.fn(() => new Promise<Response>(() => {}))
+  const transport = create({ fetch: fetchMock, timeoutMs: 10, maxRetries: 1, onError })
+  transport.log(entry('a'))
+  await transport.flush()
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  expect(onError).toHaveBeenCalledOnce()
+  expect(onError.mock.calls[0][1]).toMatchObject([{ message: 'a' }])
+  await transport.close()
+}, 2000)

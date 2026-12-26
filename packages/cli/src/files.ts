@@ -33,13 +33,13 @@ export function parseLine(line: string): LogLine | undefined {
 
 export async function* readLines(path: string): AsyncGenerator<string> {
   const input = path === '-' ? process.stdin : createReadStream(path)
-  // Fails here instead of as an unhandled event when the file cannot be read
-  const failed = new Promise<never>((_, reject) => input.once('error', reject))
-  failed.catch(() => {})
-  const lines = createInterface({ input, crlfDelay: Infinity })[Symbol.asyncIterator]()
-  while (true) {
-    const { value, done } = await Promise.race([lines.next(), failed])
-    if (done) return
-    yield value
-  }
+  const lines = createInterface({ input, crlfDelay: Infinity })
+  let failure: Error | undefined
+  // readline does not pass on that the input cannot be read
+  input.once('error', (error: Error) => {
+    failure = error
+    lines.close()
+  })
+  yield* lines
+  if (failure) throw failure
 }

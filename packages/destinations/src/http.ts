@@ -27,6 +27,35 @@ export function serializeEach(entries: LogEntry[], toRow: (entry: LogEntry) => u
   })
 }
 
+/**
+ * Like `serializeEach`, for a `toRow` of the user, which may also fail for the entry without its
+ * context. Those entries are reported and left out. Throws when no entry is left, because then
+ * there is nothing to send.
+ */
+export function serializeRows(
+  entries: LogEntry[],
+  toRow: (entry: LogEntry) => unknown,
+  onError?: HTTPTransportOptions['onError'],
+): string[] {
+  const rows: string[] = []
+  const failures: Array<{ error: Error; entry: LogEntry }> = []
+  for (const entry of entries) {
+    try {
+      rows.push(...serializeEach([entry], toRow))
+    } catch (cause) {
+      const error = cause instanceof Error ? cause : new Error(String(cause))
+      failures.push({ error, entry })
+    }
+  }
+  // HTTPTransport reports the whole batch
+  if (rows.length === 0 && failures.length > 0) throw failures[0].error
+  for (const { error, entry } of failures) {
+    console.error('[emit-io-destinations] dropped an entry, toRow failed:', error)
+    onError?.(error, [entry])
+  }
+  return rows
+}
+
 export const trimSlash = (url: string): string => (url.endsWith('/') ? url.slice(0, -1) : url)
 
 /** `btoa` alone throws on characters above U+00FF, and Buffer does not exist on every runtime. */

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fieldTypeKey } from './field-type.js'
+import { toMethodName, uniqueNames } from './names.js'
 import type { ParsedEvent } from './types.js'
 
 export type Snapshot = {
@@ -22,6 +23,8 @@ export type DriftResult = {
   propsTypeChanged: Array<PropertyRef & { from: string; to: string }>
   propsMadeRequired: PropertyRef[]
   propsMadeOptional: PropertyRef[]
+  /** Another event took the method name of this one, so existing calls would send that event */
+  methodsRenamed: Array<{ event: string; from: string; to: string }>
   added: string[]
   propsAdded: PropertyRef[]
 }
@@ -56,12 +59,19 @@ export function diffSnapshots(current: Snapshot, prev: Snapshot): DriftResult {
     propsTypeChanged: [],
     propsMadeRequired: [],
     propsMadeOptional: [],
+    methodsRenamed: [],
     added: [],
     propsAdded: [],
   }
 
   for (const name of Object.keys(current.events)) {
     if (!Object.hasOwn(prev.events, name)) result.added.push(name)
+  }
+
+  const methodNames = uniqueNames(Object.keys(current.events), toMethodName)
+  for (const [event, from] of uniqueNames(Object.keys(prev.events), toMethodName)) {
+    const to = methodNames.get(event)
+    if (to !== undefined && to !== from) result.methodsRenamed.push({ event, from, to })
   }
 
   for (const [event, before] of Object.entries(prev.events)) {

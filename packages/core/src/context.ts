@@ -1,7 +1,7 @@
 type Context = Record<string, unknown>
 
 type Store = {
-  run<T>(ctx: Context, fn: () => T): T
+  run<T>(ctx: Context | undefined, fn: () => T): T
   getStore(): Context | undefined
 }
 
@@ -56,6 +56,16 @@ export function runWithContext<T>(ctx: Context, fn: () => T): T {
   const merged = parent ? { ...parent, ...ctx } : ctx
   bindRequest(merged, getBoundRequest(ctx) ?? getBoundRequest(parent))
   return store.run(merged, fn)
+}
+
+/**
+ * Returns a function that runs `fn` in the context of now, whatever the context is then: nothing is
+ * merged, and without a context now `fn` has none either. For work that ends somewhere else, such
+ * as a stream or a queue.
+ */
+export function captureContext(): <T>(fn: () => T) => T {
+  const context = store.getStore()
+  return (fn) => store.run(context, fn)
 }
 
 export function getContext(): Context | undefined {

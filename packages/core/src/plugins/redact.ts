@@ -29,10 +29,7 @@ export function redact(opts: RedactOptions): Plugin {
   const paths = opts.paths.map((p) => p.split('.'))
 
   const plugin: Plugin = (entry) => {
-    // Copy-on-write: only the objects on a redact path are cloned, making this
-    // O(depth * path_count) instead of O(total_keys).
-    const redactValue = (value: any) =>
-      paths.reduce((v, segments) => applyPathCow(v, segments, 0, censor, remove), value)
+    const redactValue = (value: any) => applyPaths(value, paths, 0, censor, remove)
 
     const { context, error } = entry
     if (!context && !error) return entry
@@ -47,20 +44,14 @@ export function redact(opts: RedactOptions): Plugin {
 }
 
 function redactError(error: Error, paths: string[][], censor: string, remove: boolean): Error {
-  let current = error
-  for (const segments of paths) {
-    // `err` is what callers name it, `error` what it is called in the output
-    const key = segments[0] === 'error' ? 'error' : 'err'
-    const result = applyPathCow({ [key]: current }, segments, 0, censor, remove)[key]
-    if (!(result instanceof Error)) {
-      // The path is the error itself. Providers still need one.
-      const replacement = new Error(censor)
-      replacement.stack = undefined
-      return replacement
-    }
-    current = result
-  }
-  return current
+  // `err` is what callers name it, `error` what it is called in the output
+  const errPaths = paths.map((path) => (path[0] === 'error' ? ['err', ...path.slice(1)] : path))
+  const { err } = applyPaths({ err: error }, errPaths, 0, censor, remove)
+  if (err instanceof Error) return err
+  // The path is the error itself. Providers still need one.
+  const replacement = new Error(censor)
+  replacement.stack = undefined
+  return replacement
 }
 
 /** Applies `redactValue` to the value at the end of the cause chain, unless that is an Error. */
@@ -109,39 +100,50 @@ function hasKey(obj: object, key: string): boolean {
 }
 
 /**
- * Applies copy-on-write along `segments` starting at index `i`. Returns a new object with only
- * the affected branch copied; sibling subtrees are shared with the original.
+ * Applies the rest of every path (from `depth` on) in one pass, so that array indexes always mean
+ * the original positions. Copy-on-write: returns `value` itself when no path matches, and only the
+ * affected branches are copied.
  */
-function applyPathCow(
+function applyPaths(
   value: any,
-  segments: string[],
-  i: number,
+  paths: string[][],
+  depth: number,
   censor: string,
   remove: boolean,
 ): any {
   if (value == null || typeof value !== 'object') return value
   let obj = value
-  if (typeof value.toJSON === 'function' && !(value instanceof Error)) {
-    // Work on what will be serialized: a copy without toJSON would expose the fields it hides
+  if (typeof value.toJSON === 'function' && !(value instanceof Error || value instanceof Date)) {
+    // Work on what will be serialized, and pass that on: the object itself has the fields it hides
     try {
       obj = value.toJSON()
     } catch {
       return censor
     }
-    if (obj == null || typeof obj !== 'object') return value
+    if (obj == null || typeof obj !== 'object') return obj
   }
-  const seg = segments[i]
-  const keys = seg === '*' ? Object.keys(obj) : hasKey(obj, seg) ? [seg] : []
-  if (keys.length === 0) return value
+
+  /** The paths that go on below each key, none when the key itself is redacted */
+  const matches = new Map<string, string[][]>()
+  for (const path of paths) {
+    const segment = path[depth]
+    const isLast = depth === path.length - 1
+    const keys = segment === '*' ? Object.keys(obj) : hasKey(obj, segment) ? [segment] : []
+    for (const key of keys) {
+      const below = matches.get(key)
+      if (isLast) matches.set(key, [])
+      else if (!below) matches.set(key, [path])
+      else if (below.length > 0) below.push(path)
+    }
+  }
+  if (matches.size === 0) return obj
 
   const copy = shallowCopy(obj)
-  const isLast = i === segments.length - 1
-  // Backwards, so that removing an array item does not shift the ones still to visit
-  for (const key of keys.reverse()) {
-    if (!isLast) copy[key] = applyPathCow(copy[key], segments, i + 1, censor, remove)
+  for (const [key, below] of matches) {
+    if (below.length > 0) copy[key] = applyPaths(copy[key], below, depth + 1, censor, remove)
     else if (!remove) copy[key] = censor
-    else if (Array.isArray(copy)) copy.splice(Number(key), 1)
-    else delete copy[key]
+    else if (!Array.isArray(copy)) delete copy[key]
   }
-  return copy
+  if (!remove || !Array.isArray(copy)) return copy
+  return copy.filter((_, index) => matches.get(String(index))?.length !== 0)
 }

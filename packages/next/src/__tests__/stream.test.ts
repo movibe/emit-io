@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createTestEmitter } from 'emit-io-core/test'
 import { NextRequest } from 'next/server'
 import { expect, test } from 'vitest'
@@ -40,4 +41,49 @@ test('a client that leaves is not a failure, a broken stream is', async () => {
     message: 'route-failed',
     error: new Error('boom'),
   })
+})
+
+test('set() does nothing after the request has ended, however it ended', async () => {
+  const cases: Array<[handler: () => Response, end: (res?: Response) => unknown]> = [
+    [() => new Response('ok'), () => {}],
+    [
+      () => {
+        throw new Error('x')
+      },
+      () => {},
+    ],
+    [
+      () =>
+        new Response(new ReadableStream(), { headers: { 'content-type': 'text/event-stream' } }),
+      (res) => res?.body?.cancel(),
+    ],
+  ]
+  for (const [handler, end] of cases) {
+    const { emit, transport } = createTestEmitter()
+    let set = () => true
+    const route = instrumentRoute(
+      () => {
+        set = AsyncLocalStorage.bind(() => emit.set({ late: true }))
+        return handler()
+      },
+      { logger: emit },
+    )
+    const request = new NextRequest('http://x/a')
+    await end(
+      await Promise.resolve(route(request, { params: Promise.resolve({}) })).catch(() => undefined),
+    )
+    expect(transport.entries).toHaveLength(1)
+    expect(set()).toBe(false)
+  }
+})
+
+test('HEAD does not wait for an event stream', async () => {
+  const { emit, transport } = createTestEmitter()
+  const route = instrumentRoute(
+    () => new Response(new ReadableStream(), { headers: { 'content-type': 'text/event-stream' } }),
+    { logger: emit },
+  )
+  const request = new NextRequest('http://x/chat', { method: 'HEAD' })
+  await route(request, { params: Promise.resolve({}) })
+  expect(transport.entries[0]).toMatchObject({ message: 'route-handled', context: { status: 200 } })
 })

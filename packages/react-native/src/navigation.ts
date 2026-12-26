@@ -4,11 +4,25 @@ import { loadExpoRouter } from './load-expo-router.js'
 import { loadReactNavigation } from './load-react-navigation.js'
 import { useTrackOnChange } from './track-on-change.js'
 
-export function useExpoRouterTracking(client: EmitIoStrategy): void {
+export type ExpoRouterTrackingOptions = {
+  /**
+   * The search params to send with the screen (default: none). Any link that opens the app can set
+   * them, and links to reset a password or to sign in have secrets there.
+   */
+  params?: readonly string[]
+}
+
+export function useExpoRouterTracking(
+  client: EmitIoStrategy,
+  options: ExpoRouterTrackingOptions = {},
+): void {
   const { usePathname, useGlobalSearchParams } = loadExpoRouter()
 
   const pathname = usePathname()
-  const params = useGlobalSearchParams()
+  const all = useGlobalSearchParams()
+  const names = options.params?.filter((name) => all[name] !== undefined) ?? []
+  const params =
+    names.length > 0 ? Object.fromEntries(names.map((name) => [name, all[name]])) : undefined
 
   // Expo Router returns a new params object when any part of the navigation state changes
   useTrackOnChange(() => client.logScreen?.(pathname, params), [pathname, client], params)

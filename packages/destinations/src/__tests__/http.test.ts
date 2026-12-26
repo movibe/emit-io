@@ -169,3 +169,35 @@ test('an entry that cannot be serialized does not cost the batch', async () => {
     { message: 'good' },
   ])
 })
+
+test('a row that toRow cannot build is reported, and the others are sent', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const bodies: string[] = []
+  const onError = vi.fn()
+  const transport = new ClickHouseTransport({
+    url: 'http://ch',
+    toRow: ({ context }) => ({ user: (context as any).user.id }),
+    fetch: async (_url, init) => {
+      bodies.push(init?.body as string)
+      return new Response()
+    },
+    onError,
+  })
+  const entry = { level: 1, timestamp: new Date() }
+  transport.log({ ...entry, message: 'good', context: { user: { id: 1 } } })
+  transport.log({ ...entry, message: 'bad', context: {} })
+  await transport.flush()
+  expect(bodies).toEqual(['{"user":1}'])
+  expect(onError).toHaveBeenCalledOnce()
+  expect(onError).toHaveBeenCalledWith(expect.any(TypeError), [
+    expect.objectContaining({ message: 'bad' }),
+  ])
+
+  // With nothing left there is no request
+  onError.mockClear()
+  transport.log({ ...entry, message: 'bad' })
+  await transport.close()
+  expect(bodies).toHaveLength(1)
+  expect(onError).toHaveBeenCalledOnce()
+  error.mockRestore()
+})

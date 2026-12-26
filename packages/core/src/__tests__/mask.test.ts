@@ -80,6 +80,10 @@ describe('mask', () => {
       url: 'https://example.com:8080/a?b=1#c',
       note: 'a = b @ 10',
       text: 'basic authentication, bearer of news, tokenizer=fast',
+      prose: 'Bearer of good news. Bearer authentication, bearer internationalization',
+      names: 'sk-learn-pipeline-of-models npm_config_registry_url ASIA-PACIFIC-REGION-SOUTH',
+      // Snowflakes of Discord and X, and nanoseconds. The first two pass the checksum.
+      snowflakes: '412345678901234561 41234567890123458 1766740000000000000 1212092628029698048',
     }
     expect(maskEntry({ context }).context).toBe(context)
   })
@@ -89,6 +93,17 @@ describe('mask', () => {
     ['card 4111 1111 1111 1111.', 'card ****1111.'],
     ['amex 378282246310005', 'amex ****0005'],
     ['Authorization: Bearer abc123def456', 'Authorization: Bearer ***'],
+    [`Authorization: Bearer ${'abcdefghijklmnopqrstuvwxyz'}`, 'Authorization: Bearer ***'],
+    ['{"authorization":"Bearer abcdefghij"}', '{"authorization":"Bearer ***"}'],
+    ['sent bearer QWERTYuiopASDFGHjklzxcvb', 'sent bearer ***'],
+    [`key sk_live_${'abcdefghijklmnop'}`, 'key sk_live_***'],
+    [`key ghp_${'abcdefghijklmnopqrst'}`, 'key ghp_***'],
+    [`key sk-${'abcdefghijklmnopqrstuvwxyz'}`, 'key sk-***'],
+    [`key AKIA${'ABCDEFGHIJKLMNOP'}`, 'key AKIA***'],
+    ['visa 4000000000000000006', 'visa ****0006'],
+    ['visa 4000 0000 0000 0000 006.', 'visa ****0006.'],
+    ['unionpay 6205500000000000004', 'unionpay ****0004'],
+    ['card 4111 1111 1111 1111 123', 'card ****1111 123'],
     ['jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig-x_1', 'jwt eyJ***'],
     ['postgres://app:hunter2@db:5432/app', 'postgres://app:***@db:5432/app'],
     ['redis://:hunter2@cache', 'redis://:***@cache'],
@@ -130,7 +145,7 @@ describe('mask', () => {
       card: '****1111',
       cycle: { token: '[REDACTED]', self: '[Circular]' },
       user: { id: 1, email: 'a***@***.com' },
-      plain,
+      plain: { id: 1 },
     })
     expect(cycle.token).toBe('x')
   })
@@ -161,4 +176,11 @@ describe('mask', () => {
       expect(performance.now() - startedAt, JSON.stringify(unit)).toBeLessThan(1000)
     }
   })
+})
+
+test('a toJSON that hides fields is what transports get', () => {
+  const user = { password: 'x', nick: 'secret nick', toJSON: () => ({ id: 1 }) }
+  const context = maskEntry({ context: { user, at: new Date(0) } }).context
+  expect(context?.user).toEqual({ id: 1 })
+  expect(context?.at).toBeInstanceOf(Date)
 })

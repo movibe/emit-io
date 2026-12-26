@@ -40,7 +40,7 @@ The fields of an entry are in `context`, so a query reads `context.requestId`. I
 
 ### ClickHouse
 
-The table `logs` has these columns. Pass `toRow` for others.
+The table `logs` has these columns. Pass `toRow` for others. An entry for which it throws is reported through `onError` and left out.
 
 ```sql
 CREATE TABLE logs (

@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 import { EmitIoStrategy } from '../index.js'
 import { redact } from '../plugins/redact.js'
-import { createMockTransport } from '../test-utils.js'
+import { createMockTransport, createTestEmitter } from '../test-utils.js'
 import type { LogEntry } from '../types.js'
 import { LogLevel } from '../types.js'
 
@@ -224,5 +224,38 @@ describe('redact: toJSON', () => {
   test('dates are untouched', () => {
     const at = new Date()
     expect(redact({ paths: ['*.password'] })(makeEntry({ at }))?.context?.at).toBe(at)
+  })
+})
+
+describe('redact: several paths at once', () => {
+  test('a toJSON that hides the field is what providers and transports get', () => {
+    const { emit, provider, transport } = createTestEmitter()
+    emit.addPlugin(redact({ paths: ['password'] }))
+    const login = { password: 'secret', toJSON: () => ({ id: 1 }) }
+    emit.event('login', login)
+    emit.info('login', login)
+    expect({ ...(provider.events[0].properties as object) }).toEqual({ id: 1 })
+    expect({ ...transport.entries[0].context }).toEqual({ id: 1 })
+    expect(login.password).toBe('secret')
+  })
+
+  test('array items are removed by their original index', () => {
+    const run = (paths: string[], context: Record<string, unknown>) =>
+      redact({ paths, remove: true })(makeEntry(context))?.context
+    const ids = ['private-A', 'private-B', 'public']
+    expect(run(['ids.0', 'ids.1'], { ids })).toEqual({ ids: ['public'] })
+    expect(run(['ids.1', 'ids.0'], { ids })).toEqual({ ids: ['public'] })
+    expect(run(['ids.0', 'ids.1.secret'], { ids: [{ a: 1 }, { secret: 's', b: 2 }] })).toEqual({
+      ids: [{ b: 2 }],
+    })
+    expect(run(['*.0', 'ids.1'], { ids })).toEqual({ ids: ['public'] })
+    expect(ids).toHaveLength(3)
+  })
+
+  test('a path that ends where another goes on wins', () => {
+    const result = redact({ paths: ['user', 'user.password'] })(
+      makeEntry({ user: { password: 'x' } }),
+    )
+    expect(result?.context).toEqual({ user: '[REDACTED]' })
   })
 })

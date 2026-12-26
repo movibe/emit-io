@@ -38,13 +38,11 @@ export async function trackRequest<T extends Response>(
   })
   const { logger, path } = lifecycle
   const startedAt = Date.now()
-  const outcome = (status?: number) => ({
-    ...lifecycle.fields,
-    method,
-    path,
-    status,
-    durationMs: Date.now() - startedAt,
-  })
+  const outcome = (status?: number) => {
+    // Without autoLog this only ends the request, so that set() does not accept fields any more
+    lifecycle.abort()
+    return { ...lifecycle.fields, method, path, status, durationMs: Date.now() - startedAt }
+  }
 
   const logFailure = (err: unknown, status: number) =>
     logger.error(options.failed, { ...outcome(status), error: getErrorMessage(err), err })
@@ -52,11 +50,15 @@ export async function trackRequest<T extends Response>(
   return lifecycle.run(async () => {
     try {
       const res = await handler(lifecycle)
-      return whenResponseEnds(res, ({ aborted, error }) => {
-        if (error !== undefined) logFailure(error, res.status)
-        else if (aborted) logger.info('request-aborted', outcome())
-        else logger.info(options.completed, outcome(res.status))
-      })
+      return whenResponseEnds(
+        res,
+        ({ aborted, error }) => {
+          if (error !== undefined) logFailure(error, res.status)
+          else if (aborted) logger.info('request-aborted', outcome())
+          else logger.info(options.completed, outcome(res.status))
+        },
+        { method },
+      )
     } catch (err) {
       const status = options.getThrownStatus?.(err)
       if (status !== undefined) logger.info(options.completed, outcome(status))

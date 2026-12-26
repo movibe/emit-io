@@ -1,4 +1,6 @@
 import { getErrorDetails } from './error.js'
+import { shallowCopy } from './plugins/redact.js'
+import type { LogEntry } from './types.js'
 
 /**
  * True when plain JSON.stringify is safe and lossless, which is the common case and much faster
@@ -52,4 +54,51 @@ export function safeStringify(value: unknown): string {
     ancestors.push({ source: current, output })
     return output
   })
+}
+
+function snapshot(value: unknown, ancestors: object[]): unknown {
+  if (typeof value !== 'object' || value === null || ArrayBuffer.isView(value)) return value
+  if (value instanceof Date) return new Date(value)
+  if (ancestors.includes(value)) return '[Circular]'
+  ancestors.push(value)
+  const copy = snapshotObject(value, ancestors)
+  ancestors.pop()
+  return copy
+}
+
+function snapshotObject(value: object, ancestors: object[]): unknown {
+  if (Array.isArray(value)) return value.map((item) => snapshot(item, ancestors))
+  if (value instanceof Error) {
+    // Its other fields may lead to sockets and whole requests, and are not serialized
+    const copy = shallowCopy(value)
+    copy.cause = snapshot(value.cause, ancestors)
+    return copy
+  }
+  if (typeof (value as { toJSON?: unknown }).toJSON === 'function') {
+    const json = (value as { toJSON(): unknown }).toJSON()
+    if (json !== value) return snapshot(json, ancestors)
+  }
+  const keys = Object.keys(value)
+  // Such as a Map: a serializer may know what to do with it
+  if (keys.length === 0) return value
+  const copy = shallowCopy(value)
+  for (const key of keys) if (key in copy) copy[key] = snapshot(copy[key], ancestors)
+  return copy
+}
+
+/**
+ * The entry as it is now, for transports that serialize it later: the caller may change its objects
+ * in the meantime, after they were masked.
+ */
+export function snapshotEntry(entry: LogEntry): LogEntry {
+  try {
+    return {
+      ...entry,
+      context: snapshot(entry.context, []) as LogEntry['context'],
+      error: snapshot(entry.error, []) as LogEntry['error'],
+    }
+  } catch {
+    // A throwing getter or toJSON: the serializers have an answer to that
+    return entry
+  }
 }

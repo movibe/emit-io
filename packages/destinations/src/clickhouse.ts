@@ -1,5 +1,5 @@
 import { HTTPTransport, type LogEntry, safeStringify } from 'emit-io-core'
-import { type DeliveryOptions, levelName, serializeEach, trimSlash } from './http.js'
+import { type DeliveryOptions, levelName, serializeRows, trimSlash } from './http.js'
 
 export type ClickHouseTransportOptions = DeliveryOptions & {
   /** The HTTP interface, e.g. `http://localhost:8123` */
@@ -47,7 +47,7 @@ export class ClickHouseTransport extends HTTPTransport {
       ...delivery,
       url: `${trimSlash(url)}/?${params}`,
       headers: { 'x-clickhouse-user': username, 'x-clickhouse-key': password },
-      serializer: (entries) => serializeEach(entries, toRow).join('\n'),
+      serializer: (entries) => serializeRows(entries, toRow, delivery.onError).join('\n'),
     })
   }
 }

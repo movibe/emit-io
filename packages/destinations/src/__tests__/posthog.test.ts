@@ -151,3 +151,39 @@ test('with a client library', () => {
   new PostHogProvider({ client: { ...client, screen } }).screen('Cart', { b: 2 })
   expect(screen).toHaveBeenCalledWith('Cart', { b: 2 })
 })
+
+test('a rejected promise of the SDK is reported, not left unhandled', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const fail = () => Promise.reject(new Error('down'))
+  const base = { capture: fail, identify: fail, captureException: fail, reset: fail }
+  for (const client of [base, { ...base, screen: fail }]) {
+    error.mockClear()
+    const provider = new PostHogProvider({ client })
+    const emit = new EmitIoStrategy({ providers: [provider], emitAppOpenOnInit: false })
+    emit.event('a')
+    emit.setUser({ id: 'u' })
+    emit.logScreen('Home')
+    emit.captureError('f', 'n', false, new Error('x'))
+    emit.reset()
+    await vi.waitFor(() => expect(error).toHaveBeenCalledTimes(5))
+  }
+  error.mockRestore()
+})
+
+test('close() stops the timer of the queue, flush() does not', async () => {
+  vi.useFakeTimers()
+  try {
+    const fetch = vi.fn(async () => new Response())
+    const provider = new PostHogProvider({ apiKey: 'k', fetch })
+    const emit = new EmitIoStrategy({ providers: [provider], emitAppOpenOnInit: false })
+    emit.event('a')
+    await emit.flush()
+    emit.event('b')
+    expect(vi.getTimerCount()).toBe(1)
+    await emit.close()
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
+})

@@ -1,4 +1,5 @@
 import { bindRequest, type RequestFields, runWithContext } from './context.js'
+import { settlesWithin } from './guard.js'
 import { createId } from './id.js'
 import type { EmitIoStrategy } from './index.js'
 
@@ -113,23 +114,39 @@ export type ResponseEnd = {
   error?: unknown
 }
 
+export type ResponseEndOptions = {
+  /** Of the request. The body of the answer to a HEAD is never read, so nothing waits for it. */
+  method?: string
+  /**
+   * Called when it has to wait, with a promise that resolves after `onEnd`: use it to keep a
+   * serverless function alive and flush the logger.
+   */
+  onStream?: (ended: Promise<void>) => void
+}
+
+/** How long a cancelled stream may take to clean up before the request ends without it */
+const CANCEL_TIMEOUT_MS = 1000
+
 /**
  * Calls `onEnd` when the response is done: at once, or for a server-sent event stream when its body
  * ends, so that what happens while streaming (such as the tokens of an AI answer) is still part of
  * the request. Send the response it returns.
- *
- * `onStream` is called when it has to wait, with a promise that resolves after `onEnd`: use it to
- * keep a serverless function alive and flush the logger.
  */
 export function whenResponseEnds<T extends Response>(
   response: T,
   onEnd: (end: ResponseEnd) => void,
-  onStream?: (ended: Promise<void>) => void,
+  { method, onStream }: ResponseEndOptions = {},
 ): T {
   const isStream = response.headers.get('content-type')?.startsWith('text/event-stream')
   if (!isStream || !response.body) {
     onEnd({})
     return response
+  }
+  if (method === 'HEAD') {
+    onEnd({})
+    // Whatever produces the stream would run on. A body that is in use is not ours to cancel.
+    response.body.cancel().catch(() => {})
+    return new Response(null, response) as T
   }
 
   let settle = () => {}
@@ -139,6 +156,7 @@ export function whenResponseEnds<T extends Response>(
     }),
   )
   let ended = false
+  let cancelled = false
   const end = (result: ResponseEnd) => {
     if (ended) return
     ended = true
@@ -151,6 +169,8 @@ export function whenResponseEnds<T extends Response>(
     async pull(controller) {
       try {
         const { done, value } = await reader.read()
+        // Cancelling also ends the read that was waiting
+        if (cancelled) return
         if (!done) {
           controller.enqueue(value)
           return
@@ -158,13 +178,21 @@ export function whenResponseEnds<T extends Response>(
         end({})
         controller.close()
       } catch (error) {
+        if (cancelled) return
         end({ error })
         controller.error(error)
       }
     },
-    cancel(reason) {
+    async cancel(reason) {
+      cancelled = true
+      const cancelling = reader.cancel(reason)
+      // First the source, which may still add to the request, such as the usage of an AI call
+      await settlesWithin(
+        cancelling.catch(() => {}),
+        CANCEL_TIMEOUT_MS,
+      )
       end({ aborted: true })
-      return reader.cancel(reason)
+      return cancelling
     },
   })
   return new Response(body, response) as T
@@ -251,7 +279,10 @@ export function instrumentFetch<
           else if (aborted) lifecycle.abort()
           else lifecycle.complete(response.status)
         },
-        (ended) => getWaitUntil(rest)?.(ended.then(() => logger.flush())),
+        {
+          method: request.method,
+          onStream: (ended) => getWaitUntil(rest)?.(ended.then(() => logger.flush())),
+        },
       )
       return withHeader(sent, requestIdHeader, lifecycle.requestId) as TResponse
     } catch (err) {

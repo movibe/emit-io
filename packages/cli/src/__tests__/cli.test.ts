@@ -67,6 +67,9 @@ describe('logs', () => {
     expect(await logs('--since', '2026-01-02T11:00:00Z')).toEqual(['third'])
     expect(await logs('--where', 'requestId=b')).toEqual(['third'])
     expect(await logs('--where', 'ai.model=x', '--where', 'gen_ai.model=y')).toEqual(['second'])
+    expect(await logs('--where', 'msg=second')).toEqual(['second'])
+    expect(await logs('--where', 'level=INFO', '--where', 'requestId=b')).toEqual(['third'])
+    expect(await logs('--where', 'missing=undefined')).toEqual([])
     expect(await logs('--grep', 'thi')).toEqual(['third'])
     expect(await logs('-n', '2')).toEqual(['second', 'third'])
     await logs('--json', '-n', '1')
@@ -162,6 +165,24 @@ describe('the built program', () => {
     }
   })
 
+  test('keeps following when the old file is deleted', async () => {
+    await write({ 'logs/2026-01-01.ndjson': line('INFO', '1') })
+    const { child, messages } = await start('logs', join(dir, 'logs'), '-f', '--json')
+    let failed = ''
+    child.stderr.on('data', (data) => {
+      failed += data
+    })
+    try {
+      await vi.waitFor(() => expect(messages()).toEqual(['1']), 5000)
+      await write({ 'logs/2026-01-02.ndjson': line('INFO', '2') })
+      await rm(join(dir, 'logs/2026-01-01.ndjson'))
+      await vi.waitFor(() => expect(messages()).toEqual(['1', '2']), 5000)
+      expect(failed).toBe('')
+    } finally {
+      child.kill()
+    }
+  })
+
   test('reads the standard input', async () => {
     const { child, messages } = await start('logs', '-', '--level', 'info', '--json')
     child.stdin.end(line('DEBUG', 'no') + line('INFO', 'yes'))
@@ -194,6 +215,19 @@ describe('audit verify', () => {
     expect(output[0]).toMatch(/a0 .* was changed$/)
     expect(output[1]).toMatch(/a2 .* comes after records that are missing$/)
     expect(output[2]).toBe('2 records in 1 chains, 2 problems')
+
+    output = []
+    expect(await run(['audit', 'verify', join(dir, 'ok.ndjson'), '--json'])).toBe(0)
+    expect(JSON.parse(output.join('\n'))).toEqual({ records: 3, chains: 1, problems: [] })
+    output = []
+    expect(await run(['audit', 'verify', join(dir, 'bad.ndjson'), '--json'])).toBe(1)
+    expect(JSON.parse(output.join('\n'))).toMatchObject({
+      records: 2,
+      problems: [
+        { type: 'changed', record: { action: 'a0' } },
+        { type: 'missing', record: { action: 'a2' } },
+      ],
+    })
   })
 
   test('nothing to check is not a success', async () => {

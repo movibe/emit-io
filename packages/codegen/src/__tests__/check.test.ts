@@ -259,3 +259,18 @@ describe('snapshot save/load round-trip', () => {
     expect(diff.propsAdded).toHaveLength(0)
   })
 })
+
+describe('method names of the tracker', () => {
+  const methodsRenamed = (before: string[], after: string[]) => {
+    const snapshot = (names: string[]) => buildSnapshot(names.map((name) => makeEvent(name, [])))
+    return diffSnapshots(snapshot(after), snapshot(before)).methodsRenamed
+  }
+
+  test('an event that takes the name of another is a breaking change', () => {
+    expect(methodsRenamed(['page-view'], ['page-view', 'page_view'])).toEqual([
+      { event: 'page-view', from: 'pageView', to: 'pageView_2' },
+    ])
+    expect(methodsRenamed(['page_view'], ['page_view', 'page-view'])).toEqual([])
+    expect(methodsRenamed(['a'], ['a', 'b'])).toEqual([])
+  })
+})

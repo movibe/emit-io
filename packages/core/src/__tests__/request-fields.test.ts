@@ -1,5 +1,6 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import {
+  captureContext,
   createError,
   EmitError,
   instrumentFetch,
@@ -210,4 +211,55 @@ test('sample() never drops what keep() selects', () => {
   emit.info('slow', { durationMs: 5000 })
   emit.error('failed')
   expect(transport.entries.map((entry) => entry.message)).toEqual(['slow', 'failed'])
+})
+
+test('HEAD ends an event stream at once and cancels it', async () => {
+  const { emit, transport } = createTestEmitter()
+  let cancelled = false
+  const body = new ReadableStream({
+    cancel: () => {
+      cancelled = true
+    },
+  })
+  const handler = instrumentFetch(
+    (_request: Request) => new Response(body, { headers: { 'content-type': 'text/event-stream' } }),
+    { logger: emit },
+  )
+  const response = await handler(new Request('http://x/sse', { method: 'HEAD' }))
+  expect(transport.entries.map((e) => e.message)).toEqual(['request-start', 'request-complete'])
+  expect(cancelled).toBe(true)
+  expect(response.body).toBeNull()
+  expect(response.headers.get('content-type')).toBe('text/event-stream')
+})
+
+test('what a stream reports while it is cancelled is part of the request', async () => {
+  const { emit, transport } = createTestEmitter()
+  const serve = (cancel: () => Promise<void>) =>
+    instrumentFetch(
+      (_request: Request) => {
+        const inContext = captureContext()
+        return new Response(new ReadableStream({ cancel: () => inContext(cancel) }), {
+          headers: { 'content-type': 'text/event-stream' },
+        })
+      },
+      { logger: emit },
+    )(new Request('http://x/sse'))
+  const last = () => transport.entries.at(-1)
+
+  await (
+    await serve(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1))
+      emit.set({ tokens: 7 })
+    })
+  ).body?.cancel()
+  expect(last()).toMatchObject({ message: 'request-aborted', context: { tokens: 7 } })
+
+  transport.clear()
+  const failing = await serve(() => Promise.reject(new Error('no')))
+  await expect(failing.body?.cancel()).rejects.toThrow('no')
+  expect(last()?.message).toBe('request-aborted')
+
+  transport.clear()
+  void (await serve(() => new Promise(() => {}))).body?.cancel()
+  await vi.waitFor(() => expect(last()?.message).toBe('request-aborted'), 3000)
 })

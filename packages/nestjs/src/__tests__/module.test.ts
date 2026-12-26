@@ -84,6 +84,11 @@ class OrdersController {
     throw 'just a string'
   }
 
+  @Get('object')
+  object() {
+    throw { message: 'Login failed', password: 'secret' }
+  }
+
   @Get('not-found')
   notFound() {
     throw new NotFoundException()
@@ -249,6 +254,13 @@ describe.each([
     // Not as the cause: redact() works on the payload
     expect(error.cause).toBeUndefined()
     expect(extra.err).toBe('just a string')
+  })
+
+  test('secrets of a thrown object do not reach the providers', async () => {
+    const { url, provider } = await setup()
+    await fetch(`${url}/orders/object`)
+    const [, , , , extra] = provider.error.mock.calls[0]
+    expect(extra.err).toEqual({ message: 'Login failed', password: '[REDACTED]' })
   })
 
   test('captures an HttpException from 500 on, but not below', async () => {

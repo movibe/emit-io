@@ -7,6 +7,7 @@ export {
   useScreenTracking,
   useTrackEvent,
 } from './hooks.js'
+export type { ExpoRouterTrackingOptions } from './navigation.js'
 export {
   useExpoRouterTracking,
   useNavigationTracking,

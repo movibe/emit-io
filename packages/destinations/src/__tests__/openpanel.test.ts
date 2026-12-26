@@ -162,3 +162,30 @@ test('AI events outside a request work without crypto.randomUUID (React Native)'
     vi.unstubAllGlobals()
   }
 })
+
+test('a rejected clear() of the SDK is reported, not left unhandled', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const client = { track() {}, identify() {}, clear: () => Promise.reject(new Error('down')) }
+  new EmitIoStrategy({ providers: [new OpenPanelProvider({ client })] }).reset()
+  await vi.waitFor(() => expect(error).toHaveBeenCalledOnce())
+  error.mockRestore()
+})
+
+test('close() stops the timers of the queues', async () => {
+  vi.useFakeTimers()
+  try {
+    const provider = new OpenPanelProvider({
+      clientId: 'id',
+      clientSecret: 's',
+      fetch: async () => new Response(),
+    })
+    const emit = new EmitIoStrategy({ providers: [provider], emitAppOpenOnInit: false })
+    for (let i = 0; i < 12; i++) emit.event('a')
+    await emit.flush()
+    expect(vi.getTimerCount()).toBe(10)
+    await emit.close()
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
+})

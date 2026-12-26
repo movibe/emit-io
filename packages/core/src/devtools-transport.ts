@@ -1,4 +1,4 @@
-import { safeStringify } from './serialize.js'
+import { safeStringify, snapshotEntry } from './serialize.js'
 import type { LogEntry, Transport } from './types.js'
 import { LEVEL_LABELS, LogLevel, resolveEnabled } from './types.js'
 
@@ -132,7 +132,7 @@ export class DevToolsTransport implements Transport {
     if (this.buffer.length >= this.bufferSize) {
       this.buffer.shift() // drop oldest
     }
-    this.buffer.push(entry)
+    this.buffer.push(snapshotEntry(entry))
   }
 
   log(entry: LogEntry): void {

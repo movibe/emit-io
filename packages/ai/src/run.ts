@@ -1,4 +1,4 @@
-import { type EmitIoStrategy, getContext, runWithContext } from 'emit-io-core'
+import { captureContext, type EmitIoStrategy } from 'emit-io-core'
 import { type AIUsage, addUsage, getCost, type ModelPrice, roundCost } from './usage.js'
 
 type AnyEmitter = EmitIoStrategy<any, any>
@@ -28,8 +28,11 @@ export type AIOptions = {
    * the analytics consent and never includes content or error messages.
    */
   event?: string
-  /** Called after every run is logged, e.g. to bill it. Errors are reported through console.error. */
-  onRun?: (run: AIRun) => void
+  /**
+   * Called after every run is logged, e.g. to bill it. Nothing waits for the promise it may return.
+   * Errors and rejections are reported through console.error.
+   */
+  onRun?: (run: AIRun) => unknown
   /** The fetch that `ai.fetch` calls (default: the global one) */
   fetch?: typeof fetch
 }
@@ -87,6 +90,8 @@ export type ModelCall = {
   responseId?: string
   finishReason?: string
   usage?: AIUsage
+  /** The answer was cut short, so `usage` is too low to have a cost */
+  isPartial?: boolean
   timeToFirstChunkMs?: number
 }
 
@@ -101,6 +106,11 @@ export type RunRecorder = {
   fail(error: unknown): void
   /** Logs ai-aborted: the user or the client gave up */
   abort(): void
+}
+
+/** Observability must not break the AI call: this is code of the user, onRun or a transform. */
+function reportFailure(error: unknown): void {
+  console.error('[emit-io-ai] could not report a run:', error)
 }
 
 const MESSAGES = {
@@ -171,7 +181,7 @@ export function createRunFactory(options: AIOptions): (start: StartRunOptions) =
 
   return ({ operation = 'chat', name, provider, model, input }) => {
     // A stream ends outside the async context of the request it started in
-    const context = getContext()
+    const inStartContext = captureContext()
     const startedAt = performance.now()
     const run: Omit<AIRun, 'status' | 'durationMs'> = {
       operation,
@@ -218,14 +228,12 @@ export function createRunFactory(options: AIOptions): (start: StartRunOptions) =
           const tools = result.tools.map((tool) => tool.name)
           logger.event(event as any, { ...fields, status, ...(tools.length > 0 && { tools }) })
         }
-        onRun?.(result)
+        Promise.resolve(onRun?.(result)).catch(reportFailure)
       }
       try {
-        if (context) runWithContext(context, report)
-        else report()
+        inStartContext(report)
       } catch (error) {
-        // Observability must not break the AI call: this is code of the user, onRun or a transform
-        console.error('[emit-io-ai] could not report a run:', error)
+        reportFailure(error)
       }
     }
 
@@ -240,7 +248,7 @@ export function createRunFactory(options: AIOptions): (start: StartRunOptions) =
         if (call.finishReason) run.finishReasons.push(call.finishReason)
         // Each call at the price of its own model: a run may use several
         const price = prices[call.responseModel ?? ''] ?? prices[call.model ?? model]
-        const callCost = getCost(usage, price)
+        const callCost = call.isPartial ? undefined : getCost(usage, price)
         cost = cost === undefined || callCost === undefined ? undefined : roundCost(cost + callCost)
       },
       tool({ name, durationMs, error }) {

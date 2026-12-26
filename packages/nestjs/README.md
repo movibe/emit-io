@@ -127,7 +127,7 @@ Levels are set with `minLevel` of each transport. The `logger: ['error', 'warn']
 
 ### Errors
 
-An unexpected error in a handler, pipe, or inner interceptor is reported with `logger.captureError(controllerName, methodName, false, error, { requestId })` and rethrown unchanged. Expected errors are not reported: `HttpException` below 500, `RpcException`, and `WsException`.
+An unexpected error in a handler, pipe, or inner interceptor is reported with `logger.captureError(controllerName, methodName, false, error, { requestId })` and rethrown unchanged. Expected errors are not reported: `HttpException` below 500, `RpcException`, and `WsException`. A thrown value that is not an `Error` goes along as `err`, with secrets masked for the providers too.
 
 A failed request logs:
 

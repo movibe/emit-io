@@ -48,6 +48,7 @@ Messages, Responses, Chat Completions and Embeddings are recorded, whole or stre
 
 - Each HTTP request is one run, so a retry of the SDK is another run.
 - A timeout of the SDK is logged as `ai-aborted`: it cancels the request the same way your own `signal` does.
+- A stream that ends before the answer is complete is logged as `ai-failed`.
 - Chat Completions streams report tokens only with `stream_options: { include_usage: true }`.
 - Do not give `ai.fetch` to a provider of the AI SDK that also has the telemetry: every call would count twice.
 
@@ -99,7 +100,7 @@ Inside a request logged by an emit-io adapter or `instrumentFetch`, the entry th
 
 Each model call is priced with its own model: first by the exact model that answered, then by the one you asked for. Cached input uses `cacheRead` and `cacheWrite`, which default to the price of the input.
 
-There is no built-in price list, because it would go stale without notice. When a call has no price or reports no tokens, the cost of its run and of its request is left out rather than being too low. Reranking is such a call, because the AI SDK does not report its tokens.
+There is no built-in price list, because it would go stale without notice. When a call has no price or reports no tokens, the cost of its run and of its request is left out rather than being too low. So is the cost of a streamed answer that was cut short, whose tokens are those known until then. Reranking is such a call, because the AI SDK does not report its tokens.
 
 ## Content
 
@@ -129,7 +130,7 @@ createAI({
 })
 ```
 
-The event never has content or error messages. `onRun` runs synchronously after every run, with the numbers of [`AIRun`](./src/run.ts); an error it throws is reported through `console.error`.
+The event never has content or error messages. `onRun` runs synchronously after every run, with the numbers of [`AIRun`](./src/run.ts); an error it throws, or the rejection of a promise it returns, is reported through `console.error`.
 
 ## License
 

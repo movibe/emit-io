@@ -29,7 +29,7 @@ describe('useExpoRouterTracking', () => {
     const client = { logScreen: vi.fn() }
     pathname = '/product'
     params = () => ({ id: '1' })
-    const { rerender } = renderHook(() => useExpoRouterTracking(client as any))
+    const { rerender } = renderHook(() => useExpoRouterTracking(client as any, { params: ['id'] }))
     rerender()
     expect(client.logScreen).toHaveBeenCalledOnce()
 
@@ -42,6 +42,18 @@ describe('useExpoRouterTracking', () => {
       ['/product', { id: '2' }],
       ['/cart', { id: '2' }],
     ])
+  })
+
+  test('sends only the params that were asked for', () => {
+    pathname = '/reset'
+    params = () => ({ token: 'secret', email: 'user@example.com', from: 'mail' })
+    const calls = (options?: { params: string[] }) => {
+      const client = { logScreen: vi.fn() }
+      renderHook(() => useExpoRouterTracking(client as any, options))
+      return client.logScreen.mock.calls
+    }
+    expect(calls()).toEqual([['/reset', undefined]])
+    expect(calls({ params: ['from', 'missing'] })).toEqual([['/reset', { from: 'mail' }]])
   })
 })
 

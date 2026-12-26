@@ -48,3 +48,14 @@ test('a client that leaves aborts it, also without an execution context', async 
   await reader?.cancel()
   expect(messages()).toEqual(['request-start', 'request-aborted'])
 })
+
+test('HEAD does not wait for the stream', async () => {
+  const { app, messages } = setup()
+  const waitUntil = vi.fn()
+  const ctx = { waitUntil, passThroughOnException() {} } as any
+  const res = await app.request('/sse', { method: 'HEAD' }, {}, ctx)
+  expect(res.headers.get('content-type')).toContain('text/event-stream')
+  expect(res.headers.get('x-request-id')).toBeTruthy()
+  expect(messages()).toEqual(['request-start', 'request-complete'])
+  for (const [promise] of waitUntil.mock.calls) await promise
+})

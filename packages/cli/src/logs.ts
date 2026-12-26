@@ -1,4 +1,4 @@
-import { open } from 'node:fs/promises'
+import { type FileHandle, open } from 'node:fs/promises'
 import { inspect, stripVTControlCharacters, styleText } from 'node:util'
 import { expandPaths, type LogLine, parseLine, readLines } from './files.js'
 
@@ -34,7 +34,13 @@ function matches(line: string, entry: LogLine, options: LogsOptions): boolean {
   return (
     levels.includes(entry.level) &&
     (since === undefined || Date.parse(entry.time) >= since) &&
-    where.every(([key, value]) => String(getValue(entry.context, key)) === value) &&
+    where.every(([key, value]) =>
+      // `requestId`, and also the fields of the line itself: `msg`, `level`, `error.name`
+      [entry.context, entry].some((source) => {
+        const found = getValue(source, key)
+        return found !== undefined && String(found) === value
+      }),
+    ) &&
     (grep === undefined || line.includes(grep))
   )
 }
@@ -65,6 +71,16 @@ export function formatLine({ level, msg, time, context = {}, error }: LogLine): 
 const POLL_MS = 300
 const CHUNK_BYTES = 1 << 20
 
+/** FileTransport deletes old files, and may do it between two reads. */
+async function openIfExists(path: string): Promise<FileHandle | undefined> {
+  try {
+    return await open(path)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    throw error
+  }
+}
+
 /** Prints the newest file and what is added to it, then the file of the next day. Never returns. */
 async function follow(paths: string[], print: (line: string) => void, onCaughtUp: () => void) {
   const chunk = Buffer.alloc(CHUNK_BYTES)
@@ -76,11 +92,13 @@ async function follow(paths: string[], print: (line: string) => void, onCaughtUp
     const newest = expandPaths(paths).at(-1)
     let bytesRead = 0
     if (current !== undefined) {
-      const file = await open(current)
-      if ((await file.stat()).size < offset) offset = 0 // Truncated
-      bytesRead = (await file.read(chunk, 0, CHUNK_BYTES, offset)).bytesRead
-      await file.close()
-      offset += bytesRead
+      const file = await openIfExists(current)
+      if (file) {
+        if ((await file.stat()).size < offset) offset = 0 // Truncated
+        bytesRead = (await file.read(chunk, 0, CHUNK_BYTES, offset)).bytesRead
+        await file.close()
+        offset += bytesRead
+      }
       // Whole lines only, and as bytes: a read may end inside a character
       const data = Buffer.concat([rest, chunk.subarray(0, bytesRead)])
       const end = data.lastIndexOf('\n') + 1

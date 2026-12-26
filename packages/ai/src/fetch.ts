@@ -1,7 +1,7 @@
 import { whenResponseEnds } from 'emit-io-core'
 import { conversationToText } from './content.js'
 import { type Answer, type Format, getFormat } from './formats.js'
-import type { RunRecorder, StartRunOptions } from './run.js'
+import type { ModelCall, RunRecorder, StartRunOptions } from './run.js'
 
 const HOSTS: Array<[host: RegExp, provider: string]> = [
   [/(^|\.)anthropic\.com$/, 'anthropic'],
@@ -31,27 +31,45 @@ function parseUrl(url: string): URL | undefined {
   return URL.canParse(url) ? new URL(url) : undefined
 }
 
-function report(run: RunRecorder, answer: Answer, timeToFirstChunkMs?: number): void {
+/** The JSON body of the request, which is still sent as it is */
+async function readRequest(input: unknown, init: RequestInit | undefined): Promise<ModelRequest> {
+  if (init?.body != null || !(input instanceof Request)) return parseJson(init?.body) ?? {}
+  try {
+    return parseJson(await input.clone().text()) ?? {}
+  } catch {
+    // Already used: fetch() rejects it
+    return {}
+  }
+}
+
+function report(
+  run: RunRecorder,
+  answer: Answer,
+  call?: Pick<ModelCall, 'isPartial' | 'timeToFirstChunkMs'>,
+): void {
   const { id, model, finishReason, usage, tools, text, error } = answer
-  run.call({ responseId: id, responseModel: model, finishReason, usage, timeToFirstChunkMs })
+  run.call({ ...call, responseId: id, responseModel: model, finishReason, usage })
   for (const name of tools) run.tool({ name })
   if (error === undefined) run.end(text)
   else run.fail(new Error(error))
 }
 
-/** Calls `onEvent` for each JSON payload of a server-sent event stream that goes through it. */
-function tapEvents(onEvent: (event: any) => void): TransformStream<Uint8Array, Uint8Array> {
+/** Calls `onData` for each payload of a server-sent event stream that goes through it. */
+function tapEvents(onData: (data: string) => void): TransformStream<Uint8Array, Uint8Array> {
   const decoder = new TextDecoder()
   let rest = ''
+  const readLine = (line: string) => {
+    if (line.startsWith('data:')) onData(line.slice(5).trim())
+  }
   return new TransformStream({
     transform(chunk, controller) {
       controller.enqueue(chunk)
       const lines = (rest + decoder.decode(chunk, { stream: true })).split('\n')
       rest = lines.pop() ?? ''
-      for (const line of lines) {
-        const event = line.startsWith('data:') ? parseJson(line.slice(5)) : undefined
-        if (event) onEvent(event)
-      }
+      for (const line of lines) readLine(line)
+    },
+    flush() {
+      readLine(rest)
     },
   })
 }
@@ -65,7 +83,11 @@ function observeStream(
 ): Response {
   const answer: Answer = { tools: [], text: '' }
   let timeToFirstChunkMs: number | undefined
-  const tap = tapEvents((event) => {
+  let hasEndMarker = false
+  const tap = tapEvents((data) => {
+    if (data === '[DONE]') hasEndMarker = true
+    const event = parseJson(data)
+    if (!event) return
     try {
       if (format.readEvent(event, answer)) timeToFirstChunkMs ??= performance.now() - startedAt
     } catch {
@@ -74,18 +96,19 @@ function observeStream(
   })
   const observed = new Response(response.body?.pipeThrough(tap), response)
   return whenResponseEnds(observed, ({ aborted, error }) => {
+    const isPartial = answer.finishReason === undefined && !hasEndMarker
     // The clients stop reading, which cancels the stream, after an error event or the last event
-    const isOver = answer.error !== undefined || answer.finishReason !== undefined
-    if (isOver || (error === undefined && !aborted)) {
-      report(run, answer, timeToFirstChunkMs)
+    if (answer.error !== undefined || !isPartial) {
+      report(run, answer, { isPartial, timeToFirstChunkMs })
       return
     }
     // What was used until then is still billed
     if (answer.usage) {
-      run.call({ responseId: answer.id, responseModel: answer.model, usage: answer.usage })
+      const { id: responseId, model: responseModel, usage } = answer
+      run.call({ responseId, responseModel, usage, isPartial })
     }
     if (aborted || signal?.aborted) run.abort()
-    else run.fail(error)
+    else run.fail(error ?? new Error('The stream ended before the answer was complete'))
   })
 }
 
@@ -103,7 +126,7 @@ export function createFetch(
     const format = url && getFormat(url.pathname)
     if (!format) return send()
 
-    const request: ModelRequest = parseJson(init?.body) ?? {}
+    const request = await readRequest(input, init)
     const { messages = request.input, system = request.instructions } = request
     const run = startRun({
       operation: format.operation,

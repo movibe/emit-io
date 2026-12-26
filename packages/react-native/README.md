@@ -66,7 +66,7 @@ The provider calls `client.init()` when it mounts, before any effect of its chil
 | `useCaptureError()` | `(feature, name, critical, err, extra?) => void` | Returns captureError function |
 | `useAppStateAnalytics(client)` | `void` | Tracks foreground/background transitions. Not needed with `trackAppState`, which already does |
 | `useNavigationTracking(client)` | `{ ref, onReady, onStateChange }` | Tracks screens via React Navigation |
-| `useExpoRouterTracking(client)` | `void` | Tracks screens via Expo Router |
+| `useExpoRouterTracking(client, opts?)` | `void` | Tracks screens via Expo Router, see [below](#useexporoutertracking) |
 
 Properties and params are compared by content, so an inline object does not send again on every render. Functions inside them are ignored in the comparison.
 
@@ -112,7 +112,15 @@ export default function App() {
 }
 ```
 
-Fires `screen(routeName, params)` whenever the current route name changes.
+Fires `screen(routeName, params)` whenever the current route name changes. The params go as they are: if links that open your app can set them, leave out secrets with [`redact`](../core/README.md#plugins).
+
+### `useExpoRouterTracking`
+
+```tsx
+useExpoRouterTracking(emit, { params: ['category'] })
+```
+
+Fires `screen(pathname, params)` with only the search params you list, and by default with none: any link that opens the app can set them, such as `/reset?token=...`.
 
 ## Sending to OpenPanel or PostHog
 

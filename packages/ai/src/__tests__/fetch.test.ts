@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import Anthropic from '@anthropic-ai/sdk'
+import { instrumentFetch } from 'emit-io-core'
 import { createTestEmitter } from 'emit-io-core/test'
 import OpenAI from 'openai'
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -143,6 +144,22 @@ describe('fetch for the Anthropic SDK', () => {
     for await (const event of stream) if (event.type === 'content_block_delta') break
     await vi.waitFor(() => expect(runs).toHaveLength(1))
     expect(runs[0]).toMatchObject({ status: 'aborted', usage: { inputTokens: 1300 } })
+    // The output tokens until then are not known
+    expect(runs[0].costUsd).toBeUndefined()
+  })
+
+  test('a stream that ends too early is a failure without a cost', async () => {
+    reply = { events: claudeEvents.slice(0, 4) }
+    const stream = await anthropic.messages.create({ ...params, stream: true })
+    for await (const _ of stream);
+    await vi.waitFor(() => expect(runs).toHaveLength(1))
+    expect(runs[0]).toMatchObject({
+      status: 'failed',
+      responseId: 'msg_1',
+      usage: { inputTokens: 1300 },
+      error: new Error('The stream ended before the answer was complete'),
+    })
+    expect(runs[0].costUsd).toBeUndefined()
   })
 
   test('an error inside the stream is a failure', async () => {
@@ -280,5 +297,56 @@ describe('fetch for the OpenAI SDK', () => {
     })
     await expect(offline.responses.create({ model: 'gpt', input: 'x' })).rejects.toThrow()
     expect(runs).toMatchObject([{ status: 'failed', calls: 0 }])
+  })
+})
+
+describe('fetch by hand', () => {
+  test('reads the model from a Request, which stays usable', async () => {
+    reply = { json: message }
+    const body = JSON.stringify(params)
+    const request = new Request(`${baseURL}/v1/messages`, { method: 'POST', body })
+    const response = await ai.fetch(request)
+    expect(await response.json()).toMatchObject({ id: 'msg_1' })
+    expect(runs).toMatchObject([{ ...claudeRun, model: 'claude' }])
+  })
+
+  test('ends a chat stream by its marker, by its reason, or fails it', async () => {
+    const run = async (text: string) => {
+      const { createAI: create } = await import('../index.js')
+      const results: AIRun[] = []
+      const { fetch } = create({
+        logger: createTestEmitter().emit,
+        onRun: (result) => results.push(result),
+        fetch: async () => new Response(text, { headers: { 'content-type': 'text/event-stream' } }),
+      })
+      await (await fetch('https://x.example/v1/chat/completions', { method: 'POST' })).text()
+      return results.map((result) => result.status)
+    }
+    const chunk = (reason?: string) =>
+      `data: ${JSON.stringify({ id: 'c', choices: [{ delta: { content: 'x' }, finish_reason: reason }] })}`
+    expect(await run(`${chunk()}\n\ndata: [DONE]\n\n`)).toEqual(['complete'])
+    // Without the last line break
+    expect(await run(`${chunk()}\n\n${chunk('stop')}`)).toEqual(['complete'])
+    expect(await run(`${chunk()}\n\n`)).toEqual(['failed'])
+  })
+
+  test('cancelling a proxied stream keeps the usage in the request', async () => {
+    const { emit, transport: log } = createTestEmitter()
+    const { fetch } = createAI({ logger: emit, prices: { claude: { input: 10, output: 50 } } })
+    reply = { events: claudeEvents.slice(0, 4), hang: true }
+    const handler = instrumentFetch(
+      (_request: Request) =>
+        fetch(`${baseURL}/v1/messages`, { method: 'POST', body: JSON.stringify(params) }),
+      { logger: emit },
+    )
+    const reader = (await handler(new Request('http://x/chat'))).body?.getReader()
+    await reader?.read()
+    await reader?.cancel()
+    expect(log.entries.map((entry) => entry.message)).toEqual([
+      'request-start',
+      'ai-aborted',
+      'request-aborted',
+    ])
+    expect(log.entries[2].context?.['ai.runs']).toBe(1)
   })
 })

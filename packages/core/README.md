@@ -106,7 +106,7 @@ interface EmitIoStrategyConfig {
 | `getConsent()` | Read current consent state |
 | `init()` | Initialize providers + flush pre-init buffer (once, for the logger and all its children) |
 | `flush()` | Flush providers and transports; resolves when all have settled, waiting at most 5 seconds for the providers; never rejects |
-| `close()` | `flush()`, then close every transport; never rejects |
+| `close()` | `flush()`, then close every provider and transport; never rejects |
 | `reset()` | Reset user state on all providers |
 
 A transport or provider that throws or rejects never affects your code or the other destinations: the failure is reported through `console.error`.
@@ -236,7 +236,7 @@ await runWithContext({ traceId: 'tx-1' }, async () => {
 })
 ```
 
-`runWithContext` uses `AsyncLocalStorage`, available on Node, Bun, edge runtimes and Cloudflare Workers with the `nodejs_compat` flag. Elsewhere (browsers, React Native, Workers without the flag) the callback runs but the context is not propagated; child bindings always work.
+`runWithContext` uses `AsyncLocalStorage`, available on Node, Bun, edge runtimes and Cloudflare Workers with the `nodejs_compat` flag. `captureContext()` returns a function that runs a callback in the context of now, for work that ends in another one. Without `AsyncLocalStorage` (browsers, React Native, Workers without the flag) the callback runs but the context is not propagated; child bindings always work.
 
 ## HTTP Requests
 
@@ -314,6 +314,8 @@ emit.audit({
 ```
 
 Writes an `INFO` entry `audit` with the record in `context.audit`, plus an `id` and a time. `outcome` is `success` unless you say `failure` or `denied`. Plugins may change the record but not drop it, except when they throw, and consent does not apply. Masking does: use ids, not emails.
+
+An entry of `info()` whose context only looks like a record does not reach `auditTrail()`.
 
 `auditTrail(transport, { secret })` sends only these records to a transport, which must accept `INFO`. With a `secret` each record carries an HMAC-SHA-256 that covers it and the record before it. `verifyAuditTrail(records, secret)` returns the ones that were changed or that come after missing ones. There is one chain per process, and nothing in it tells that its last records were removed.
 

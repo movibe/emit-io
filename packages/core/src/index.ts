@@ -1,5 +1,5 @@
-import type { AuditEvent, AuditRecord } from './audit.js'
-import { bindRequest, getBoundRequest, getContext } from './context.js'
+import { type AuditEvent, type AuditRecord, markAudit } from './audit.js'
+import { bindRequest, captureContext, getBoundRequest, getContext } from './context.js'
 import { guard, settlesWithin } from './guard.js'
 import { createId } from './id.js'
 import { mask } from './plugins/mask.js'
@@ -15,8 +15,8 @@ import type {
 } from './types.js'
 import { LogLevel as LogLevelEnum } from './types.js'
 
-/** How long flush() and close() wait for a provider that does not finish its own flush */
-const PROVIDER_FLUSH_TIMEOUT_MS = 5000
+/** How long flush() and close() wait for a provider that does not finish its own */
+const PROVIDER_TIMEOUT_MS = 5000
 
 /** Sets only the given values: consent that is undefined or null is unknown, not granted. */
 function mergeConsent(current: ConsentState, update: Partial<ConsentState>): ConsentState {
@@ -56,7 +56,7 @@ type SharedState<TProvider> = {
   initialized: boolean
   emitAppOpenOnInit: boolean
   /** Analytics calls waiting for init(); undefined when not buffering */
-  preInitBuffer?: Array<() => void>
+  preInitBuffer?: Array<{ run: () => void; isReset: boolean }>
   preInitBufferSize: number
 }
 
@@ -114,31 +114,34 @@ export class EmitIoStrategy<
 
   /**
    * Updates consent for this emitter, its parent and all children. Keys that are missing, undefined
-   * or null keep their current value.
+   * or null keep their current value. Revoking `analytics` also discards the calls that wait for
+   * init().
    */
   setConsent(state: Partial<ConsentState>): void {
     this.state.consent = mergeConsent(this.state.consent, state)
+    if (this.state.consent.analytics === false) {
+      this.state.preInitBuffer = this.state.preInitBuffer?.filter(({ isReset }) => isReset)
+    }
   }
 
   getConsent(): ConsentState {
     return { ...this.state.consent }
   }
 
-  /**
-   * Runs an analytics call if consent allows it, or buffers it until init(). Replaying goes through
-   * here again, so consent revoked in the meantime discards the buffered call.
-   */
+  /** Runs an analytics call if consent allows it, or buffers it until init(). */
   private track(fn: () => void): void {
     if (this.state.consent.analytics === false) return
     if (this.state.preInitBuffer) this.buffer(fn)
     else fn()
   }
 
-  private buffer(fn: () => void): void {
+  private buffer(fn: () => void, isReset = false): void {
     const { preInitBuffer, preInitBufferSize } = this.state
     if (!preInitBuffer) return
     if (preInitBuffer.length >= preInitBufferSize) preInitBuffer.shift()
-    preInitBuffer.push(fn)
+    // Providers may read the user of the call from its context
+    const restore = captureContext()
+    preInitBuffer.push({ run: () => restore(fn), isReset })
   }
 
   // ============================================================
@@ -259,7 +262,7 @@ export class EmitIoStrategy<
       ...event,
       outcome: event.outcome ?? 'success',
     }
-    this.emitToTransports({ ...entry, context: { ...entry.context, audit } }, false)
+    this.emitToTransports({ ...entry, context: { ...entry.context, audit } }, true)
   }
 
   private createEntry(
@@ -283,12 +286,12 @@ export class EmitIoStrategy<
     }
   }
 
-  private emitToTransports(entry: LogEntry, canDrop = true): void {
+  private emitToTransports(entry: LogEntry, isAudit = false): void {
     const { plugins, mask: maskPlugin } = this.state
-    let processed = this.runPipeline(entry, plugins, canDrop)
+    let processed = this.runPipeline(entry, plugins, !isAudit)
     if (processed && maskPlugin) processed = this.runPipeline(processed, [maskPlugin])
     if (!processed) return
-    const safe = processed
+    const safe = isAudit ? markAudit(processed) : processed
 
     for (const transport of this.state.transports) {
       guard(`[EmitIoStrategy] transport error in ${transport.name}.log:`, () => {
@@ -410,7 +413,10 @@ export class EmitIoStrategy<
 
     this.executeOnProviders('init', (p) => p.init?.())
 
-    for (const fn of buffered) this.track(fn)
+    for (const { run, isReset } of buffered) {
+      if (isReset) run()
+      else this.track(run)
+    }
 
     if (state.emitAppOpenOnInit) {
       this.event('app-open' as any)
@@ -474,11 +480,11 @@ export class EmitIoStrategy<
     })
   }
 
-  private async flushProviders(): Promise<void> {
-    const flushes = this.executeOnProviders('flush', (p) => p.flush?.())
-    if (await settlesWithin(Promise.all(flushes), PROVIDER_FLUSH_TIMEOUT_MS)) return
+  private async waitForProviders(methodName: 'flush' | 'close'): Promise<void> {
+    const calls = this.executeOnProviders(methodName, (p) => p[methodName]?.())
+    if (await settlesWithin(Promise.all(calls), PROVIDER_TIMEOUT_MS)) return
     console.error(
-      `[EmitIoStrategy] a provider did not finish flush() in ${PROVIDER_FLUSH_TIMEOUT_MS} ms`,
+      `[EmitIoStrategy] a provider did not finish ${methodName}() in ${PROVIDER_TIMEOUT_MS} ms`,
     )
   }
 
@@ -487,13 +493,13 @@ export class EmitIoStrategy<
    * the providers, and never rejects.
    */
   async flush(): Promise<void> {
-    await Promise.all([this.flushProviders(), ...this.executeOnTransports('flush')])
+    await Promise.all([this.waitForProviders('flush'), ...this.executeOnTransports('flush')])
   }
 
-  /** Flushes everything, then closes every transport. Never rejects. */
+  /** Flushes everything, then closes every provider and transport. Never rejects. */
   async close(): Promise<void> {
     await this.flush()
-    await Promise.all(this.executeOnTransports('close'))
+    await Promise.all([this.waitForProviders('close'), ...this.executeOnTransports('close')])
   }
 
   /** Forgets the user on every provider. */
@@ -503,7 +509,7 @@ export class EmitIoStrategy<
     }
     reset()
     // Again after a buffered setUser() is replayed, or init() would identify the user once more
-    this.buffer(reset)
+    this.buffer(reset, true)
   }
 
   /** The provider with this name, e.g. to call something only it has. */
@@ -533,7 +539,7 @@ export {
   ConsoleProvider,
   ConsoleTransport,
 } from './console.js'
-export { getContext, runWithContext } from './context.js'
+export { captureContext, getContext, runWithContext } from './context.js'
 export type { DevToolsTransportOptions } from './devtools-transport.js'
 export { DevToolsTransport } from './devtools-transport.js'
 export type { EmitErrorOptions } from './error.js'
@@ -559,6 +565,7 @@ export type {
   InstrumentFetchOptions,
   RequestLifecycle,
   ResponseEnd,
+  ResponseEndOptions,
   StartRequestOptions,
 } from './request.js'
 export { instrumentFetch, startRequest, whenResponseEnds, withHeader } from './request.js'

@@ -90,6 +90,8 @@ export function circuitBreaker<P extends AnalyticsProvider<any, any>>(
     get(target, prop) {
       const val = (target as any)[prop]
       if (typeof val !== 'function') return val
+      // Not a delivery: resources are released whatever the state is
+      if (prop === 'close') return val.bind(target)
       return wrap(val.bind(target))
     },
   })

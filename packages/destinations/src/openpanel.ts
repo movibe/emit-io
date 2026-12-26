@@ -157,7 +157,8 @@ function createHttpClient(options: Extract<OpenPanelProviderOptions, { clientId:
       send('ai', { ...payload, profileId: profileId(), timestamp: new Date() }),
     clear() {},
     flush: () => Promise.all(lanes.map((lane) => lane.flush())),
-  } satisfies OpenPanelClient
+    close: () => Promise.all(lanes.map((lane) => lane.close())),
+  } satisfies OpenPanelClient & { close(): unknown }
 }
 
 /**
@@ -169,11 +170,19 @@ export class OpenPanelProvider implements AnalyticsProvider {
   readonly name: string
   enabled: boolean
   private readonly client: OpenPanelClient
+  /** Not the one of your own instance, which may be in use elsewhere */
+  private readonly closeClient?: () => unknown
 
   constructor(options: OpenPanelProviderOptions) {
     this.name = options.name ?? 'openpanel'
     this.enabled = options.enabled ?? true
-    this.client = 'client' in options ? options.client : createHttpClient(options)
+    if ('client' in options) {
+      this.client = options.client
+    } else {
+      const client = createHttpClient(options)
+      this.client = client
+      this.closeClient = client.close
+    }
   }
 
   event(name: string, properties: Properties = {}): unknown {
@@ -212,7 +221,11 @@ export class OpenPanelProvider implements AnalyticsProvider {
     return this.client.flush?.()
   }
 
-  reset(): void {
-    this.client.clear()
+  close(): unknown {
+    return this.closeClient?.()
+  }
+
+  reset(): unknown {
+    return this.client.clear()
   }
 }

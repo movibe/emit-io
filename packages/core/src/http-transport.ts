@@ -13,7 +13,7 @@
 //   - Timer is lazy (started on first log()), unref'd in Node, cleared in close().
 
 import { guard, settlesWithin } from './guard.js'
-import { safeStringify } from './serialize.js'
+import { safeStringify, snapshotEntry } from './serialize.js'
 import type { LogEntry, Transport } from './types.js'
 import { LogLevel, resolveEnabled } from './types.js'
 
@@ -127,7 +127,7 @@ export class HTTPTransport implements Transport {
     if (entry.level < this.minLevel) return
 
     if (this.pending >= this.maxBufferSize) this.dropOldest()
-    this.buffer.push(entry)
+    this.buffer.push(snapshotEntry(entry))
     this.pending += 1
 
     // Start lazy timer on first log
@@ -156,13 +156,14 @@ export class HTTPTransport implements Transport {
     for (let left = this.queue.length; left > 0; left--) {
       const send = this.sendNext()
       if (!send) break
-      await send.done
+      await this.waitFor(send)
     }
-    await Promise.all(
-      [...this.sends].map(async (send) => {
-        if (!(await settlesWithin(send.done, send.deadline - Date.now()))) this.sends.delete(send)
-      }),
-    )
+    await Promise.all([...this.sends].map((send) => this.waitFor(send)))
+  }
+
+  /** Waits until the send has settled or its deadline has passed. */
+  private async waitFor(send: Send): Promise<void> {
+    if (!(await settlesWithin(send.done, send.deadline - Date.now()))) this.sends.delete(send)
   }
 
   async close(): Promise<void> {
@@ -277,16 +278,24 @@ export class HTTPTransport implements Transport {
   /** Returns the status of a failed response, or undefined on success. */
   private async post(body: string): Promise<number | undefined> {
     const ctrl = new AbortController()
-    const timeoutId = setTimeout(() => ctrl.abort(), this.timeoutMs)
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
+    // Not only the signal: a custom fetch may ignore it
+    const timeout = new Promise<never>((_, reject) => {
+      timeoutId = setTimeout(() => {
+        ctrl.abort()
+        reject(new Error(`no response in ${this.timeoutMs} ms`))
+      }, this.timeoutMs)
+    })
     try {
       // Called through a local variable: as a method, browsers throw "Illegal invocation"
       const fetchFn = this.fetchFn ?? globalThis.fetch
-      const res = await fetchFn(this.url, {
+      const request = fetchFn(this.url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...this.headers },
         body,
         signal: ctrl.signal,
       })
+      const res = await Promise.race([request, timeout])
       return res.ok ? undefined : res.status
     } finally {
       clearTimeout(timeoutId)

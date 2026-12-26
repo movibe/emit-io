@@ -191,6 +191,9 @@ function runCheck(schemaPath: string, options: Options): number {
       (d) => `Property type changed: ${property(d)} from ${d.from} to ${d.to}`,
     ),
     ...drift.propsMadeRequired.map((d) => `Property became required: ${property(d)}`),
+    ...drift.methodsRenamed.map(
+      (d) => `Tracker method renamed: event '${d.event}' from ${d.from}() to ${d.to}()`,
+    ),
   ]
   const compatible = [
     ...drift.added.map((name) => `Event added: '${name}'`),

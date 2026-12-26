@@ -187,3 +187,13 @@ describe('DevToolsTransport', () => {
     expect(MockWebSocket.instances).toHaveLength(2)
   })
 })
+
+test('an entry that waits for the connection is sent as it was logged', () => {
+  const transport = new DevToolsTransport({ WebSocketClass: MockWebSocket as any })
+  const user: Record<string, unknown> = { id: 1 }
+  transport.log({ level: LogLevel.INFO, message: 'x', timestamp: new Date(), context: { user } })
+  user.password = 'secret'
+  const socket = MockWebSocket.instances.at(-1)!
+  socket.simulateOpen()
+  expect(JSON.parse(socket.sent[0]).context).toEqual({ user: { id: 1 } })
+})

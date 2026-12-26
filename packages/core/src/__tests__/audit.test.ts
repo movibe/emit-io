@@ -142,3 +142,45 @@ describe('auditTrail()', () => {
     expect(error.mock.calls[0][1]).toEqual(new Error('auditTrail needs a secret'))
   })
 })
+
+describe('only logger.audit() writes to a trail', () => {
+  const fake = { id: 'x', action: 'invoice.refund' }
+
+  test('an entry that looks like a record is not one', async () => {
+    const trail = createMockTransport()
+    const emit = new EmitIoStrategy({ transports: [auditTrail(trail)] })
+    emit.info('x', { audit: fake })
+    emit.child({ audit: fake }).warn('x')
+    expect(trail.entries).toEqual([])
+  })
+
+  test('a record passes through children, plugins that build a new entry, and the seal', async () => {
+    const trail = createMockTransport()
+    const emit = new EmitIoStrategy({
+      transports: [auditTrail(auditTrail(trail, { secret: 's' }))],
+      plugins: [
+        ({ level, message, timestamp, context }) => ({ level, message, timestamp, context }),
+        redact({ paths: ['audit.reason'] }),
+      ],
+    })
+    emit.child({ a: 1 }).audit({ ...refund, reason: 'x', changes: { after: { token: 't' } } })
+    await emit.close()
+    expect(trail.entries).toHaveLength(1)
+    expect(getAuditRecord(trail.entries[0])).toMatchObject({
+      reason: '[REDACTED]',
+      seal: { seq: 1 },
+    })
+  })
+
+  test('what changes after the call is neither sealed nor delivered', async () => {
+    const trail = createMockTransport()
+    const emit = new EmitIoStrategy({ transports: [auditTrail(trail, { secret: 's' })] })
+    const after: Record<string, unknown> = { status: 'paid' }
+    emit.audit({ ...refund, changes: { after } })
+    after.password = 'secret'
+    await emit.close()
+    const record = getAuditRecord(trail.entries[0])
+    expect(record?.changes?.after).toEqual({ status: 'paid' })
+    expect(await verifyAuditTrail([record as AuditRecord], 's')).toEqual([])
+  })
+})

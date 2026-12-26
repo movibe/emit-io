@@ -64,7 +64,7 @@ tracker.purchase({ orderId: 'x', total: 99 })
 tracker.pageView({ path: '/home' }) // sends the event 'page-view'
 ```
 
-Method names are the event names in camel case: `page_view`, `page-view` and `page.view` all become `pageView`. If several events in a schema would get the same method name, all but one get a suffix such as `pageView_2`.
+Method names are the event names in camel case: `page_view`, `page-view` and `page.view` all become `pageView`. If several events in a schema would get the same method name, all but one get a suffix such as `pageView_2`. A new event can take the name of an existing one that way; `check` reports it.
 
 ## Commands
 
@@ -107,7 +107,7 @@ Options:
 
 The first successful run creates `.analytics-schema.snapshot.json` next to the schema file. Commit it: without it, CI has nothing to compare with. Later runs compare the schema with it:
 
-- **Breaking changes** — event or property removed, property type changed, optional property made required. Exits 1 unless `--update` is passed.
+- **Breaking changes** — event or property removed, property type changed, optional property made required, tracker method of an event renamed because another event took its name. Exits 1 unless `--update` is passed.
 - **Compatible changes** — event or property added, required property made optional. Accepted, and the snapshot is updated; `--strict` exits 1 instead.
 
 There is one snapshot per directory, so keep each schema in its own directory if you run `check` on several.

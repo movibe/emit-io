@@ -9,7 +9,7 @@ emit-io: check the setup of a project, read log files and verify audit trails
 USAGE
   emit-io doctor [dir] [--json]
   emit-io logs [file or dir ...] [options]
-  emit-io audit verify <file or dir ...>
+  emit-io audit verify <file or dir ...> [--json]
 
 DOCTOR
   Looks for problems in the project in dir (default: the current one). Exits with 1 if it finds
@@ -21,7 +21,8 @@ LOGS
 
   --level <level>        This level and above: debug, info, warn, error, fatal
   --since <time>         30s, 10m, 2h, 7d or a date
-  --where <key=value>    Entries with this value in their context. Can be repeated.
+  --where <key=value>    Entries with this value in their context, or in msg, level or error.name.
+                         Can be repeated.
   --grep <text>          Lines that contain this text
   -n, --lines <number>   Only the last ones
   -f, --follow           Keep printing what is written to the newest file
@@ -29,7 +30,8 @@ LOGS
 
 AUDIT
   Checks records written through auditTrail() with a secret, which is read from the environment
-  variable AUDIT_SECRET. Exits with 1 if records were changed or removed.
+  variable AUDIT_SECRET. Exits with 1 if records were changed or removed. --json prints the number
+  of records and chains, and the problems with their records.
 `
 
 class UsageError extends Error {}
@@ -70,11 +72,16 @@ function doctor(dir: string, json = false): number {
   return checks.some((check) => check.status === 'fail') ? 1 : 0
 }
 
-async function audit(paths: string[]): Promise<number> {
+async function audit(paths: string[], json = false): Promise<number> {
   const secret = process.env.AUDIT_SECRET
   if (!secret) throw new UsageError('Set AUDIT_SECRET to the secret of auditTrail()')
   const { records, chains, problems } = await verifyFiles(paths, secret)
   if (records === 0) throw new UsageError('No audit records found')
+  const exitCode = problems.length > 0 ? 1 : 0
+  if (json) {
+    console.log(JSON.stringify({ records, chains, problems }, null, 2))
+    return exitCode
+  }
   for (const { type, record } of problems) {
     const what = {
       changed: 'was changed',
@@ -87,7 +94,7 @@ async function audit(paths: string[]): Promise<number> {
   console.log(
     problems.length > 0 ? `${summary}, ${problems.length} problems` : `✓ ${summary}, intact`,
   )
-  return problems.length > 0 ? 1 : 0
+  return exitCode
 }
 
 function parseFilters(values: ReturnType<typeof parse>['values']) {
@@ -130,7 +137,7 @@ export async function run(args: string[]): Promise<number> {
       return 0
     }
     if (command === 'audit' && rest[0] === 'verify' && rest.length > 1) {
-      return await audit(rest.slice(1))
+      return await audit(rest.slice(1), values.json)
     }
     throw new UsageError(`Unknown command: ${positionals.join(' ')}`)
   } catch (error) {

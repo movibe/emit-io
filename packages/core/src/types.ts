@@ -55,8 +55,8 @@ export type Plugin = {
 
 /**
  * Analytics destination. Methods may be sync or async: a throw or a rejected promise is reported
- * through console.error and never reaches the caller. `flush()` promises are awaited by the
- * emitter's flush() and close(); any other return value is ignored.
+ * through console.error and never reaches the caller. `flush()` and `close()` promises are awaited by
+ * the emitter's flush() and close(); any other return value is ignored.
  */
 export interface AnalyticsProvider<
   // Follows EventRegistry once augmented: an emitter infers its events from its providers, so a
@@ -80,6 +80,8 @@ export interface AnalyticsProvider<
     extra?: Record<string, unknown>,
   ): unknown
   flush?(): unknown
+  /** Releases what the provider owns, such as timers. Called by the emitter's close(), after flush(). */
+  close?(): unknown
   reset?(): unknown
 }
 

@@ -27,7 +27,7 @@ npx emit-io-cli logs --where gen_ai.request.model=my-model --json
 node app.js | npx emit-io-cli logs -                  # the output of JSONTransport
 ```
 
-`--where` can be repeated and accepts paths such as `audit.actor.id`. Lines that are not log entries are left out.
+`--where` can be repeated. It looks in the context, with paths such as `audit.actor.id`, and in the fields of the line: `msg=request-failed`, `level=ERROR`, `error.name=TypeError`. The value has to be equal; use `--grep` for a part of it. Lines that are not log entries are left out.
 
 ## audit verify
 
@@ -36,6 +36,8 @@ AUDIT_SECRET=... npx emit-io-cli audit verify audit/
 ```
 
 Checks the records that `auditTrail()` sealed with that secret and lists the ones that were changed, or that come after missing ones. It cannot notice records removed from the end of a chain, or a whole chain: compare the number of records with another copy for that.
+
+`--json` prints `{ records, chains, problems }`, each problem with its type and record. The exit code is 1 when there are problems.
 
 ## License
 

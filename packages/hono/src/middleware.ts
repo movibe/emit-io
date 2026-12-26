@@ -51,12 +51,15 @@ export function loggerMiddleware(opts: LoggerMiddlewareOptions): MiddlewareHandl
           else if (aborted) lifecycle.abort()
           else lifecycle.complete(status)
         },
-        (ended) => {
-          try {
-            c.executionCtx.waitUntil(ended.then(() => opts.logger.flush()))
-          } catch {
-            // Only Workers and similar runtimes have an execution context
-          }
+        {
+          method: c.req.method,
+          onStream: (ended) => {
+            try {
+              c.executionCtx.waitUntil(ended.then(() => opts.logger.flush()))
+            } catch {
+              // Only Workers and similar runtimes have an execution context
+            }
+          },
         },
       )
       if (sent !== res) {
