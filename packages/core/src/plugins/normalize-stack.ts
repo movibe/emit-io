@@ -40,36 +40,33 @@ export function normalizeStack(opts?: NormalizeStackOptions): Plugin {
 
 const V8_RE = /^\s*at\s+(?:(.+?)\s+\()?(.+?):(\d+):(\d+)\)?$/
 const WEBKIT_RE = /^(.*?)@(.+?):(\d+):(\d+)$/
+const NATIVE_RE = /@\[native code\]$/
+/** "TypeError: ..." — checked before the frame patterns, which a message could match by accident */
+const ERROR_HEADER_RE = /^[\w$.]+: /
+
+function parseLine(raw: string): StackFrame {
+  const line = raw.trim()
+  const match = V8_RE.exec(line) ?? WEBKIT_RE.exec(line)
+  if (!match) return { raw }
+  return {
+    function: match[1] || undefined,
+    file: match[2],
+    line: Number(match[3]),
+    col: Number(match[4]),
+    raw,
+  }
+}
+
+/** WebKit and Hermes may omit the message line, so the first line can already be a frame. */
+function startsWithFrame(firstLine: string): boolean {
+  const line = firstLine.trim()
+  if (ERROR_HEADER_RE.test(line)) return false
+  return parseLine(line).file !== undefined || NATIVE_RE.test(line)
+}
 
 function parseStack(stack: string): StackFrame[] {
-  const lines = stack.split('\n').slice(1) // skip first line (error message)
-  const frames: StackFrame[] = []
-  for (const raw of lines) {
-    const trimmed = raw.trim()
-    if (!trimmed) continue
-    let match = V8_RE.exec(trimmed)
-    if (match) {
-      frames.push({
-        function: match[1] || undefined,
-        file: match[2],
-        line: Number(match[3]),
-        col: Number(match[4]),
-        raw,
-      })
-      continue
-    }
-    match = WEBKIT_RE.exec(trimmed)
-    if (match) {
-      frames.push({
-        function: match[1] || undefined,
-        file: match[2],
-        line: Number(match[3]),
-        col: Number(match[4]),
-        raw,
-      })
-      continue
-    }
-    frames.push({ raw })
-  }
-  return frames
+  const lines = stack.split('\n')
+  return (startsWithFrame(lines[0]) ? lines : lines.slice(1))
+    .filter((line) => line.trim())
+    .map(parseLine)
 }

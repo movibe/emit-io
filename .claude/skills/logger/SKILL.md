@@ -1,13 +1,13 @@
 ---
 name: emit-logger
-description: Use when a user asks about installing, configuring, or using emit-io-core in any project — Node, React, React Native, Next.js, Fastify, Hono, Cloudflare Workers. Also use when working on the monorepo itself (adding features, fixing bugs, running benchmarks, modifying any package under packages/)
+description: Use when a user asks about installing, configuring, or using emit-io-core in any project — Node, React, React Native, Next.js, Fastify, Hono, Express, NestJS, Cloudflare Workers — or logging LLM calls (tokens, cost) of the AI SDK, Anthropic or OpenAI. Also use when working on the monorepo itself (adding features, fixing bugs, running benchmarks, modifying any package under packages/)
 ---
 
 # emit-io-core
 
 ## Overview
 
-Universal logging + analytics for TypeScript — Node, browser, edge, React Native. Published as [`emit-io-core`](https://www.npmjs.com/package/emit-io-core) on npm. Dual-purpose architecture: **analytics** (event/screen/identify dispatched to providers like PostHog) and **observability** (debug/info/warn/error/fatal piped through transports to console, JSON, HTTP, or OTel). Both layers run concurrently on every call.
+Universal logging + analytics for TypeScript — Node, browser, edge, React Native. Published as [`emit-io-core`](https://www.npmjs.com/package/emit-io-core) on npm. Dual-purpose architecture: **analytics** (event/screen/identify dispatched to providers like PostHog) and **observability** (debug/info/warn/error/fatal piped through transports to console, JSON, HTTP, or OTel). `captureError()` feeds both; the other methods belong to one of them.
 
 ## Project Detection & Installation
 
@@ -23,8 +23,11 @@ When a user asks to install or use the logger, first identify the project type t
 | `package.json` has `react-native` | React Native | `emit-io-core` + `emit-io-react-native` |
 | `package.json` has `fastify` | Fastify | `emit-io-core` + `emit-io-fastify` |
 | `package.json` has `hono` | Hono | `emit-io-core` + `emit-io-hono` |
-| `package.json` has `wrangler` or `@cloudflare/workers` | Cloudflare Worker | `emit-io-core` + `emit-io-hono` (if using Hono) or just `emit-io-core` |
+| `package.json` has `@nestjs/core` | NestJS (any HTTP adapter) | `emit-io-core` + `emit-io-nestjs` |
+| `package.json` has `express`, no `@nestjs/core` | Express | `emit-io-core` + `emit-io-express` |
+| `package.json` has `wrangler` or `@cloudflare/workers` | Cloudflare Worker | `emit-io-core` + `emit-io-hono` (if using Hono) or `emit-io-core` with `instrumentFetch` |
 | `package.json` has `@opentelemetry/api` | OTel-instrumented | `emit-io-core` + `emit-io-otel` |
+| `package.json` has `ai`, `@anthropic-ai/sdk` or `openai` | Calls LLMs | add `emit-io-ai` to the packages above |
 | `tsconfig.json` exists, no framework | Plain Node/TS | `emit-io-core` |
 | `package.json` has `vite`, `esbuild`, or `webpack` + `react` | React SPA (bundler) | `emit-io-core` + `emit-io-react` |
 
@@ -58,9 +61,16 @@ export const emit = new EmitIoStrategy({
   transports: [new ConsoleTransport({ minLevel: LogLevelEnum.INFO })],
 })
 
-// middleware.ts
+// middleware.ts (Next.js 16: proxy.ts, exported as `proxy`)
+import { NextResponse } from 'next/server'
 import { withLogger } from 'emit-io-next'
-export default withLogger(async (req) => NextResponse.next(), { logger: emit, trackPageviews: true })
+import { emit } from './lib/emit'
+export const middleware = withLogger(async () => NextResponse.next(), { logger: emit, trackPageviews: true })
+
+// instrumentation.ts
+import { createOnRequestError } from 'emit-io-next'
+import { emit } from './lib/emit'
+export const onRequestError = createOnRequestError({ logger: emit })
 ```
 
 **Next.js + React (hybrid — logger in middleware + context in client):**
@@ -96,7 +106,37 @@ app.register(loggerPlugin, { logger: emit })
 ```typescript
 import { loggerMiddleware } from 'emit-io-hono'
 app.use('*', loggerMiddleware({ logger: emit }))
-// c.get('log').info('handling')
+// c.get('logger').info('handling')
+```
+
+**Express:**
+```typescript
+import { errorMiddleware, loggerMiddleware } from 'emit-io-express'
+app.use(loggerMiddleware({ logger: emit }))   // before the routes; req.log_.info('handling')
+app.use(errorMiddleware({ logger: emit }))    // after the routes
+```
+
+**NestJS:**
+```typescript
+import { EmitIoLogger, EmitIoModule } from 'emit-io-nestjs'
+// AppModule: imports: [EmitIoModule.forRoot({ logger: emit })]
+const app = await NestFactory.create(AppModule, { bufferLogs: true })
+app.useLogger(app.get(EmitIoLogger))
+```
+
+**Fetch handler (Workers, Bun, Deno):**
+```typescript
+import { instrumentFetch } from 'emit-io-core'
+export default { fetch: instrumentFetch(async () => new Response('ok'), { logger: emit }) }
+// Workers need the nodejs_compat flag for the request context of the base logger
+```
+
+**AI (tokens, cost, tools):**
+```typescript
+import { createAI } from 'emit-io-ai'
+const ai = createAI({ logger: emit, prices: { 'my-model': { input: 3, output: 15 } } }) // USD per 1M tokens
+registerTelemetry(ai.telemetry)        // AI SDK 7, once at startup
+new Anthropic({ fetch: ai.fetch })     // or the Anthropic / OpenAI SDKs; never both on the same calls
 ```
 
 **OTel:**
@@ -113,7 +153,7 @@ new EmitIoStrategy({
 - **Analytics layer** — `event()`, `logScreen()`, `setUser()`, `captureError()` dispatched to `AnalyticsProvider[]` (PostHog, Amplitude, GA4, Sentry)
 - **Observability layer** — `debug/info/warn/error/fatal()` piped through `Transport[]` (Console, JSON, HTTP, OTel). Each transport supports `enabled?: boolean` for runtime toggling via feature flags.
 
-Both layers run on every call. `emit.error()` writes to all transports AND fires analytics providers. `OTelTransport` bridges logs to OTLP LogRecords; `OTelProvider` bridges events to OTLP Spans (Grafana, Tempo, Jaeger, Honeycomb).
+`emit.error()` is a log level and only writes to transports; `emit.captureError()` writes to transports AND calls the providers. `OTelTransport` bridges logs to OTel LogRecords; `OTelProvider` bridges events to OTel Spans (Grafana, Tempo, Jaeger, Honeycomb).
 
 ## Project Structure (Monorepo)
 
@@ -127,6 +167,12 @@ packages/
   fastify/      emit-io-fastify       — Fastify plugin (per-request logging)
   next/         emit-io-next          — Next.js middleware + route handler
   hono/         emit-io-hono          — Hono middleware (request id, child logger)
+  express/      emit-io-express       — Express middleware (request id, child logger)
+  nestjs/       emit-io-nestjs        — NestJS module, logger service, interceptor
+  ai/           emit-io-ai            — LLM calls: AI SDK telemetry, fetch, manual runs
+  web/          emit-io-web           — SvelteKit, Nuxt/Nitro, Elysia, React Router, TanStack Start, Astro
+  destinations/ emit-io-destinations  — PostHog, OpenPanel, Sentry, Axiom, Datadog, Loki, ClickHouse, Better Stack, files
+  cli/          emit-io-cli           — CLI: doctor, logs, audit verify
   codegen/      emit-io-codegen       — CLI: YAML schema → TypeScript + Avro + JSON Schema
   otel/         emit-io-otel          — OpenTelemetry transport + provider
 
@@ -139,12 +185,12 @@ examples/
   react-native-expo/  logger-rn-example           — Expo SDK 56 + expo-router
 ```
 
-Note: `examples/fastify-server` and `examples/react-native-expo` are workspace members (use `workspace:*` for emit-io deps). Others use `workspace:*` but are not in the workspace array.
+Note: `examples/fastify-server` and `examples/react-native-expo` are workspace members (use `workspace:*` for emit-io deps). Others use `workspace:*` but are not in the workspace array: their READMEs show how to install the published packages. Single-file examples `01`–`18` are listed in `examples/README.md`.
 
 ## Build System
 
-Core (`emit-io-core`) uses **Bun** (`bun build`) — works correctly for non-barrel entry points.
-All other packages (react, react-native, fastify, hono, next, otel) use **esbuild** via the `esbuild` CLI because Bun's bundler does not resolve `.js` → `.ts/.tsx` extensions in re-export barrel files.
+Core and codegen use **Bun** (`bun build`) — works correctly for non-barrel entry points.
+All other packages use **esbuild** via the `esbuild` CLI because Bun's bundler does not resolve `.js` → `.ts/.tsx` extensions in re-export barrel files.
 
 Build pattern for framework packages:
 
@@ -154,9 +200,9 @@ esbuild src/index.ts --bundle --outfile=dist/index.cjs --format=cjs --platform=n
 ```
 
 React/react-native packages also add `--jsx=automatic --external:react/jsx-runtime`.
-`emit-io-react-native` uses a `src/_bundle.ts` build entry (import+export pattern) instead of `src/index.ts` (re-export barrel) to work around Bun's bundler limitation.
+`emit-io-react-native` uses a `src/_bundle.ts` build entry that re-exports `src/index.ts`, and also emits unbundled CJS to `dist/native` so Metro sees the literal `require()` of the optional navigation packages.
 
-Every package has `build`, `build:types`, `build:all`, and `prepack` scripts. Core produces 6 output bundles (ESM/CJS for Node, Browser, Worker/Edge) plus a `/test` subpath export. All other packages produce 2 bundles (ESM + CJS), except codegen which is CLI-only.
+Every package has `build`, `build:types`, `build:all`, and `prepack` scripts. Core produces 6 output bundles (ESM/CJS for Node, Browser, Worker/Edge) plus a `/test` subpath export. The others produce 2 bundles (ESM + CJS), except react (4, with the server entry) and codegen (CLI only).
 
 **Key conventions:**
 - Build with `--external` for peer/runtime dependencies (never bundle them)
@@ -168,16 +214,18 @@ Every package has `build`, `build:types`, `build:all`, and `prepack` scripts. Co
 
 **Test runner: Vitest** (configured at root `vitest.config.ts`).
 
-Root configuration: `{ globals: false, environment: 'node', include: ['packages/*/src/**/*.test.ts'] }`
+Root configuration: `{ globals: false, environment: 'node', include: ['packages/*/src/**/*.test.ts', …example smoke tests] }`
 
 `resolve.dedupe: ['react', 'react-dom', 'react-native']` — required to prevent multiple React instances when `examples/react-native-expo` is in workspace (Bun nests react under `packages/react-native/node_modules`).
 
-Exceptions: `react` and `codegen` use `bun test`. Files: `src/__tests__/*.test.ts`. Imports: `import { test, expect, describe, vi } from 'vitest'`. Mocking: `vi.spyOn()`, `vi.fn()`.
+All packages use Vitest, never `bun test`. Files: `src/__tests__/*.test.ts`. Imports: `import { test, expect, describe, vi } from 'vitest'`. Mocking: `vi.spyOn()`, `vi.fn()`.
 
 ```
 bun run test              # vitest run (all packages)
 bun run test:watch        # vitest watch mode
 bun run test:coverage     # vitest run --coverage
+bun run typecheck         # sources and test files of every package
+bun run check:packages    # builds, packs and tests the packages as published
 ```
 
 ## Benchmarks
@@ -198,20 +246,20 @@ Results documented in `BENCHMARKS.md`. Always use `/dev/null` writes for fair co
 - `exports`: conditional (`import`/`require`/`browser`/`workerd`/`edge-light`)
 - `files`: `["dist", "README.md", "LICENSE"]`
 - **Core:** zero runtime deps
-- **Framework packages:** framework as peerDependency, `emit-io-core` as devDependency
+- **Framework packages:** framework as peerDependency, `emit-io-core` as peerDependency (and `workspace:*` devDependency)
 - **codegen:** only package with non-peer runtime dep (`js-yaml`)
 
 ## Code Conventions
 
 - TypeScript strict mode, enums for log levels
-- Type aliases used throughout (refactored from interfaces in v1.0.5), readonly properties
+- Type aliases used throughout, `interface` for declaration merging and the public contracts in `types.ts`
 - Explicit return types, optional chaining, early returns
 - Zero comments by default — code should be self-documenting
 - Biome for lint + format (`biome.json` at root, covers all packages). Lefthook for git hooks (pre-commit: biome check, pre-push: typecheck + tests).
 
 ## Release
 
-Uses **Changesets**: `bun run changeset` → `bun run version` → `bun run release`
+Uses **Changesets**: `bun run changeset` on the branch → merge to main → CI opens the "Version Packages" PR → merging it publishes. All packages share one version.
 
 ## Common Workflows
 
@@ -223,7 +271,7 @@ Uses **Changesets**: `bun run changeset` → `bun run version` → `bun run rele
 
 ### Add a new package
 1. Mirror structure of fastify/hono/next as template
-2. Follow same build scripts pattern, add to root workspaces + build chain
+2. Follow same build scripts pattern, add to root `workspaces` and to the `fixed` group in `.changeset/config.json` (the root build runs every `emit-io-*` workspace)
 
 ### Compare performance
 Run `bun run bench:compare`, update BENCHMARKS.md with results (include `node -v`, `uname -mrs`).

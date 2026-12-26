@@ -62,6 +62,43 @@ describe('eventToJSONSchema', () => {
     expect(schema.properties.method).toEqual({ type: 'string', enum: ['email', 'sso'] })
   })
 
+  test('typed arrays describe their items', () => {
+    const event = makeEvent('user_login', [
+      { name: 'tags', type: 'string[]' },
+      { name: 'roles', type: "('a' | 'b')[]" },
+      { name: 'counts', type: 'Array<integer>' },
+    ])
+    expect(eventToJSONSchema(event).properties).toEqual({
+      tags: { type: 'array', items: { type: 'string' } },
+      roles: { type: 'array', items: { type: 'string', enum: ['a', 'b'] } },
+      counts: { type: 'array', items: { type: 'integer' } },
+    })
+  })
+
+  test('enum values may contain quotes, pipes and numbers', () => {
+    const event = makeEvent('user_login', [
+      { name: 'text', type: `'it\\'s' | "a|b" | 'say "hi"'` },
+      { name: 'size', type: '1 | 2' },
+      { name: 'ratio', type: '0.5 | 1' },
+    ])
+    expect(eventToJSONSchema(event).properties).toEqual({
+      text: { type: 'string', enum: ["it's", 'a|b', 'say "hi"'] },
+      size: { type: 'integer', enum: [1, 2] },
+      ratio: { type: 'number', enum: [0.5, 1] },
+    })
+  })
+
+  test('field description is preserved', () => {
+    const event = makeEvent('user_login', [
+      { name: 'method', type: 'string', description: 'Auth method' },
+    ])
+    expect(eventToJSONSchema(event).properties.method.description).toBe('Auth method')
+  })
+
+  test('$id is a valid URI reference for any event name', () => {
+    expect(eventToJSONSchema(makeEvent('page view #1', [])).$id).toBe('page%20view%20%231')
+  })
+
   test('unknown type maps to {} (any)', () => {
     const event = makeEvent('user_login', [{ name: 'data', type: 'SomeCustomType' }])
     const schema = eventToJSONSchema(event)
@@ -137,6 +174,11 @@ describe('eventsToJSONSchemaFiles', () => {
     expect(files).toHaveLength(2)
     expect(files[0].filename).toBe('user_login.schema.json')
     expect(files[1].filename).toBe('page_view.schema.json')
+  })
+
+  test('event names cannot escape the output directory', () => {
+    const files = eventsToJSONSchemaFiles([makeEvent('../a/b', []), makeEvent('.._a_b', [])])
+    expect(files.map((f) => f.filename)).toEqual(['.._a_b_2.schema.json', '.._a_b.schema.json'])
   })
 
   test('filename has .schema.json extension', () => {

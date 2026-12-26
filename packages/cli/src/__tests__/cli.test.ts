@@ -1,0 +1,340 @@
+import { spawn } from 'node:child_process'
+import { appendFile, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
+import { auditTrail, EmitIoStrategy, JSONTransport } from 'emit-io-core'
+import { build } from 'esbuild'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { run } from '../cli.js'
+import { diagnose } from '../doctor.js'
+import { parseSince } from '../logs.js'
+
+let dir: string
+let output: string[]
+let errors: string[]
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'emit-io-cli-'))
+  output = []
+  errors = []
+  vi.spyOn(console, 'log').mockImplementation((text) => {
+    output.push(stripVTControlCharacters(text))
+  })
+  vi.spyOn(console, 'error').mockImplementation((text) => {
+    errors.push(text)
+  })
+})
+afterEach(async () => {
+  vi.restoreAllMocks()
+  vi.unstubAllEnvs()
+  await rm(dir, { recursive: true })
+})
+
+async function write(files: Record<string, unknown>) {
+  for (const [name, content] of Object.entries(files)) {
+    await mkdir(dirname(join(dir, name)), { recursive: true })
+    await writeFile(
+      join(dir, name),
+      typeof content === 'string' ? content : JSON.stringify(content),
+    )
+  }
+}
+
+const line = (level: string, msg: string, context?: object, time = '2026-01-02T10:00:00.000Z') =>
+  `${JSON.stringify({ level, msg, time, context })}\n`
+
+describe('logs', () => {
+  test('reads a directory in order and filters', async () => {
+    await write({
+      'logs/2026-01-02.ndjson':
+        line('ERROR', 'second', { requestId: 'a', ai: { model: 'x' }, 'gen_ai.model': 'y' }) +
+        'not a log line\n{"broken\n' +
+        line('INFO', 'third', { requestId: 'b' }, '2026-01-02T12:00:00.000Z'),
+      'logs/2026-01-01.ndjson': line('DEBUG', 'first', {}, '2026-01-01T10:00:00.000Z'),
+      'logs/other.txt': line('INFO', 'other'),
+    })
+    const logs = async (...args: string[]) => {
+      output = []
+      expect(await run(['logs', join(dir, 'logs'), ...args])).toBe(0)
+      return output.map((text) => text.split(/ +/)[3])
+    }
+    expect(await logs()).toEqual(['first', 'second', 'third'])
+    expect(output[1]).toBe(
+      "2026-01-02 10:00:00.000 ERROR second requestId=a ai={ model: 'x' } gen_ai.model=y",
+    )
+    expect(await logs('--level', 'warn')).toEqual(['second'])
+    expect(await logs('--since', '2026-01-02T11:00:00Z')).toEqual(['third'])
+    expect(await logs('--where', 'requestId=b')).toEqual(['third'])
+    expect(await logs('--where', 'ai.model=x', '--where', 'gen_ai.model=y')).toEqual(['second'])
+    expect(await logs('--where', 'msg=second')).toEqual(['second'])
+    expect(await logs('--where', 'level=INFO', '--where', 'requestId=b')).toEqual(['third'])
+    expect(await logs('--where', 'missing=undefined')).toEqual([])
+    expect(await logs('--grep', 'thi')).toEqual(['third'])
+    expect(await logs('-n', '2')).toEqual(['second', 'third'])
+    await logs('--json', '-n', '1')
+    expect(JSON.parse(output[0]).msg).toBe('third')
+  })
+
+  test('prints the stack, but not escape sequences or line breaks of the data', async () => {
+    const entry = {
+      level: 'ERROR',
+      msg: 'a\u001b[2Jb\nfake line',
+      time: '2026-01-02T10:00:00.000Z',
+      error: { name: 'Error', message: 'x', stack: 'Error: x\n    at f (a.js:1:1)' },
+    }
+    await write({ 'a.ndjson': JSON.stringify(entry) })
+    vi.mocked(console.log).mockImplementation((text) => {
+      output.push(text)
+    })
+    await run(['logs', join(dir, 'a.ndjson')])
+    expect(output[0]).not.toContain('\u001b[2J')
+    expect(stripVTControlCharacters(output[0]).split('\n')).toEqual([
+      '2026-01-02 10:00:00.000 ERROR ab fake line',
+      'Error: x',
+      '    at f (a.js:1:1)',
+    ])
+  })
+
+  test('explains wrong arguments', async () => {
+    for (const args of [
+      ['logs', '--level', 'loud'],
+      ['logs', '--since', 'soon'],
+      ['logs', '--where', 'a'],
+      ['logs', '-n', 'x'],
+      ['logs', '--unknown'],
+      ['logs', join(dir, 'missing')],
+      ['nothing'],
+      [],
+    ]) {
+      expect(await run(args)).toBe(1)
+    }
+    expect(errors).toContain('Unknown level: loud')
+    expect(errors.some((text) => text.includes('ENOENT'))).toBe(true)
+    expect(await run(['--help'])).toBe(0)
+  })
+
+  test('parseSince', () => {
+    expect(parseSince('10m', 1_000_000)).toBe(400_000)
+    expect(parseSince('1970-01-01T00:00:01Z')).toBe(1000)
+  })
+})
+
+describe('the built program', () => {
+  async function start(...args: string[]) {
+    const outfile = join(dir, 'cli.mjs')
+    await build({
+      entryPoints: [join(import.meta.dirname, '../index.ts')],
+      outfile,
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      // Its dist may not be built
+      alias: { 'emit-io-core': join(import.meta.dirname, '../../../core/src/index.ts') },
+    })
+    const child = spawn(process.execPath, [outfile, ...args])
+    let text = ''
+    child.stdout.on('data', (data) => {
+      text += data
+    })
+    return {
+      child,
+      messages: () =>
+        text
+          .split('\n')
+          .filter(Boolean)
+          .map((l) => JSON.parse(l).msg),
+    }
+  }
+
+  test('follows a file into the next day', async () => {
+    const [today, tomorrow] = ['logs/2026-01-01.ndjson', 'logs/2026-01-02.ndjson']
+    await write({ [today]: line('INFO', 'old') + line('INFO', '1') })
+    const { child, messages } = await start('logs', join(dir, 'logs'), '-f', '-n', '1', '--json')
+    try {
+      await vi.waitFor(() => expect(messages()).toEqual(['1']), 5000)
+      const second = Buffer.from(line('INFO', 'ação'))
+      const middle = second.indexOf('ç') + 1
+      await appendFile(join(dir, today), second.subarray(0, middle))
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      await appendFile(join(dir, today), second.subarray(middle))
+      await write({ [tomorrow]: line('INFO', '3') })
+      await vi.waitFor(() => expect(messages()).toEqual(['1', 'ação', '3']), 5000)
+    } finally {
+      child.kill()
+    }
+  })
+
+  test('keeps following when the old file is deleted', async () => {
+    await write({ 'logs/2026-01-01.ndjson': line('INFO', '1') })
+    const { child, messages } = await start('logs', join(dir, 'logs'), '-f', '--json')
+    let failed = ''
+    child.stderr.on('data', (data) => {
+      failed += data
+    })
+    try {
+      await vi.waitFor(() => expect(messages()).toEqual(['1']), 5000)
+      await write({ 'logs/2026-01-02.ndjson': line('INFO', '2') })
+      await rm(join(dir, 'logs/2026-01-01.ndjson'))
+      await vi.waitFor(() => expect(messages()).toEqual(['1', '2']), 5000)
+      expect(failed).toBe('')
+    } finally {
+      child.kill()
+    }
+  })
+
+  test('keeps following a file that is replaced, at once or later', async () => {
+    const file = join(dir, 'app.ndjson')
+    await write({ 'app.ndjson': line('INFO', '1') })
+    const { child, messages } = await start('logs', file, '-f', '--json')
+    let failed = ''
+    child.stderr.on('data', (data) => {
+      failed += data
+    })
+    try {
+      await vi.waitFor(() => expect(messages()).toEqual(['1']), 5000)
+      // Larger than the old one, which gets one more line and the start of another
+      await appendFile(file, `${line('INFO', '2')}{"level"`)
+      await rename(file, join(dir, 'app.1.ndjson'))
+      await write({ 'app.ndjson': line('INFO', '3') + line('INFO', '4') + line('INFO', '5') })
+      await vi.waitFor(() => expect(messages()).toEqual(['1', '2', '3', '4', '5']), 5000)
+
+      await rename(file, join(dir, 'app.2.ndjson'))
+      await new Promise((resolve) => setTimeout(resolve, 700))
+      await write({ 'app.ndjson': line('INFO', '6') })
+      await vi.waitFor(() => expect(messages().at(-1)).toBe('6'), 5000)
+      expect(messages()).toHaveLength(6)
+      expect(failed).toBe('')
+    } finally {
+      child.kill()
+    }
+  }, 15_000)
+
+  test('reads the standard input', async () => {
+    const { child, messages } = await start('logs', '-', '--level', 'info', '--json')
+    child.stdin.end(line('DEBUG', 'no') + line('INFO', 'yes'))
+    expect(await new Promise((resolve) => child.on('close', resolve))).toBe(0)
+    expect(messages()).toEqual(['yes'])
+  })
+})
+
+describe('audit verify', () => {
+  async function trail() {
+    const lines: string[] = []
+    const transport = new JSONTransport({ write: (text) => void lines.push(text) })
+    const emit = new EmitIoStrategy({ transports: [auditTrail(transport, { secret: 's' })] })
+    for (let i = 0; i < 3; i++) emit.audit({ action: `a${i}`, actor: { type: 'user', id: 'u' } })
+    await emit.close()
+    return lines
+  }
+
+  test('intact and tampered trails', async () => {
+    vi.stubEnv('AUDIT_SECRET', 's')
+    const lines = await trail()
+    await write({
+      'ok.ndjson': line('INFO', 'x') + lines.join(''),
+      'bad.ndjson': lines[0].replace('"u"', '"v"') + lines[2],
+    })
+    expect(await run(['audit', 'verify', join(dir, 'ok.ndjson')])).toBe(0)
+    expect(output).toEqual(['✓ 3 records in 1 chains, intact'])
+    output = []
+    expect(await run(['audit', 'verify', join(dir, 'bad.ndjson')])).toBe(1)
+    expect(output[0]).toMatch(/a0 .* was changed$/)
+    expect(output[1]).toMatch(/a2 .* comes after records that are missing$/)
+    expect(output[2]).toBe('2 records in 1 chains, 2 problems')
+
+    output = []
+    expect(await run(['audit', 'verify', join(dir, 'ok.ndjson'), '--json'])).toBe(0)
+    expect(JSON.parse(output.join('\n'))).toEqual({ records: 3, chains: 1, problems: [] })
+    output = []
+    expect(await run(['audit', 'verify', join(dir, 'bad.ndjson'), '--json'])).toBe(1)
+    expect(JSON.parse(output.join('\n'))).toMatchObject({
+      records: 2,
+      problems: [
+        { type: 'changed', record: { action: 'a0' } },
+        { type: 'missing', record: { action: 'a2' } },
+      ],
+    })
+  })
+
+  test('nothing to check is not a success', async () => {
+    await write({ 'x.ndjson': line('INFO', 'x') })
+    vi.stubEnv('AUDIT_SECRET', '')
+    expect(await run(['audit', 'verify', join(dir, 'x.ndjson')])).toBe(1)
+    vi.stubEnv('AUDIT_SECRET', 's')
+    expect(await run(['audit', 'verify', join(dir, 'x.ndjson')])).toBe(1)
+    expect(errors).toContain('No audit records found')
+  })
+})
+
+describe('doctor', () => {
+  const installed = (name: string, version: string) => ({
+    [`node_modules/${name}/package.json`]: { name, version },
+  })
+
+  test('a healthy project', async () => {
+    await write({
+      'package.json': { dependencies: { 'emit-io-core': '4', 'emit-io-hono': '4', hono: '4' } },
+      ...installed('emit-io-core', '4.0.0'),
+      ...installed('emit-io-hono', '4.0.0'),
+      'wrangler.toml': 'compatibility_flags = ["nodejs_compat"]',
+      'src/index.ts': "import { EmitIoStrategy } from 'emit-io-core'\nnew EmitIoStrategy({})",
+      'src/firebase.ts': 'analytics().setUserId("1")',
+    })
+    expect(diagnose(dir, '22.1.0').map(({ status }) => status)).toEqual(['ok', 'ok', 'ok', 'ok'])
+    expect(await run(['doctor', dir])).toBe(0)
+  })
+
+  test('every problem', async () => {
+    await write({
+      'package.json': {
+        dependencies: {
+          'emit-io-core': '4',
+          'emit-io-ai': '4',
+          'emit-io-otel': '4',
+          'emit-io-react': '4',
+          '@nestjs/core': '11',
+          express: '5',
+          ai: '6',
+        },
+      },
+      ...installed('emit-io-core', '4.0.0'),
+      ...installed('emit-io-ai', '4.0.0'),
+      ...installed('emit-io-otel', '3.0.0'),
+      'node_modules/emit-io-otel/node_modules/emit-io-core/package.json': { version: '3.0.0' },
+      ...installed('ai', '6.1.0'),
+      'wrangler.toml': '# compatibility_flags = ["nodejs_compat"]',
+      'src/log.ts': [
+        "import { LoggerStrategy } from 'emit-io-core'",
+        'const emit = new EmitIoStrategy([a])',
+        "emit.setUserId('1')",
+      ].join('\n'),
+      'node_modules/x/index.js': "require('emit-io-core').LoggerStrategy",
+    })
+    const problems = diagnose(dir, '20.0.0').map(({ status, message }) => `${status} ${message}`)
+    expect(problems).toEqual([
+      'fail Node.js 20.0.0 is too old',
+      'fail emit-io-react is in package.json but not installed',
+      'fail The emit-io packages have different versions: emit-io-core, emit-io-ai 4.0.0; emit-io-otel 3.0.0',
+      expect.stringContaining('fail emit-io-core is installed 2 times'),
+      'warn @nestjs/core without emit-io-nestjs: requests are not logged',
+      'warn The telemetry of emit-io-ai needs AI SDK 7, found 6.1.0',
+      'fail wrangler.toml without nodejs_compat: logs do not get the context of their request',
+      'fail src/log.ts:1 uses LoggerStrategy, removed from emit-io in version 4',
+      'fail src/log.ts:2 uses new EmitIoStrategy([, removed from emit-io in version 4',
+      'warn src/log.ts:3 uses setUserId, removed from emit-io in version 4',
+    ])
+    expect(await run(['doctor', dir, '--json'])).toBe(1)
+    expect(JSON.parse(output[0])).toHaveLength(problems.length)
+  })
+
+  test('a project without emit-io, or no project', async () => {
+    expect(diagnose(dir).at(-1)?.message).toContain('No package.json')
+    await write({ 'package.json': { dependencies: { openai: '7' } } })
+    expect(diagnose(dir).map(({ message }) => message)).toEqual([
+      expect.stringContaining('Node.js'),
+      'emit-io-core is not in package.json',
+      'openai without emit-io-ai: tokens and cost of AI calls are not logged',
+    ])
+  })
+})

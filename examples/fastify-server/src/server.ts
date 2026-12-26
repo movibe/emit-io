@@ -10,7 +10,7 @@ export async function buildApp(customLogger?: InstanceType<typeof EmitIoStrategy
   if (customLogger) {
     customLogger.addPlugin(redact({ paths: ['password', 'token', 'authorization', 'creditCard'] }))
   }
-  const app = Fastify({ disableRequestLogging: true })
+  const app = Fastify()
   await app.register(loggerPlugin, { logger })
   await app.register(userRoutes)
 

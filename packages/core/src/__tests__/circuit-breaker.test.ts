@@ -259,4 +259,100 @@ describe('circuitBreaker', () => {
 
     expect(onStateChange).toHaveBeenCalledWith('OPEN', 'test-provider')
   })
+
+  test('rejected promises count as failures and still reach the caller', async () => {
+    const provider = makeProvider({ flush: vi.fn(() => Promise.reject(new Error('fail'))) })
+    const onStateChange = vi.fn()
+    const wrapped = circuitBreaker(provider, { failureThreshold: 2, onStateChange })
+
+    await expect(wrapped.flush?.()).rejects.toThrow('fail')
+    expect(onStateChange).not.toHaveBeenCalled()
+    await expect(wrapped.flush?.()).rejects.toThrow('fail')
+    expect(onStateChange).toHaveBeenCalledWith('OPEN', 'test-provider')
+  })
+
+  /** Opens the circuit, waits for the cooldown and leaves one async trial pending. */
+  async function halfOpen(cooldownMs: number) {
+    const settle: Array<{ resolve: () => void; reject: (e: Error) => void }> = []
+    const event = vi.fn(
+      () => new Promise<void>((resolve, reject) => settle.push({ resolve, reject })),
+    )
+    const states: string[] = []
+    const wrapped = circuitBreaker(makeProvider({ event }), {
+      failureThreshold: 1,
+      cooldownMs,
+      onStateChange: (s) => states.push(s),
+    })
+    const fail = async (i: number) => {
+      settle[i].reject(new Error('fail'))
+      await Promise.resolve()
+    }
+    const call = () => (wrapped.event?.('e') as Promise<void> | undefined)?.catch(() => {})
+    call()
+    await fail(0)
+    vi.advanceTimersByTime(cooldownMs)
+    call()
+    return { call, event, fail, settle, states }
+  }
+
+  test('HALF_OPEN lets only one trial through until it settles', async () => {
+    const { call, event, settle, states } = await halfOpen(1000)
+    vi.advanceTimersByTime(5000)
+    expect(call()).toBeUndefined()
+    expect(event).toHaveBeenCalledTimes(2)
+    expect(states).toEqual(['OPEN', 'HALF_OPEN'])
+
+    settle[1].resolve()
+    await Promise.resolve()
+    expect(states).toEqual(['OPEN', 'HALF_OPEN', 'CLOSED'])
+    call()
+    expect(event).toHaveBeenCalledTimes(3)
+  })
+
+  test('a rejected trial opens the circuit again', async () => {
+    const { call, fail, states } = await halfOpen(1000)
+    await fail(1)
+    expect(states).toEqual(['OPEN', 'HALF_OPEN', 'OPEN'])
+    expect(call()).toBeUndefined()
+  })
+
+  test('a trial that never settles does not block forever', async () => {
+    const { call, event } = await halfOpen(1000)
+    vi.advanceTimersByTime(30_000)
+    call()
+    expect(event).toHaveBeenCalledTimes(3)
+  })
+
+  test('a call from before the circuit opened cannot close it', async () => {
+    const resolvers: Array<() => void> = []
+    const event = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<void>((r) => resolvers.push(r)))
+      .mockImplementation(() => {
+        throw new Error('fail')
+      })
+    const onStateChange = vi.fn()
+    const wrapped = circuitBreaker(makeProvider({ event }), { failureThreshold: 1, onStateChange })
+    wrapped.event?.('slow')
+    expect(() => wrapped.event?.('e')).toThrow('fail')
+    resolvers[0]()
+    await Promise.resolve()
+    expect(onStateChange.mock.calls.map((c) => c[0])).toEqual(['OPEN'])
+  })
+
+  test('a throwing onStateChange is reported, not thrown', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const wrapped = circuitBreaker(
+      makeProvider({ flush: vi.fn(() => Promise.reject(new Error('fail'))) }),
+      {
+        failureThreshold: 1,
+        onStateChange: () => {
+          throw new Error('callback')
+        },
+      },
+    )
+    await expect(wrapped.flush?.()).rejects.toThrow('fail')
+    expect(consoleError).toHaveBeenCalledTimes(1)
+    consoleError.mockRestore()
+  })
 })

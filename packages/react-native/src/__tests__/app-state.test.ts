@@ -59,4 +59,12 @@ describe('useAppStateAnalytics', () => {
     ;(AppState as any).__triggerChange('active')
     expect(client.event).not.toHaveBeenCalled()
   })
+
+  test('active → inactive → background is a single app-background', () => {
+    const client = { event: vi.fn() } as any
+    renderHook(() => useAppStateAnalytics(client))
+    ;(AppState as any).__triggerChange('inactive')
+    ;(AppState as any).__triggerChange('background')
+    expect(client.event.mock.calls).toEqual([['app-background', { reason: 'inactive' }]])
+  })
 })

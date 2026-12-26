@@ -13,7 +13,7 @@
         "default": "./dist/index.js"
       },
       "require": {
-        "types": "./dist/index.d.ts",
+        "types": "./dist/cjs/index.d.ts",
         "default": "./dist/index.cjs"
       }
     }
@@ -24,24 +24,27 @@
     "README.md",
     "LICENSE"
   ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "esbuild src/index.ts --bundle --outfile=dist/index.js --format=esm --platform=node --external:@opentelemetry/api --external:@opentelemetry/api-logs --external:emit-io-core --minify && esbuild src/index.ts --bundle --outfile=dist/index.cjs --format=cjs --platform=node --external:@opentelemetry/api --external:@opentelemetry/api-logs --external:emit-io-core --minify",
-    "build:types": "bun x tsc --emitDeclarationOnly",
+    "build:types": "bun x tsc --emitDeclarationOnly && node ../../scripts/cjs-types.mjs",
     "build:all": "bun run build && bun run build:types",
-    "test": "vitest run",
+    "test": "vitest run --root ../.. packages/otel/",
     "prepack": "bun run build:all"
   },
   "peerDependencies": {
     "emit-io-core": "^2.0.0",
     "@opentelemetry/api": "^1.7.0",
-    "@opentelemetry/api-logs": "^0.50.0"
+    "@opentelemetry/api-logs": ">=0.50.0 <1.0.0"
   },
   "devDependencies": {
     "emit-io-core": "workspace:*",
     "@opentelemetry/api": "^1.9.0",
     "@opentelemetry/api-logs": "^0.50.0",
-    "@types/node": "^20.11.19",
-    "typescript": "^5.3.3"
+    "@types/node": "^22.0.0",
+    "typescript": "^7.1.2"
   },
   "publishConfig": {
     "access": "public"

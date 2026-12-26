@@ -121,15 +121,6 @@ describe('child loggers', () => {
     expect(entries[0].context?.svc).toBe('x')
   })
 
-  test('all log methods apply bindings — log() legacy method', () => {
-    const { transport, entries } = makeTransport()
-    const log = new EmitIoStrategy({ transports: [transport] })
-    const child = log.child({ svc: 'x' })
-
-    child.log('app_start' as any, { extra: 1 })
-    expect(entries[0].context?.svc).toBe('x')
-  })
-
   test('parent logger is unaffected by child bindings', () => {
     const { transport, entries } = makeTransport()
     const log = new EmitIoStrategy({ transports: [transport] })

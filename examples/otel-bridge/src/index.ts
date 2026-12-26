@@ -48,8 +48,8 @@ async function main(): Promise<void> {
 
   emit.info('service finished simulation', { events: orders.length, errors: 1 })
 
-  // Give exporters a moment to flush before process exit.
-  await sleep(2000)
+  // Resolves once the SDK has exported the pending spans and log records.
+  await emit.flush()
 }
 
 main().catch((err) => {

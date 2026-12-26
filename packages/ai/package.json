@@ -1,0 +1,77 @@
+{
+  "name": "emit-io-ai",
+  "version": "3.0.0",
+  "description": "AI observability for emit-io \u2014 tokens, cost, tools and latency of LLM calls, for the AI SDK, Anthropic and OpenAI",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --outfile=dist/index.js --format=esm --platform=neutral --external:emit-io-core --minify && esbuild src/index.ts --bundle --outfile=dist/index.cjs --format=cjs --platform=neutral --external:emit-io-core --minify",
+    "build:types": "bun x tsc --emitDeclarationOnly && node ../../scripts/cjs-types.mjs",
+    "build:all": "bun run build && bun run build:types",
+    "test": "vitest run --root ../.. packages/ai/",
+    "prepack": "bun run build:all"
+  },
+  "peerDependencies": {
+    "emit-io-core": "^2.0.0"
+  },
+  "devDependencies": {
+    "emit-io-core": "workspace:*",
+    "@ai-sdk/provider": "^4.0.43",
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@types/node": "^22.0.0",
+    "ai": "^7.1.20",
+    "openai": "^7.82.1",
+    "typescript": "^7.1.2",
+    "zod": "^4.1.8"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/movibe/emit-io.git",
+    "directory": "packages/ai"
+  },
+  "keywords": [
+    "ai",
+    "llm",
+    "ai-sdk",
+    "anthropic",
+    "openai",
+    "observability",
+    "tokens",
+    "cost",
+    "logging",
+    "typescript",
+    "emit-io"
+  ],
+  "bugs": {
+    "url": "https://github.com/movibe/emit-io/issues"
+  },
+  "homepage": "https://github.com/movibe/emit-io#readme",
+  "author": "Movibe",
+  "license": "MIT"
+}

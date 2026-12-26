@@ -162,4 +162,28 @@ describe('normalizeStack', () => {
     expect(frames).toHaveLength(2)
     expect(frames[0].function).toBe('foo')
   })
+
+  const functionsOf = (stack: string) => {
+    const result = normalizeStack()(makeEntry({ context: { stack } }))!
+    return (result.context?.stackFrames as any[]).map((f) => f.function ?? f.raw)
+  }
+
+  test('keeps the first frame of a stack without a message line', () => {
+    expect(functionsOf('foo@/a/b.ts:12:5\nbar@/a/c.ts:7:2')).toEqual(['foo', 'bar'])
+    expect(functionsOf('global code@http://x.com/a.js:1:1')).toEqual(['global code'])
+    expect(functionsOf('    at foo (app.bundle:1:2)\n    at bar (app.bundle:3:4)')).toEqual([
+      'foo',
+      'bar',
+    ])
+    expect(functionsOf('forEach@[native code]\nfoo@/a/b.ts:12:5')).toEqual([
+      'forEach@[native code]',
+      'foo',
+    ])
+  })
+
+  test('does not mistake a message for a frame', () => {
+    expect(functionsOf('Error: denied for me@host.com:80:1\n    at foo (/a.ts:1:2)')).toEqual([
+      'foo',
+    ])
+  })
 })

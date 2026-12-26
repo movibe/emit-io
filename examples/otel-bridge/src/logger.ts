@@ -19,6 +19,7 @@ export const emit = new EmitIoStrategy({
     }),
   ],
   providers: [
+    // Add `signal: 'logs'` to record events as log-based events instead of spans.
     new OTelProvider({
       tracerName: 'otel-bridge-example',
     }),

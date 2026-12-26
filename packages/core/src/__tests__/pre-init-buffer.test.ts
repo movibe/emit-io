@@ -1,9 +1,9 @@
-import { describe, expect, test, vi } from 'vitest'
-import { EmitIoStrategy } from '../index.js'
+import { describe, expect, type Mock, test, vi } from 'vitest'
+import { EmitIoStrategy, getContext, runWithContext } from '../index.js'
 import type { AnalyticsProvider, Transport } from '../types.js'
 import { LogLevel } from '../types.js'
 
-function makeProvider(): AnalyticsProvider & { event: ReturnType<typeof vi.fn> } {
+function makeProvider(): AnalyticsProvider & { event: Mock<(...args: any[]) => void> } {
   return {
     name: 'test-provider',
     enabled: true,
@@ -14,7 +14,7 @@ function makeProvider(): AnalyticsProvider & { event: ReturnType<typeof vi.fn> }
   }
 }
 
-function makeTransport(): Transport & { log: ReturnType<typeof vi.fn> } {
+function makeTransport(): Transport & { log: Mock<(...args: any[]) => void> } {
   return {
     name: 'test-transport',
     minLevel: LogLevel.DEBUG,
@@ -146,35 +146,6 @@ describe('pre-init buffer — enabled', () => {
     logger.init()
     expect(provider.identify).toHaveBeenCalledWith({ id: 'user-1' })
   })
-
-  test('network is buffered', () => {
-    const _strategy = {
-      init: vi.fn(),
-      log: vi.fn(),
-      event: vi.fn(),
-      network: vi.fn(),
-      info: vi.fn(),
-      error: vi.fn(),
-      reset: vi.fn(),
-      logScreen: vi.fn(),
-      setUserId: vi.fn(),
-      setUserProperty: vi.fn(),
-      setUser: vi.fn(),
-      setUserProperties: vi.fn(),
-      logBeginCheckout: vi.fn(),
-      logPaymentSuccess: vi.fn(),
-      flush: vi.fn(),
-      getId: vi.fn(() => 'mock'),
-    }
-
-    const logger = new EmitIoStrategy({
-      // Use legacy array style for network (it's legacy-only)
-      preInitBuffer: {},
-    } as any)
-
-    // Just verify it doesn't throw when buffering is enabled
-    expect(() => logger.network('RestApi_request' as any, {})).not.toThrow()
-  })
 })
 
 describe('pre-init buffer — log-level methods NOT buffered', () => {
@@ -237,5 +208,143 @@ describe('pre-init buffer — log-level methods NOT buffered', () => {
 
     logger.error('something failed')
     expect(transport.log).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('reset() before init()', () => {
+  function setup() {
+    const calls: string[] = []
+    const emit = new EmitIoStrategy({
+      providers: [
+        {
+          name: 'p',
+          enabled: true,
+          identify: (user) => void calls.push(`identify ${user.id}`),
+          reset: () => void calls.push('reset'),
+          event: (name) => void calls.push(`event ${String(name)}`),
+        },
+      ],
+      preInitBuffer: {},
+      emitAppOpenOnInit: false,
+    })
+    return { emit, calls }
+  }
+
+  test('a user that logged out is not identified again', () => {
+    const { emit, calls } = setup()
+    emit.setUser({ id: 'A' })
+    emit.reset()
+    emit.event('x' as any)
+    expect(calls).toEqual(['reset'])
+    emit.init()
+    expect(calls).toEqual(['reset', 'identify A', 'reset', 'event x'])
+  })
+
+  test('also when consent is denied at the time of the reset', () => {
+    const { emit, calls } = setup()
+    emit.setUser({ id: 'A' })
+    emit.setConsent({ analytics: false })
+    emit.reset()
+    emit.setConsent({ analytics: true })
+    emit.init()
+    expect(calls.at(-1)).toBe('reset')
+  })
+})
+
+describe('pre-init buffer — consent and context', () => {
+  function setup() {
+    const calls: unknown[] = []
+    const provider: AnalyticsProvider = {
+      name: 'p',
+      enabled: true,
+      init: () => void calls.push('init'),
+      event: (name) => void calls.push([name, getContext()?.userId]),
+      identify: ({ id }) => void calls.push(['identify', id]),
+      reset: () => void calls.push('reset'),
+    }
+    const emit = new EmitIoStrategy({
+      providers: [provider],
+      emitAppOpenOnInit: false,
+      preInitBuffer: {},
+    })
+    return { emit, calls }
+  }
+
+  test('revoked consent discards what was buffered, also when it is granted again', () => {
+    const { emit, calls } = setup()
+    emit.setUser({ id: 'u1' })
+    emit.event('old' as any)
+    emit.child({}).setConsent({ analytics: false })
+    emit.setConsent({ analytics: true })
+    emit.event('new' as any)
+    emit.init()
+    expect(calls).toEqual(['init', ['new', undefined]])
+  })
+
+  test('a reset is kept, also without consent', () => {
+    const { emit, calls } = setup()
+    emit.setUser({ id: 'u1' })
+    emit.reset()
+    emit.setConsent({ analytics: false })
+    emit.init()
+    expect(calls).toEqual(['reset', 'init', 'reset'])
+  })
+
+  test('calls keep the context they were made in', () => {
+    const { emit, calls } = setup()
+    runWithContext({ userId: 'alice' }, () => emit.event('a' as any))
+    emit.event('b' as any)
+    runWithContext({ userId: 'bob' }, () => emit.init())
+    expect(calls).toEqual(['init', ['a', 'alice'], ['b', undefined]])
+  })
+})
+
+describe('pre-init buffer — consent revoked while init() runs', () => {
+  function setup(onCall: (call: string, emit: EmitIoStrategy) => void) {
+    const calls: string[] = []
+    const record = (call: string) => {
+      calls.push(call)
+      onCall(call, emit)
+    }
+    const emit: EmitIoStrategy = new EmitIoStrategy({
+      providers: [
+        {
+          name: 'p',
+          enabled: true,
+          init: () => record('init'),
+          event: (name) => record(name),
+          reset: () => record('reset'),
+        },
+      ],
+      emitAppOpenOnInit: false,
+      preInitBuffer: {},
+    })
+    for (const name of ['a', 'b']) emit.event(name as any)
+    emit.reset()
+    calls.length = 0
+    return { emit, calls }
+  }
+  const renew = (emit: EmitIoStrategy) => {
+    emit.setConsent({ analytics: false })
+    emit.setConsent({ analytics: true })
+  }
+
+  test('by a provider that starts', () => {
+    const { emit, calls } = setup((call, self) => {
+      if (call !== 'init') return
+      renew(self)
+      self.event('new' as any)
+    })
+    emit.init()
+    expect(calls).toEqual(['init', 'reset', 'new'])
+  })
+
+  test('by a replayed call', () => {
+    const { emit, calls } = setup((call, self) => {
+      if (call === 'a') renew(self)
+    })
+    emit.init()
+    emit.event('later' as any)
+    expect(calls).toEqual(['init', 'a', 'reset', 'later'])
   })
 })

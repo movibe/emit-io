@@ -6,23 +6,23 @@ Minimal **React 19 + Vite 5** app demonstrating
 
 ## What it shows
 
-- `AnalyticsProvider` with `autoTrack` (auto-fires `screen` on mount).
+- `AnalyticsProvider` with `autoTrack` (auto-fires `screen` on mount and on path changes).
 - `useEventTracking('app-mounted', …)` lifecycle event.
 - `useTrackEvent()` for an on-click CTA event.
 - `useAnalytics().identify(...)` for user identification.
-- `AnalyticsErrorBoundary` catching a render crash and reporting via
-  `analytics.captureError`.
+- A local `ErrorBoundary` catching a render crash and reporting via
+  `emit.captureError`. `emit-io-react` does not include one.
 - Browser-safe transport / provider only — no Node APIs touched.
 
 ## Run
 
-```bash
-# from repo root (workspaces)
-bun install
+This app is not a workspace member, so it installs the published packages:
 
-# then in this example dir
+```bash
 cd examples/react-vite
-bun run dev
+npm pkg set dependencies.emit-io-core=latest dependencies.emit-io-react=latest
+npm install
+npm run dev
 ```
 
 Open <http://localhost:5173> and watch the browser DevTools console:
@@ -35,7 +35,8 @@ Open <http://localhost:5173> and watch the browser DevTools console:
 
 | File | What it does |
 |---|---|
-| `src/emit.ts` | Builds a browser-only `EmitIoStrategy` with `ConsoleTransport` + `ConsoleProvider`. |
+| `src/logger.ts` | Builds a browser-only `EmitIoStrategy` with `ConsoleTransport` + `ConsoleProvider`. |
 | `src/main.tsx` | Mounts React 19 root and wraps the app in `<AnalyticsProvider>`. |
-| `src/App.tsx` | Uses the analytics hooks, wraps in `AnalyticsErrorBoundary`. |
+| `src/App.tsx` | Uses the analytics hooks, wraps in `ErrorBoundary`. |
+| `src/components/ErrorBoundary.tsx` | Catches render errors and calls `captureError`. |
 | `src/components/CrashButton.tsx` | Throws during render to demo the boundary. |

@@ -2,7 +2,7 @@
 
 Expo (React Native) example using `emit-io-core` + `emit-io-react-native`.
 
-- Expo SDK 56, React Native 0.76.9
+- Expo SDK 58, React Native 0.88, React 19
 - File-based routing via `expo-router`
 - All analytics and log events output to console (Metro logs in terminal)
 
@@ -13,6 +13,7 @@ Expo (React Native) example using `emit-io-core` + `emit-io-react-native`.
 - `useScreenTracking` on Home and Profile screens
 - `useEventTracking` for one-shot mount events on Profile
 - `useTrackEvent`, `useAnalytics().identify`, and `useCaptureError` demos
+- Optional: [OpenPanel](https://openpanel.dev), through `emit-io-destinations`
 
 ## Structure
 
@@ -22,9 +23,9 @@ app/
   index.tsx        # Home screen — CTA, identify, screen tracking
   profile.tsx      # Profile screen — event tracking, error capture
 src/
-  logger.ts        # EmitIoStrategy with ConsoleTransport + ConsoleProvider
+  logger.ts        # EmitIoStrategy with ConsoleTransport + ConsoleProvider + OpenPanelProvider
   ErrorBoundary.tsx  # Local React class error boundary
-metro.config.js    # Workspace monorepo config with React deduplication
+metro.config.js    # Resolves React and React Native from this app (the repository also has React 18)
 ```
 
 ### Key files
@@ -54,6 +55,14 @@ If you change `metro.config.js`, restart Metro with `--clear`:
 
 ```bash
 npx expo start --ios --clear
+```
+
+To send the events to OpenPanel too, create `.env.local` in this directory and restart Metro:
+
+```bash
+EXPO_PUBLIC_OPENPANEL_CLIENT_ID=...
+EXPO_PUBLIC_OPENPANEL_CLIENT_SECRET=...
+# EXPO_PUBLIC_OPENPANEL_API_URL=https://analytics.example.com/api
 ```
 
 All analytics events and log output go to the console — watch Metro logs in your terminal.

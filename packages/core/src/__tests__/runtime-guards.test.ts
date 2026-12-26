@@ -109,7 +109,7 @@ describe('runtime guards — EmitIoStrategy works without process', () => {
         {
           name: 'mem',
           minLevel: 0,
-          log: (e) => entries.push(e),
+          log: (e) => void entries.push(e),
         },
       ],
       emitAppOpenOnInit: false,

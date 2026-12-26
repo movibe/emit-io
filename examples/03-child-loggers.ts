@@ -1,6 +1,6 @@
 import { EmitIoStrategy, ConsoleTransport, LogLevelEnum } from 'emit-io-core'
 
-// Child loggers inherit all transports and providers from the parent,
+// Child loggers share transports, providers, plugins and consent with the parent,
 // and automatically attach bound fields to every log entry.
 const emit = new EmitIoStrategy({
   transports: [new ConsoleTransport({ minLevel: LogLevelEnum.DEBUG })],

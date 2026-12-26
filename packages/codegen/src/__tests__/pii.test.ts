@@ -142,6 +142,18 @@ describe('detectPII', () => {
     expect(matches).toHaveLength(0)
   })
 
+  test('pii: true reports a field whose name matches nothing', () => {
+    const fields = [{ name: 'nickname', type: 'string', optional: true, pii: true }]
+    expect(detectPII([{ name: 'signup', fields }])).toEqual([
+      { event: 'signup', property: 'nickname', pattern: 'pii: true' },
+    ])
+  })
+
+  test('pii: false suppresses a match by name', () => {
+    const fields = [{ name: 'email_opened', type: 'boolean', optional: true, pii: false }]
+    expect(detectPII([{ name: 'campaign', fields }])).toEqual([])
+  })
+
   test('PII_PATTERNS has expected entries', () => {
     const names = PII_PATTERNS.map((p) => p.name)
     expect(names).toContain('email')

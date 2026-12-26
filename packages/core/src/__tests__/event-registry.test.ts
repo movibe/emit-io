@@ -37,21 +37,14 @@ describe('event registry — type-safe augmentation', () => {
     // This verifies that without augmentation the default EVENT_TAGS (or RegisteredEvents)
     // resolves to EVENT_TAGS which has string keys — backwards compatible usage.
     const eventMock = vi.fn()
-    const provider: AnalyticsProvider = {
+    const provider: AnalyticsProvider<any> = {
       name: 'p',
       enabled: true,
       event: eventMock,
     }
 
     // Use explicit generic to bypass augmentation for this test
-    const logger = new EmitIoStrategy<
-      string,
-      string,
-      { id: string },
-      any,
-      any,
-      { 'app-open': Record<string, never> }
-    >({
+    const logger = new EmitIoStrategy<{ 'app-open': Record<string, never> }>({
       providers: [provider],
       emitAppOpenOnInit: false,
     })

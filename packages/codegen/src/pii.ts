@@ -24,6 +24,11 @@ export function detectPII(events: ParsedEvent[]): PIIMatch[] {
   const matches: PIIMatch[] = []
   for (const event of events) {
     for (const field of event.fields) {
+      if (field.pii === false) continue
+      if (field.pii === true) {
+        matches.push({ event: event.name, property: field.name, pattern: 'pii: true' })
+        continue
+      }
       for (const { name, regex } of PII_PATTERNS) {
         if (regex.test(field.name)) {
           matches.push({ event: event.name, property: field.name, pattern: name })

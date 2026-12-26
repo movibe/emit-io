@@ -2,9 +2,18 @@
 
 import type { RegisteredEvents } from 'emit-io-core'
 import { useCallback, useContext, useEffect, useRef } from 'react'
-import { useFormStatus } from 'react-dom'
+import * as ReactDOM from 'react-dom'
 import { AnalyticsReactContext } from './context.js'
+import { stripUrl } from './page-views.js'
+import { useTrackOnChange } from './track-on-change.js'
 import type { AnalyticsContextValue } from './types.js'
+
+// Read from the namespace: React 18 has no such export, so a named import would fail to load
+const useFormStatus: typeof ReactDOM.useFormStatus =
+  ReactDOM.useFormStatus ??
+  (() => {
+    throw new Error('useFormAnalytics() requires React 19 (react-dom >= 19).')
+  })
 
 export function useAnalytics(): AnalyticsContextValue {
   const ctx = useContext(AnalyticsReactContext)
@@ -18,7 +27,7 @@ export function useAnalytics(): AnalyticsContextValue {
 }
 
 export type TrackEventOptions<K extends keyof RegisteredEvents = keyof RegisteredEvents> = {
-  /** Properties to send with the event */
+  /** Properties to send with the event. Compared by content, so an inline object is fine. */
   properties?: RegisteredEvents[K]
   /** Only fire once per session (uses a ref) */
   once?: boolean
@@ -33,13 +42,17 @@ export function useEventTracking<K extends keyof RegisteredEvents>(
   const analytics = useAnalytics()
   const hasFired = useRef(false)
 
-  useEffect(() => {
-    if (options?.unless) return
-    if (options?.once && hasFired.current) return
+  useTrackOnChange(
+    () => {
+      if (options?.unless) return
+      if (options?.once && hasFired.current) return
 
-    analytics.event(eventName, options?.properties)
-    hasFired.current = true
-  }, [eventName, analytics, options?.once, options?.unless, options?.properties])
+      analytics.event(eventName, options?.properties)
+      hasFired.current = true
+    },
+    [eventName, analytics, options?.once, options?.unless],
+    options?.properties,
+  )
 }
 
 export function usePageTracking(pageName?: string) {
@@ -48,7 +61,7 @@ export function usePageTracking(pageName?: string) {
   useEffect(() => {
     const path = pageName ?? (typeof window !== 'undefined' ? window.location.pathname : 'unknown')
     analytics.screen(path, {
-      url: typeof window !== 'undefined' ? window.location.href : undefined,
+      url: typeof window !== 'undefined' ? stripUrl(window.location.href) : undefined,
     })
   }, [pageName, analytics])
 }
@@ -78,8 +91,8 @@ export function useTrackEvent() {
 /**
  * useFormAnalytics — tracks form submission lifecycle via React 19's useFormStatus.
  *
- * REQUIRES React 19 (react-dom >=19). In React 18, useFormStatus is not available
- * and this hook will throw at import time. Do not use in React 18 projects.
+ * REQUIRES React 19 (react-dom >=19). React 18 has no useFormStatus, so calling this hook
+ * there throws. The other hooks work with both versions.
  *
  * Must be rendered inside a child component of a <form action={...}> element.
  *

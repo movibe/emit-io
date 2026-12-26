@@ -1,9 +1,8 @@
 import type { AnalyticsProvider, EmitIoStrategy, RegisteredEvents } from 'emit-io-core'
 
 // AnyStrategy: accepts any specialization of EmitIoStrategy at the context boundary.
-// Using all six `any` ensures a narrowly-typed caller (e.g. EmitIoStrategy<..., MyEvents, ...>)
-// still satisfies this type without widening RegisteredEvents in the hook signatures.
-type AnyStrategy = EmitIoStrategy<any, any, any, any, any, any>
+// `any` ensures a narrowly-typed caller (e.g. EmitIoStrategy<MyEvents>) still satisfies this type without widening RegisteredEvents in the hook signatures.
+type AnyStrategy = EmitIoStrategy<any, any>
 
 export type AnalyticsContextValue = {
   client: AnyStrategy
@@ -17,14 +16,6 @@ export type AnalyticsContextValue = {
   identify: (user: { id: string; [key: string]: unknown }) => void
   /** Track an analytics error with provider dispatch */
   captureError: (
-    feature: string,
-    name: string,
-    critical: boolean,
-    err: Error,
-    extra?: Record<string, unknown>,
-  ) => void
-  /** @deprecated use captureError */
-  error: (
     feature: string,
     name: string,
     critical: boolean,

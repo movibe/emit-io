@@ -1,13 +1,13 @@
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, type Mock, test, vi } from 'vitest'
 import { EmitIoStrategy } from '../index.js'
 import type { AnalyticsProvider, Transport } from '../types.js'
 import { LogLevel } from '../types.js'
 
 function makeProvider(): AnalyticsProvider & {
-  event: ReturnType<typeof vi.fn>
-  screen: ReturnType<typeof vi.fn>
-  identify: ReturnType<typeof vi.fn>
-  error: ReturnType<typeof vi.fn>
+  event: Mock<(...args: any[]) => void>
+  screen: Mock<(...args: any[]) => void>
+  identify: Mock<(...args: any[]) => void>
+  error: Mock<(...args: any[]) => void>
 } {
   return {
     name: 'test-provider',
@@ -20,7 +20,7 @@ function makeProvider(): AnalyticsProvider & {
   }
 }
 
-function makeTransport(): Transport & { log: ReturnType<typeof vi.fn> } {
+function makeTransport(): Transport & { log: Mock<(...args: any[]) => void> } {
   return {
     name: 'test-transport',
     minLevel: LogLevel.DEBUG,
@@ -295,4 +295,13 @@ describe('consent — pre-init buffer interaction', () => {
     logger.init()
     expect(provider.event).toHaveBeenCalledWith('app-open', {})
   })
+})
+
+test('undefined and null keep the current consent', () => {
+  const emit = new EmitIoStrategy({ consent: { analytics: false, errors: false } })
+  emit.setConsent({ analytics: undefined, errors: undefined })
+  emit.setConsent({ analytics: null, errors: null } as any)
+  expect(emit.getConsent()).toEqual({ analytics: false, errors: false })
+  emit.setConsent({ analytics: true })
+  expect(emit.getConsent()).toEqual({ analytics: true, errors: false })
 })

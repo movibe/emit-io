@@ -2,7 +2,7 @@ import Fastify from 'fastify'
 import { loggerPlugin } from 'emit-io-fastify'
 import { EmitIoStrategy, JSONTransport, LogLevelEnum } from 'emit-io-core'
 
-const app = Fastify({ disableRequestLogging: true })
+const app = Fastify()
 
 const emit = new EmitIoStrategy({
   transports: [
@@ -11,8 +11,8 @@ const emit = new EmitIoStrategy({
 })
 
 // loggerPlugin decorates every request with req.log_ — a child logger
-// already bound with method, url, requestId, and response time on completion.
-await app.register(loggerPlugin, { logger })
+// already bound with method, path and requestId — and logs the response time.
+await app.register(loggerPlugin, { logger: emit })
 
 app.get('/users/:id', async (req, reply) => {
   req.log_.info('fetching user', { userId: (req.params as { id: string }).id })
@@ -26,7 +26,7 @@ app.get('/users/:id', async (req, reply) => {
 
 app.listen({ port: 3000 }, (err) => {
   if (err) {
-    emit.fatal('Failed to start server', { error: err.message })
+    emit.fatal('Failed to start server', { err })
     process.exit(1)
   }
   emit.info('Server listening', { port: 3000 })

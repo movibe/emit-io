@@ -26,8 +26,8 @@ describe('loggerMiddleware', () => {
     const app = new Hono()
     app.use('*', loggerMiddleware({ logger }))
     app.get('/', (c) => {
-      const reqId = c.get('requestId' as any)
-      const l = c.get('logger' as any)
+      const reqId = c.get('requestId' as never)
+      const l = c.get('logger' as never)
       expect(reqId).toBeTruthy()
       expect(l).toBeDefined()
       return c.text('ok')
@@ -41,7 +41,7 @@ describe('loggerMiddleware', () => {
     const logger = createMockEmitIoStrategy()
     const app = new Hono()
     app.use('*', loggerMiddleware({ logger }))
-    app.get('/', (c) => c.text(c.get('requestId' as any) as string))
+    app.get('/', (c) => c.text(c.get('requestId' as never) as string))
     const res = await app.request('/', { headers: { 'x-request-id': 'test-id' } })
     expect(await res.text()).toBe('test-id')
     expect(res.headers.get('x-request-id')).toBe('test-id')
@@ -93,7 +93,7 @@ describe('loggerMiddleware', () => {
     const app = new Hono()
     app.use('*', loggerMiddleware({ logger, contextKey: 'log' }))
     app.get('/', (c) => {
-      const l = c.get('log' as any)
+      const l = c.get('log' as never)
       expect(l).toBeDefined()
       return c.text('ok')
     })

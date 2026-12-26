@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { EmitIoStrategy, HTTPTransport } from '../index.js'
+import { circuitBreaker, EmitIoStrategy, HTTPTransport } from '../index.js'
 import type { AnalyticsProvider, Transport } from '../types.js'
 import { LogLevel } from '../types.js'
 
@@ -240,4 +240,28 @@ describe('close() transport teardown', () => {
 
     expect(order).toEqual(['transport-closed', 'strategy-close-resolved'])
   })
+})
+
+test('close() also closes the providers, after their flush', async () => {
+  const calls: string[] = []
+  const provider = {
+    name: 'p',
+    enabled: true,
+    flush: async () => void calls.push('flush'),
+    close: async () => void calls.push('close'),
+    event() {
+      throw new Error('down')
+    },
+  }
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const safe = circuitBreaker(provider, { failureThreshold: 1 })
+  const emit = new EmitIoStrategy({ providers: [provider, safe], emitAppOpenOnInit: false })
+  await emit.flush()
+  expect(calls).toEqual(['flush', 'flush'])
+  emit.event('opens the circuit')
+  calls.length = 0
+  await emit.close()
+  // The open circuit skips its flush, but resources are always released
+  expect(calls).toEqual(['flush', 'close', 'close'])
+  error.mockRestore()
 })

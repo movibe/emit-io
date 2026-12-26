@@ -2,7 +2,7 @@
 import type { EmitIoStrategy, RegisteredEvents } from 'emit-io-core'
 
 // AnyStrategy: accepts any specialization of EmitIoStrategy without constraining TEvent.
-type AnyStrategy = EmitIoStrategy<any, any, any, any, any, any>
+type AnyStrategy = EmitIoStrategy<any, any>
 
 /**
  * withAnalytics — wraps a Next.js server action (or any async function) to

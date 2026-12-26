@@ -52,11 +52,12 @@ app.use('*', async (c, next) => {
   const emit = buildLogger(c.env)
   // Inject middleware on the fly so it has the current logger instance.
   const handler = loggerMiddleware({ logger: emit })
-  await handler(c, async () => {
-    await next()
-    // Schedule flush after the response is sent.
+  try {
+    await handler(c, next)
+  } finally {
+    // Only now, because the middleware logs the outcome after next(). Runs after the response is sent.
     c.executionCtx.waitUntil(emit.close())
-  })
+  }
 })
 
 app.get('/', (c) => {

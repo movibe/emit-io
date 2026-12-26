@@ -2,8 +2,8 @@ import { useState } from 'react'
 
 /**
  * Throws during render once `armed` is true.
- * The surrounding <AnalyticsErrorBoundary> will catch it and dispatch
- * `captureError` to the logger providers.
+ * The surrounding <ErrorBoundary> will catch it and dispatch
+ * `captureError` to the analytics providers.
  */
 export function CrashButton() {
   const [armed, setArmed] = useState(false)

@@ -1,19 +1,6 @@
+import { type FieldShape, parseFieldType } from './field-type.js'
+import { toFileName, uniqueNames } from './names.js'
 import type { ParsedEvent } from './types.js'
-
-// Enum detection: TS union literal strings like `'login' | 'signup'`
-// A union is detected when the type string contains `|` and each part
-// (after trimming) is a quoted string literal.
-function parseEnumValues(type: string): string[] | null {
-  const parts = type.split('|').map((p) => p.trim())
-  const stringLiterals = parts.map((p) => {
-    const m = p.match(/^['"](.+)['"]$/)
-    return m ? m[1] : null
-  })
-  if (stringLiterals.every((v) => v !== null)) {
-    return stringLiterals as string[]
-  }
-  return null
-}
 
 type JSONSchemaProperty = Record<string, unknown>
 
@@ -28,27 +15,21 @@ export type JSONSchema = {
   additionalProperties: boolean
 }
 
-function typeToJSONSchema(type: string): JSONSchemaProperty {
-  const enumValues = parseEnumValues(type)
-  if (enumValues !== null) {
-    return { type: 'string', enum: enumValues }
-  }
-
-  switch (type) {
-    case 'string':
-      return { type: 'string' }
-    case 'number':
-      return { type: 'number' }
-    case 'integer':
-      return { type: 'integer' }
-    case 'boolean':
-      return { type: 'boolean' }
+function shapeToJSONSchema(shape: FieldShape): JSONSchemaProperty {
+  switch (shape.kind) {
+    case 'enum': {
+      const [first] = shape.values
+      const numeric = shape.values.every(Number.isInteger) ? 'integer' : 'number'
+      return { type: typeof first === 'string' ? 'string' : numeric, enum: shape.values }
+    }
     case 'array':
-      return { type: 'array' }
-    case 'object':
-      return { type: 'object' }
-    default:
+      return shape.items
+        ? { type: 'array', items: shapeToJSONSchema(shape.items) }
+        : { type: 'array' }
+    case 'other':
       return {}
+    default:
+      return { type: shape.kind }
   }
 }
 
@@ -57,7 +38,10 @@ export function eventToJSONSchema(event: ParsedEvent): JSONSchema {
   const required: string[] = []
 
   for (const field of event.fields) {
-    properties[field.name] = typeToJSONSchema(field.type)
+    properties[field.name] = shapeToJSONSchema(parseFieldType(field.type))
+    if (field.description !== undefined) {
+      properties[field.name].description = field.description
+    }
     if (!field.optional) {
       required.push(field.name)
     }
@@ -65,7 +49,8 @@ export function eventToJSONSchema(event: ParsedEvent): JSONSchema {
 
   const schema: JSONSchema = {
     $schema: 'http://json-schema.org/draft-07/schema#',
-    $id: event.name,
+    // $id is a URI reference, where spaces, quotes and '#' are not allowed as is.
+    $id: encodeURIComponent(event.name),
     title: event.name,
     type: 'object',
     properties,
@@ -83,8 +68,12 @@ export function eventToJSONSchema(event: ParsedEvent): JSONSchema {
 export function eventsToJSONSchemaFiles(
   events: ParsedEvent[],
 ): Array<{ filename: string; content: string }> {
+  const fileNames = uniqueNames(
+    events.map((e) => e.name),
+    toFileName,
+  )
   return events.map((e) => ({
-    filename: `${e.name}.schema.json`,
+    filename: `${fileNames.get(e.name)}.schema.json`,
     content: `${JSON.stringify(eventToJSONSchema(e), null, 2)}\n`,
   }))
 }

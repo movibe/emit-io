@@ -30,7 +30,7 @@
         "default": "./dist/index.js"
       },
       "require": {
-        "types": "./dist/index.d.ts",
+        "types": "./dist/cjs/index.d.ts",
         "default": "./dist/index.cjs"
       }
     },
@@ -40,9 +40,16 @@
         "default": "./dist/test-utils.js"
       },
       "require": {
-        "types": "./dist/test-utils.d.ts",
+        "types": "./dist/cjs/test-utils.d.ts",
         "default": "./dist/test-utils.cjs"
       }
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "test": [
+        "./dist/test-utils.d.ts"
+      ]
     }
   },
   "sideEffects": false,
@@ -51,11 +58,14 @@
     "README.md",
     "LICENSE"
   ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "bun build ./src/index.ts --outdir=dist --target=node --format=esm --minify && bun build ./src/index.ts --target=node --format=cjs --outfile=dist/index.cjs --minify && bun build ./src/index.ts --target=browser --format=esm --outfile=dist/index.browser.js --minify && cp dist/index.browser.js dist/index.worker.js && bun build ./src/test-utils.ts --outdir=dist --target=node --format=esm --minify && bun build ./src/test-utils.ts --target=node --format=cjs --outfile=dist/test-utils.cjs --minify",
-    "build:types": "bun x tsc --emitDeclarationOnly",
+    "build:types": "bun x tsc --emitDeclarationOnly && node ../../scripts/cjs-types.mjs",
     "build:all": "bun run build && bun run build:types",
-    "test": "vitest run",
+    "test": "vitest run --root ../.. packages/core/",
     "prepack": "bun run build:all"
   },
   "repository": {
@@ -82,13 +92,13 @@
   },
   "homepage": "https://github.com/movibe/emit-io#readme",
   "devDependencies": {
-    "@types/node": "^20.11.19",
+    "@types/node": "^22.0.0",
     "@typescript-eslint/eslint-plugin": "^7.0.1",
     "@typescript-eslint/parser": "^7.0.1",
     "consola": "3.4.2",
     "eslint": "^8.56.0",
     "pino": "10.3.1",
-    "typescript": "^5.3.3",
+    "typescript": "^7.1.2",
     "winston": "3.19.0"
   },
   "publishConfig": {

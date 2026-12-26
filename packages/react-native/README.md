@@ -8,11 +8,14 @@ React Native bindings for [emit-io-core](https://github.com/movibe/emit-io) — 
 npm install emit-io-core emit-io-react-native
 # optional: screen tracking via React Navigation
 npm install @react-navigation/native
+# optional: screen tracking via Expo Router
+npx expo install expo-router
 ```
 
 ## Quick Start
 
 ```tsx
+import { Button } from 'react-native'
 import { AnalyticsProvider, useAnalytics, useScreenTracking } from 'emit-io-react-native'
 import { EmitIoStrategy, ConsoleTransport, LogLevelEnum } from 'emit-io-core'
 
@@ -49,23 +52,28 @@ function HomeScreen() {
 
 **Props:** `client: EmitIoStrategy`, `trackAppState?: boolean` (default `true`), `children: ReactNode`
 
+The provider calls `client.init()` when it mounts, before any effect of its children, so events they send on mount reach initialized providers.
+
 ## Hooks
 
 | Hook | Returns | Description |
 |---|---|---|
 | `useAnalytics()` | `AnalyticsContextValue` | Access the full context |
 | `useTrackEvent()` | `(name, props?) => void` | Returns a stable event sender |
-| `useEventTracking(name, opts?)` | `void` | Auto-fires event on mount |
-| `useScreenTracking(name, params?)` | `void` | Auto-fires screen view on mount |
+| `useEventTracking(name, opts?)` | `void` | Auto-fires event on mount and when the name or properties change |
+| `useScreenTracking(name, params?)` | `void` | Auto-fires screen view on mount and when the name or params change |
 | `useIdentify()` | `(user) => void` | Returns identify function |
 | `useCaptureError()` | `(feature, name, critical, err, extra?) => void` | Returns captureError function |
-| `useAppStateAnalytics(client)` | `void` | Tracks foreground/background transitions |
-| `useNavigationAnalytics(navRef, client)` | `void` | Tracks screens via React Navigation |
+| `useAppStateAnalytics(client)` | `void` | Tracks foreground/background transitions. Not needed with `trackAppState`, which already does |
+| `useNavigationTracking(client)` | `{ ref, onReady, onStateChange }` | Tracks screens via React Navigation |
+| `useExpoRouterTracking(client, opts?)` | `void` | Tracks screens via Expo Router, see [below](#useexporoutertracking) |
+
+Properties and params are compared by content, so an inline object does not send again on every render. Functions inside them are ignored in the comparison.
 
 ### `useScreenTracking`
 
 ```tsx
-function ProductScreen({ route }) {
+function ProductScreen({ route }: { route: { params: { id: string } } }) {
   useScreenTracking('Product', { productId: route.params.id })
   // fires screen('Product', { productId: '...' }) on mount
 }
@@ -87,30 +95,55 @@ function PaymentButton() {
 }
 ```
 
-### `useNavigationAnalytics`
+### `useNavigationTracking`
 
 ```tsx
-import { useNavigationAnalytics } from 'emit-io-react-native'
-import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native'
+import { useNavigationTracking } from 'emit-io-react-native'
+import { NavigationContainer } from '@react-navigation/native'
 
 export default function App() {
-  const navRef = useNavigationContainerRef()
-
-  useNavigationAnalytics(navRef, logger)
+  const { ref, onReady, onStateChange } = useNavigationTracking(emit)
 
   return (
-    <NavigationContainer ref={navRef}>
+    <NavigationContainer ref={ref} onReady={onReady} onStateChange={onStateChange}>
       <RootStack />
     </NavigationContainer>
   )
 }
 ```
 
-Fires `screen(routeName, params)` on every navigation state change.
+Fires `screen(routeName, params)` whenever the current route name changes. The params go as they are: if links that open your app can set them, leave out secrets with [`redact`](../core/README.md#plugins).
+
+### `useExpoRouterTracking`
+
+```tsx
+useExpoRouterTracking(emit, { params: ['category'] })
+```
+
+Fires `screen(pathname, params)` with only the search params you list, and by default with none: any link that opens the app can set them, such as `/reset?token=...`.
+
+## Sending to OpenPanel or PostHog
+
+`emit-io-destinations` has providers that take the instance of the React Native SDK:
+
+```typescript
+import { OpenPanel } from '@openpanel/react-native'
+import { OpenPanelProvider } from 'emit-io-destinations'
+
+const emit = new EmitIoStrategy({
+  providers: [
+    new OpenPanelProvider({ client: new OpenPanel({ clientId: '...', clientSecret: '...' }) }),
+  ],
+})
+```
+
+See its [README](../destinations/README.md#openpanel) for the setup and offline support.
 
 ## Context Value Shape
 
 ```typescript
+import type { AnalyticsProvider, EmitIoStrategy } from 'emit-io-core'
+
 interface AnalyticsContextValue {
   client: EmitIoStrategy
   providers: AnalyticsProvider[]
@@ -125,10 +158,11 @@ interface AnalyticsContextValue {
 
 | Package | Version |
 |---|---|
-| `emit-io-core` | `^1.0.0` |
+| `emit-io-core` | The release published with this package |
 | `react` | `^18.0.0 \|\| ^19.0.0` |
 | `react-native` | `>=0.72.0` |
-| `@react-navigation/native` | optional |
+| `@react-navigation/native` | `>=6.0.0`, optional |
+| `expo-router` | `>=2.0.0`, optional |
 
 ## License
 

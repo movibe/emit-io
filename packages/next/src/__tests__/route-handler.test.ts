@@ -14,11 +14,13 @@ function mockCtx<T = unknown>(params: T = {} as T) {
 }
 
 function mockLogger() {
-  return {
+  const logger: any = {
     info: vi.fn(),
     error: vi.fn(),
     event: vi.fn(),
-  } as any
+    child: () => logger,
+  }
+  return logger
 }
 
 describe('instrumentRoute route handler', () => {

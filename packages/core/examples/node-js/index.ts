@@ -29,14 +29,14 @@ const emit = new EmitIoStrategy({
 
 emit.init()
 
-// LogLevel-based logging (v2)
+// Log levels
 emit.debug('Connecting to database...', { host: 'localhost', port: 5432 })
 emit.info('Server started on port 3000')
 emit.warn('Deprecated API called', { endpoint: '/api/v1', suggested: '/api/v2' })
 emit.error('Connection pool exhausted', { poolSize: 10, active: 10 })
 emit.fatal('Database unreachable', { retryCount: 3 })
 
-// Analytics events (legacy + v2)
+// Analytics events
 emit.event('user-login', { method: 'google' })
 
 // User tracking
@@ -54,7 +54,7 @@ emit.logScreen('DashboardScreen', { referrer: 'LoginScreen' })
 try {
   throw new Error('Failed to fetch user profile')
 } catch (err) {
-  emit.error('UserService', 'fetch-profile-failed', true, err, { userId: 'user-123' })
+  emit.captureError('UserService', 'fetch-profile-failed', true, err as Error, { userId: 'user-123' })
 }
 
 emit.flush()

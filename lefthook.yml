@@ -26,6 +26,6 @@ pre-push:
           fi
         fi
     typecheck:
-      run: bun run typecheck 2>/dev/null || true
+      run: bun run typecheck
     tests:
       run: bun run test --run

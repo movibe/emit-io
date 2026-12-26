@@ -19,9 +19,11 @@ const emit = new EmitIoStrategy({
   transports: [new JSONTransport({ minLevel: LogLevelEnum.INFO })],
 })
 
-const app = new Hono()
+type Variables = { logger: EmitIoStrategy; requestId: string }
 
-app.use('*', loggerMiddleware({ logger }))
+const app = new Hono<{ Variables: Variables }>()
+
+app.use('*', loggerMiddleware({ logger: emit }))
 
 app.get('/orders', (c) => {
   const log = c.get('logger')   // child EmitIoStrategy with { requestId, method, path }
@@ -63,10 +65,10 @@ After the middleware runs, the Hono context exposes:
 
 ### Behaviour
 
-- `onRequest` — logs `request-start` with `{ method, path }` when `autoLog: true`
-- `onResponse` — logs `request-complete` with `{ status, durationMs }`
-- `onError` — logs `request-failed` with `{ status, durationMs, error }`, then re-throws
-- Sets `x-request-id` response header
+- Logs `request-start` with `{ method, path }` when `autoLog: true`
+- Logs `request-complete` with `{ status, durationMs }` when `autoLog: true`. An error answered below 500, such as `HTTPException(401)`, counts as complete.
+- Logs `request-failed` at ERROR with `{ method, path, status, durationMs, error }` when a thrown error is answered with 500 or more, with or without `app.onError`. The error and its stack are in `entry.error`. Also with `autoLog: false`.
+- Sets the `x-request-id` response header, unless the handler already did. An incoming ID that is not 1-128 letters, digits or `. _ : / + = @ -` is replaced with a UUID.
 - Runs the downstream handler inside `runWithContext({ requestId, path, method })` so all nested log calls automatically include the request context
 
 ### ALS Context Example
@@ -92,8 +94,8 @@ async function processOrder() {
 
 | Package | Version |
 |---|---|
-| `emit-io-core` | `^1.0.0` |
-| `hono` | `^4.0.0` |
+| `emit-io-core` | The release published with this package |
+| `hono` | `^4.0.0 \|\| ^5.0.0` |
 
 ## License
 

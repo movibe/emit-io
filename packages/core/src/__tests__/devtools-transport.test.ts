@@ -161,4 +161,39 @@ describe('DevToolsTransport', () => {
     const parsed = JSON.parse(ws.sent[0])
     expect(parsed.context).toBeUndefined()
   })
+
+  test('enabled: false opens no socket until it is turned on', () => {
+    const transport = new DevToolsTransport({
+      WebSocketClass: MockWebSocket as any,
+      enabled: false,
+      reconnectMs: 5,
+    })
+    vi.advanceTimersByTime(1000)
+    expect(MockWebSocket.instances).toHaveLength(0)
+
+    transport.enabled = true
+    transport.log({ level: LogLevel.INFO, message: 'a', timestamp: new Date() })
+    expect(MockWebSocket.instances).toHaveLength(1)
+    MockWebSocket.instances[0].simulateOpen()
+    expect(MockWebSocket.instances[0].sent).toHaveLength(1)
+
+    transport.enabled = false
+    MockWebSocket.instances[0].simulateClose()
+    vi.advanceTimersByTime(1000)
+    expect(MockWebSocket.instances).toHaveLength(1)
+
+    transport.enabled = true
+    transport.log({ level: LogLevel.INFO, message: 'b', timestamp: new Date() })
+    expect(MockWebSocket.instances).toHaveLength(2)
+  })
+})
+
+test('an entry that waits for the connection is sent as it was logged', () => {
+  const transport = new DevToolsTransport({ WebSocketClass: MockWebSocket as any })
+  const user: Record<string, unknown> = { id: 1 }
+  transport.log({ level: LogLevel.INFO, message: 'x', timestamp: new Date(), context: { user } })
+  user.password = 'secret'
+  const socket = MockWebSocket.instances.at(-1)!
+  socket.simulateOpen()
+  expect(JSON.parse(socket.sent[0]).context).toEqual({ user: { id: 1 } })
 })

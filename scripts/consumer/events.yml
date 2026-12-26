@@ -1,0 +1,4 @@
+events:
+  signup:
+    properties:
+      plan: { type: string, enum: [free, pro], required: true }

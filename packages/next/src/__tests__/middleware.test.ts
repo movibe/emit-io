@@ -12,16 +12,18 @@ function mockReq(opts: { method?: string; path?: string; headers?: Record<string
 function mockRes(status = 200) {
   return {
     status,
-    headers: { set: vi.fn() },
+    headers: { get: () => null, set: vi.fn() },
   } as any
 }
 
 function mockLogger() {
-  return {
+  const logger: any = {
     info: vi.fn(),
     error: vi.fn(),
     event: vi.fn(),
-  } as any
+    child: () => logger,
+  }
+  return logger
 }
 
 describe('withLogger middleware', () => {

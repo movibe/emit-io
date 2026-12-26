@@ -1,12 +1,10 @@
-import React from 'react'
 import { Button, View } from 'react-native'
-import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native'
+import { NavigationContainer } from '@react-navigation/native'
 import { EmitIoStrategy, type AnalyticsProvider } from 'emit-io-core'
 import {
   AnalyticsProvider as AnalyticsContext,
   useAnalytics,
-  useScreenTracking,
-  useNavigationAnalytics,
+  useNavigationTracking,
 } from 'emit-io-react-native'
 
 const provider: AnalyticsProvider = {
@@ -18,23 +16,25 @@ const provider: AnalyticsProvider = {
 
 const emit = new EmitIoStrategy({ providers: [provider] })
 
-// Root component — useNavigationAnalytics auto-tracks screen changes
+// Root component — useNavigationTracking reports every screen change
 export function App() {
-  const navRef = useNavigationContainerRef()
-  useNavigationAnalytics(navRef, emit)
+  const { ref, onReady, onStateChange } = useNavigationTracking(emit)
 
   return (
     <AnalyticsContext client={emit} trackAppState>
-      <NavigationContainer ref={navRef}>
+      <NavigationContainer
+        ref={ref}
+        onReady={onReady}
+        onStateChange={onStateChange}
+      >
         <RootStack />
       </NavigationContainer>
     </AnalyticsContext>
   )
 }
 
-// useScreenTracking fires on mount with the screen name
+// Without a navigation library, call useScreenTracking('Home') in each screen instead
 function HomeScreen() {
-  useScreenTracking('Home')
   const { event } = useAnalytics()
 
   return (
