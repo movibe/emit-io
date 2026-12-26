@@ -1,7 +1,8 @@
 import { EmitIoStrategy, HTTPTransport, ConsoleTransport, LogLevelEnum } from 'emit-io-core'
 
 // HTTPTransport batches entries and flushes them on an interval or when
-// the batch size is reached. On process shutdown, call close() to drain.
+// the batch size is reached. The interval does not keep the process alive: call close()
+// before it ends, also in a script that just runs to its last line, or the batch is lost.
 // Network errors, timeouts, 408, 429 and 5xx are retried; other 4xx are not.
 const emit = new EmitIoStrategy({
   transports: [

@@ -54,7 +54,7 @@ emit.logScreen('DashboardScreen', { referrer: 'LoginScreen' })
 try {
   throw new Error('Failed to fetch user profile')
 } catch (err) {
-  emit.error('UserService', 'fetch-profile-failed', true, err, { userId: 'user-123' })
+  emit.captureError('UserService', 'fetch-profile-failed', true, err as Error, { userId: 'user-123' })
 }
 
 emit.flush()

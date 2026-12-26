@@ -2,7 +2,7 @@
 
 Expo (React Native) example using `emit-io-core` + `emit-io-react-native`.
 
-- Expo SDK 56, React Native 0.76.9
+- Expo SDK 58, React Native 0.88, React 19
 - File-based routing via `expo-router`
 - All analytics and log events output to console (Metro logs in terminal)
 
@@ -24,7 +24,7 @@ app/
 src/
   logger.ts        # EmitIoStrategy with ConsoleTransport + ConsoleProvider
   ErrorBoundary.tsx  # Local React class error boundary
-metro.config.js    # Workspace monorepo config with React deduplication
+metro.config.js    # Resolves React and React Native from this app (the repository also has React 18)
 ```
 
 ### Key files

@@ -33,6 +33,7 @@ bun run typecheck
 
 # Build, pack and test the packages as published
 bun run check:packages
+bun run check:examples
 
 # Run benchmarks
 bun run bench

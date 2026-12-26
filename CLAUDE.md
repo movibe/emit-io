@@ -30,6 +30,7 @@ bun run test              # all tests
 bun run test:coverage     # with coverage
 bun run typecheck         # sources and test files of every package
 bun run check:packages    # builds, packs and tests the packages as published
+bun run check:examples    # type-checks, builds and bundles everything in examples/
 ```
 
 All packages use vitest. Run from repo root.

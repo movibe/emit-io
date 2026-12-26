@@ -2,7 +2,7 @@ import Fastify from 'fastify'
 import { loggerPlugin } from 'emit-io-fastify'
 import { EmitIoStrategy, JSONTransport, LogLevelEnum } from 'emit-io-core'
 
-const app = Fastify({ disableRequestLogging: true })
+const app = Fastify()
 
 const emit = new EmitIoStrategy({
   transports: [

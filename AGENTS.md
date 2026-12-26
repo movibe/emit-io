@@ -14,6 +14,7 @@ bun run test:coverage    # vitest + v8 coverage
 bun run build            # build all packages (core first)
 bun run typecheck        # tsc over every package, test files included
 bun run check:packages   # build, then test the packed tarballs in Node, TypeScript, Chrome and workerd
+bun run check:examples   # type-check, build and bundle everything in examples/
 bun run bench            # core benchmark (tsx tinybench)
 bun run bench:compare    # vs pino + winston
 bun run lint             # Biome lint across ALL packages
@@ -124,6 +125,7 @@ Changesets config: `commit: false` (CI handles commits), `updateInternalDependen
 - `static`: `format:check` (Biome lint + format) and `typecheck`
 - `test`: `test:coverage` on Node 22 and 24 (uploads to Codecov); keep the matrix in sync with `engines` in `packages/*/package.json`
 - `packages`: `check:packages` on Node 22 and 24
+- `examples`: `check:examples` on Node 24
 - `NPM_CONFIG_PROVENANCE=true` set for npm provenance on publish
 
 ## Conventions
