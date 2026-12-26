@@ -1,0 +1,18 @@
+---
+title: "Typed events"
+description: "Declare the names and properties of your events once, and TypeScript checks every call."
+---
+
+{/* Written by scripts/docs7.mjs from README.md. Edit that file. */}
+
+```typescript
+declare module 'emit-io-core' {
+  interface EventRegistry {
+    'purchase': { orderId: string; total: number }
+    'page-view': { path: string }
+  }
+}
+
+emit.event('purchase', { orderId: 'x', total: 99 })  // typed
+emit.event('unknown', {})  // TS error
+```

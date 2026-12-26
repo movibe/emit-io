@@ -1,0 +1,23 @@
+---
+title: "Child loggers and context"
+description: "Add a request id or a trace id to every log entry without passing it around."
+---
+
+{/* Written by scripts/docs7.mjs from README.md. Edit that file. */}
+
+```typescript
+import { runWithContext } from 'emit-io-core'
+
+// Child logger — adds bindings to its log entries, shares everything else with its parent
+const reqLog = emit.child({ requestId: 'abc-123', userId: 'u-1' })
+reqLog.info('request received')  // context: { requestId, userId }
+
+// AsyncLocalStorage — auto-merges into every log call in scope
+await runWithContext({ traceId: 'trace-abc' }, async () => {
+  await processOrder()  // all logs inside get traceId automatically
+})
+```
+
+A parent and its children share transports, providers, plugins, consent and `init()` state: `addTransport()` or `setConsent()` on one applies to all. Bindings and async context go into log entries, not into event properties.
+
+`runWithContext` needs `AsyncLocalStorage`: Node.js, Bun, edge runtimes, and Cloudflare Workers with the `nodejs_compat` compatibility flag. In browsers, React Native and Workers without the flag the callback runs but the context is not added to the logs. Child bindings work everywhere.

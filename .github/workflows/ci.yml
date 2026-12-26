@@ -32,6 +32,9 @@ jobs:
       - name: Typecheck
         run: bun run typecheck
 
+      - name: Check that docs7/ is up to date
+        run: bun run docs7 --check
+
   test:
     name: Test (Node ${{ matrix.node }})
     runs-on: ubuntu-latest

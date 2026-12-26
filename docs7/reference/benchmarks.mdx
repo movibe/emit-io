@@ -1,0 +1,8 @@
+---
+title: "Benchmarks"
+description: "How fast emit-io is next to pino and winston."
+---
+
+{/* Written by scripts/docs7.mjs from README.md. Edit that file. */}
+
+~1.2M ops/s on Node v22 arm64 (simple `info()` + JSONTransport to `/dev/null`). Runs ~2× behind pino in raw throughput; about 20% behind winston for a plain `info()`, on par with child loggers, faster with context. Measured in May 2026 on an earlier release. See [BENCHMARKS.md](https://github.com/movibe/emit-io/blob/main/BENCHMARKS.md) for the full breakdown.

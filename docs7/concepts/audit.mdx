@@ -1,0 +1,38 @@
+---
+title: "Audit records"
+description: "Record who did what, in a trail that shows when a record was changed or is missing."
+---
+
+{/* Written by scripts/docs7.mjs from README.md. Edit that file. */}
+
+```typescript
+emit.audit({
+  action: 'invoice.refund',
+  actor: { type: 'user', id: user.id },
+  target: { type: 'invoice', id: 'inv_1' },
+  outcome: 'denied', // default: success
+  reason: 'missing permission',
+})
+```
+
+The record goes to every transport in an entry `audit`. Sampling, rate limits and consent do not drop it. Masking applies, so identify people by id and not by email.
+
+`auditTrail()` wraps a transport that keeps a second copy with the audit records only. With a `secret`, each record is sealed together with the one before it, so the check notices a record that was changed or is missing. The order in which the records are stored does not matter:
+
+```typescript
+import { auditTrail, ConsoleTransport, EmitIoStrategy } from 'emit-io-core'
+import { FileTransport } from 'emit-io-destinations/file'
+
+export const emit = new EmitIoStrategy({
+  transports: [
+    new ConsoleTransport(),
+    auditTrail(new FileTransport({ dir: 'audit' }), { secret: process.env.AUDIT_SECRET }),
+  ],
+})
+```
+
+```bash
+AUDIT_SECRET=... npx emit-io-cli audit verify audit/
+```
+
+Each `auditTrail()` starts its own chain each time the process starts. Records are entries of level INFO, so do not raise the `minLevel` of that transport, and call `emit.close()` before the process ends. Records removed from its end, or a whole chain, leave no trace in the rest: compare with another copy for that. `verifyAuditTrail(records, secret)` does the same check in code.
