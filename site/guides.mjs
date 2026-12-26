@@ -399,7 +399,7 @@ export const guides = [
         { h2: 'Set the prices and add up by feature' },
         { code: 'guide-ai-cost.ts' },
         {
-          p: 'There is no built-in price list, because it would go stale without notice. When a model has no price, the cost is left out instead of being too low. Cached tokens have their own price.',
+          p: 'There is no built-in price list, because it would go stale without notice. When a model has no price, the cost is left out instead of being too low, and `incomplete` tells you which totals miss a run. Cached tokens have their own price.',
         },
         { h2: 'With the AI SDK' },
         {
@@ -434,7 +434,7 @@ export const guides = [
         { h2: 'Informe os preços e some por funcionalidade' },
         { code: 'guide-ai-cost.ts' },
         {
-          p: 'Não há uma lista de preços embutida, porque ela ficaria velha sem aviso. Quando um modelo não tem preço, o custo fica de fora em vez de aparecer menor do que é. Tokens vindos do cache têm preço próprio.',
+          p: 'Não há uma lista de preços embutida, porque ela ficaria velha sem aviso. Quando um modelo não tem preço, o custo fica de fora em vez de aparecer menor do que é, e `incomplete` mostra em quais totais falta alguma execução. Tokens vindos do cache têm preço próprio.',
         },
         { h2: 'Com o AI SDK' },
         {

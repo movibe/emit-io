@@ -3,6 +3,7 @@ import { createAI } from 'emit-io-ai'
 import { emit } from './emit'
 
 const spent = new Map<string, number>()
+const incomplete = new Set<string>()
 
 export const ai = createAI({
   logger: emit,
@@ -14,8 +15,13 @@ export const ai = createAI({
   event: 'ai_generation',
   onRun: (run) => {
     const feature = run.name ?? 'other'
-    const cost = run.costUsd ?? 0
-    spent.set(feature, (spent.get(feature) ?? 0) + cost)
+    // No cost: a model without a price, or without token counts
+    if (run.costUsd === undefined) {
+      incomplete.add(feature)
+      return
+    }
+    const total = spent.get(feature) ?? 0
+    spent.set(feature, total + run.costUsd)
   },
 })
 // #endregion

@@ -1,6 +1,6 @@
 /** The site for coding agents: llms.txt lists the documentation and llms-full.txt has all of it. */
 import { readFileSync } from 'node:fs'
-import { guidePath } from './guide.mjs'
+import { guideMarkdown, guidePath } from './guide.mjs'
 import { guides } from './guides.mjs'
 
 const repo = 'https://github.com/movibe/emit-io'
@@ -60,8 +60,15 @@ ${packages.map(({ dir, name, description }) => `- [${name}](${raw}/packages/${di
 const absolute = (text, dir) =>
   text.replace(/\]\((?!https?:|#|mailto:)([^)]+)\)/g, (_, path) => {
     const { pathname } = new URL(path, `https://x/packages/${dir}/`)
-    return `](${repo}/blob/main${pathname}${path.includes('#') ? `#${path.split('#')[1]}` : ''})`
+    // GitHub has files under blob and directories under tree
+    const kind = /\.\w+$/.test(pathname) ? 'blob' : 'tree'
+    return `](${repo}/${kind}/main${pathname}${path.includes('#') ? `#${path.split('#')[1]}` : ''})`
   })
 
-export const llmsFull = () =>
-  `${intro}\n${packages.map(({ dir }) => absolute(read(`packages/${dir}/README.md`), dir).trim()).join('\n\n---\n\n')}\n`
+export const llmsFull = (en, site) =>
+  `${intro}\n${[
+    ...guides.map((guide) => guideMarkdown(guide, en, { site })),
+    ...packages.map(({ dir }) => absolute(read(`packages/${dir}/README.md`), dir)),
+  ]
+    .map((text) => text.trim())
+    .join('\n\n---\n\n')}\n`

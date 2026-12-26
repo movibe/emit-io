@@ -45,5 +45,5 @@ ${urls.join('\n')}
 `,
 )
 write('llms.txt', llms(pages[0], site))
-write('llms-full.txt', llmsFull())
+write('llms-full.txt', llmsFull(pages[0], site))
 console.log(`Built ${urls.length} pages in site/dist`)

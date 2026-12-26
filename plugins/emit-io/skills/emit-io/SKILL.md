@@ -24,7 +24,7 @@ Always `emit-io-core`, plus:
 | The project has | Add |
 |---|---|
 | `next` | `emit-io-next` (and `emit-io-react` for the client) |
-| `react` without `next` | `emit-io-react` |
+| `react` in a web app without `next` (not React Native or Expo) | `emit-io-react` |
 | `react-native` or `expo` | `emit-io-react-native` |
 | `express` | `emit-io-express` |
 | `fastify` | `emit-io-fastify` |
