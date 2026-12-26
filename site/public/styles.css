@@ -17,43 +17,16 @@
   font-display: swap;
 }
 
-/* Four octopuses that live in the dark. Each one gives the water, its skin, its suckers and its light;
-   every other color comes from those. */
-:root,
-[data-color="glow"] {
-  --water: #4a0e20;
-  --skin: #f2705c;
-  --sucker: #b8463f;
-  --glow: #a9f5e4;
-  --tint: #f3cfd3;
-  --accent: #a3243b;
-}
-[data-color="blue-ringed"] {
-  --water: #14236e;
-  --skin: #f4b73c;
-  --sucker: #b9781a;
-  --glow: #74e1ff;
-  --tint: #cfd8ff;
-  --accent: #2340b8;
-}
-[data-color="dumbo"] {
-  --water: #3b1468;
-  --skin: #ff9db4;
-  --sucker: #c9587f;
-  --glow: #ffe48c;
-  --tint: #e5d4fb;
-  --accent: #7a2a9e;
-}
-[data-color="glass"] {
+/* A glass octopus in dark water: the water, its skin, its suckers and its light. Every other color
+   comes from these. */
+:root {
   --water: #053c46;
   --skin: #b9ece5;
   --sucker: #5fa7a6;
   --glow: #ffb066;
   --tint: #c5e8e8;
   --accent: #0a6672;
-}
 
-:root {
   color-scheme: dark;
   --deep: color-mix(in oklab, var(--water) 42%, black);
   --page: color-mix(in oklab, var(--water) 50%, black);
@@ -444,27 +417,6 @@ h1 {
   stroke-width: 2;
 }
 
-/* Species */
-.fins,
-.rings {
-  display: none;
-}
-.fins {
-  fill: var(--skin);
-}
-.rings {
-  fill: var(--water);
-  stroke: var(--glow);
-  stroke-width: 5;
-}
-.narrow .rings {
-  stroke-width: 3;
-}
-[data-color="dumbo"] .fins,
-[data-color="blue-ringed"] .rings {
-  display: block;
-}
-
 .eyes {
   fill: var(--water);
 }
@@ -670,67 +622,6 @@ footer {
 :root:not(.still) .play,
 .still .pause {
   display: none;
-}
-.colors {
-  max-inline-size: var(--measure);
-  margin-inline: auto;
-  padding-block-end: 2rem;
-}
-.colors legend {
-  inline-size: 100%;
-  margin-block-end: 0.75rem;
-  color: var(--tint);
-  text-align: center;
-}
-.colors > div {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 11rem));
-  justify-content: center;
-  gap: 0.75rem;
-}
-.colors label {
-  position: relative;
-  cursor: pointer;
-}
-.colors input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: inherit;
-}
-.colors span {
-  display: grid;
-  justify-items: center;
-  gap: 0.4rem;
-  block-size: 100%;
-  padding: 0.9rem 0.5rem 0.7rem;
-  border: 3px solid color-mix(in oklab, var(--water) 70%, var(--tint));
-  border-radius: 1.4rem;
-  background: var(--water);
-  color: #fff;
-  font-size: 1rem;
-  line-height: 1.25;
-  text-align: center;
-}
-.colors .mark {
-  inline-size: 3.4rem;
-}
-.colors input:checked + span {
-  border-color: var(--glow);
-  font-weight: 600;
-}
-.colors input:focus-visible + span {
-  outline: 3px solid #fff;
-  outline-offset: 3px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .colors .mark {
-    transition: translate 0.25s ease-out;
-  }
-  .colors label:hover .mark,
-  .colors input:checked + span .mark {
-    translate: 0 -0.25rem;
-  }
 }
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -1744,9 +1635,6 @@ footer a {
   }
 }
 @media (max-width: 40rem) {
-  .colors > div {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .received {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1784,7 +1672,6 @@ footer a {
 }
 @media (forced-colors: active) {
   .calls input:checked + span,
-  .colors input:checked + span,
   .tablist button[aria-selected="true"] {
     border-color: Highlight;
   }

@@ -43,26 +43,6 @@ function arm({ x, from, y, end, radius, spacing }) {
   }
 }
 
-/** What tells the species apart: fins and rings. The stylesheet shows the ones of the chosen color. */
-function features(x, y, scale) {
-  const at = (dx, dy) => `cx="${round(x + dx * scale)}" cy="${round(y + dy * scale)}"`
-  const fin = (side) =>
-    `<ellipse ${at(side * 104, -44)} rx="${round(44 * scale)}" ry="${round(21 * scale)}" transform="rotate(${side * -32} ${round(x + side * 104 * scale)} ${round(y - 44 * scale)})"/>`
-  const rings = [
-    [-66, -44, 11],
-    [-27, -72, 9],
-    [20, -62, 13],
-    [66, -40, 9],
-    [-78, 2, 8],
-    [80, 4, 10],
-    [0, -28, 7],
-  ].map(([dx, dy, r]) => `<circle ${at(dx, dy)} r="${round(r * scale)}"/>`)
-  return {
-    behind: `<g class="fins">${fin(-1)}${fin(1)}</g>`,
-    front: `<g class="rings">${rings.join('')}</g>`,
-  }
-}
-
 /** The outermost arm turns first, so the arms never cross. */
 export function octopus(layout) {
   const { className, width, height, top, dome, stroke, pitch, rows, ends, radii } = layout
@@ -97,9 +77,8 @@ export function octopus(layout) {
     }),
   )
   const edge = pitch * (rows.length - 0.5) + stroke / 2
-  const { behind, front } = features(center, top + edge, edge / 104)
   return `<svg class="octopus ${className}" viewBox="0 0 ${width} ${height}" aria-hidden="true">
-<g class="head">${behind}<path class="dome" d="M${center - edge} ${shoulder}V${top + edge}A${edge} ${edge} 0 0 1 ${center + edge} ${top + edge}V${shoulder}Z"/>${front}</g>
+<g class="head"><path class="dome" d="M${center - edge} ${shoulder}V${top + edge}A${edge} ${edge} 0 0 1 ${center + edge} ${top + edge}V${shoulder}Z"/></g>
 ${arms.join('\n')}
 <g class="eyes"><circle cx="${center - eye.gap}" cy="${top + edge}" r="${eye.radius}"/><circle cx="${center + eye.gap}" cy="${top + edge}" r="${eye.radius}"/></g>
 </svg>`

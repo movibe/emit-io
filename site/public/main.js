@@ -124,7 +124,7 @@ tamper.addEventListener('click', () => {
   ;[tamper.textContent, verdict.textContent, outcome.textContent] = texts[changed]
 })
 
-// Appearance: the new color spreads from the button, as on the skin of an octopus
+// Appearance: the new theme spreads from the button, as color does on the skin of an octopus
 const root = document.documentElement
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const store = (key, value) => {
@@ -154,23 +154,6 @@ function spread(from, change) {
     )
     .catch(() => {})
 }
-const paintBar = () => {
-  document.querySelector('meta[name=theme-color]').content = getComputedStyle(root)
-    .getPropertyValue('--water')
-    .trim()
-}
-const colors = document.querySelector('.colors')
-const chosen = root.dataset.color || 'glow'
-for (const input of colors.querySelectorAll('input')) input.checked = input.value === chosen
-paintBar()
-colors.addEventListener('change', (event) => {
-  const color = event.target.value
-  store('emit-io-color', color)
-  spread(event.target, () => {
-    root.dataset.color = color
-    paintBar()
-  })
-})
 document.getElementById('scheme').addEventListener('click', (event) => {
   const light = root.dataset.scheme !== 'light'
   store('emit-io-scheme', light ? 'light' : '')

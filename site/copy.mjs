@@ -16,10 +16,6 @@ const en = {
     pause: 'Pause animations',
     play: 'Play animations',
   },
-  colors: {
-    legend: 'Octopuses change color. Pick a species:',
-    names: ['Glowing sucker', 'Blue-ringed', 'Dumbo', 'Glass'],
-  },
   copy: { action: 'Copy', name: 'Copy the install command', done: 'Copied', failed: 'Copy failed' },
 
   heading: 'One API for logs, events and errors',
@@ -182,10 +178,6 @@ const pt = {
     dark: 'Usar tema escuro',
     pause: 'Pausar animações',
     play: 'Retomar animações',
-  },
-  colors: {
-    legend: 'Polvos mudam de cor. Escolha uma espécie:',
-    names: ['Ventosas de luz', 'Anéis azuis', 'Dumbo', 'Vidro'],
   },
   copy: {
     action: 'Copiar',

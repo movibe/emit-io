@@ -19,12 +19,12 @@ import { land, NORTH, STEP, WEST } from './world.mjs'
 const repo = 'https://github.com/movibe/emit-io'
 const install = 'npm install emit-io-core'
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8')
-/** The logo with the colors of the chosen species, which the stylesheet sets. */
+/** The logo with the colors of the theme, which the stylesheet sets. */
 const mark = read('./public/mark.svg')
   .replace('<svg ', '<svg class="mark" aria-hidden="true" ')
-  .replace('fill="#f2705c"', 'class="skin"')
-  .replace('stroke="#f2705c"', 'class="limbs"')
-  .replace('fill="#a9f5e4"', 'class="lights"')
+  .replace('fill="#b9ece5"', 'class="skin"')
+  .replace('stroke="#b9ece5"', 'class="limbs"')
+  .replace('fill="#ffb066"', 'class="lights"')
 
 /** The logos of site/icons, once per page, for <use>. */
 const symbol = (file) => {
@@ -41,7 +41,6 @@ const sprite = `<svg class="sprite" aria-hidden="true">${readdirSync(
   .join('')}</svg>`
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`
 
-const colors = ['glow', 'blue-ringed', 'dumbo', 'glass']
 const tools = [
   ['axiom', 'Axiom'],
   ['betterstack', 'Better Stack'],
@@ -54,12 +53,10 @@ const tools = [
   ['opentelemetry', 'OpenTelemetry'],
 ]
 
-/** Runs before the page is painted: marks that scripts work and restores the choices of the visitor. */
+/** Runs before the page is painted: marks that scripts work and restores the theme the visitor chose. */
 const restore = `(function (root) {
 root.classList.add('js')
 try {
-var color = localStorage.getItem('emit-io-color')
-if (${JSON.stringify(colors)}.indexOf(color) > 0) root.dataset.color = color
 if (localStorage.getItem('emit-io-scheme') === 'light') root.dataset.scheme = 'light'
 } catch (e) {}
 })(document.documentElement)`
@@ -475,7 +472,7 @@ export function page(t, { site, pages }) {
 <title>${t.title}</title>
 <meta name="description" content="${t.description}">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#4a0e20">
+<meta name="theme-color" content="#053c46">
 <script>${restore}</script>
 <link rel="canonical" href="${site}${t.path}">
 ${alternates.join('\n')}
@@ -548,12 +545,6 @@ ${octopus(narrow)}
 <label class="consent with-js"><input type="checkbox" name="consent" checked> ${t.demo.consent}</label>
 </div>
 </form>
-<fieldset class="colors with-js">
-<legend>${t.colors.legend}</legend>
-<div>
-${colors.map((color, i) => `<label data-color="${color}"><input type="radio" name="color" value="${color}"${i ? '' : ' checked'}><span>${mark}${t.colors.names[i]}</span></label>`).join('\n')}
-</div>
-</fieldset>
 </div>
 ${cells('cells-top')}
 

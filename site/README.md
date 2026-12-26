@@ -14,6 +14,6 @@ python3 -m http.server -d site/dist # http://localhost:8000
 - `public/live.js`: the live dashboards. The build uses it too, for the first state. `world.mjs` is their map.
 - `public/`: styles, scripts, fonts and images, copied as they are.
 
-The page has four color versions, one per octopus species, dark by default. Each one is a `[data-color]` block of six colors at the top of `public/styles.css`; the rest is mixed from those. To add one, write the block and add its name to `colors` in `page.mjs` and to `colors.names` in `copy.mjs`.
+The page has one color theme, dark by default and with a light version. Six colors at the top of `public/styles.css` set it; the rest is mixed from those.
 
 `.github/workflows/site.yml` publishes it when `site/` changes on `main`. `SITE_URL` changes the public address used in the canonical links.
