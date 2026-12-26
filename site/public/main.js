@@ -59,6 +59,7 @@ const logs = ['Console', 'Axiom', 'Datadog', 'Loki']
 const events = ['PostHog', 'OpenPanel', 'Sentry', 'OpenTelemetry']
 const reach = {
   log: { to: logs, look: 'left' },
+  warn: { to: logs, look: 'left' },
   audit: { to: logs, look: 'left' },
   event: { to: events, look: 'right' },
   error: { to: [...logs, ...events.filter((name) => name !== 'OpenPanel')], look: 'down' },
@@ -72,6 +73,7 @@ function show() {
   const denied = input.value === 'event' && !demo.elements.consent.checked
   const { to } = denied ? { to: [] } : reach[input.value]
   look = denied ? '' : reach[input.value].look
+  demo.dataset.kind = input.value
   demo.querySelector('.call').textContent = input.dataset.code
   demo.querySelector('output').textContent = denied
     ? demo.dataset.denied
@@ -186,8 +188,74 @@ motion.addEventListener('click', () => {
   motion.dataset.other = label
 })
 
+// Calls that fly from the app to the tools that get them
+const stage = document.querySelector('.stage')
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const moves = () => !calm.matches && !root.classList.contains('still')
+let turn = 0
+async function deliver(row, button) {
+  const tool = row.closest('.tool')
+  const shape = button.querySelector('svg')
+  if (moves() && shape.animate) {
+    const area = stage.getBoundingClientRect()
+    const from = shape.getBoundingClientRect()
+    const to = tool.querySelector('.icon').getBoundingClientRect()
+    const x = [from.left - area.left - 5, to.left - area.left - 2]
+    const y = [from.top - area.top - 5, to.top - area.top - 2]
+    const token = shape.cloneNode(true)
+    token.setAttribute('class', `token ${row.dataset.kind}`)
+    stage.append(token)
+    const flight = token.animate(
+      [
+        { transform: `translate(${x[0]}px, ${y[0]}px)` },
+        {
+          transform: `translate(${(x[0] + x[1]) / 2}px, ${(y[0] + y[1]) / 2 - 46}px) scale(1.35)`,
+        },
+        { transform: `translate(${x[1]}px, ${y[1]}px)` },
+      ],
+      { duration: 850, easing: 'ease-in-out' },
+    )
+    await flight.finished.catch(() => {})
+    token.remove()
+  }
+  row.classList.add('in', 'hit')
+  tool.classList.add('got')
+  await wait(900)
+  row.classList.remove('hit')
+  tool.classList.remove('got')
+}
+async function send(button) {
+  const rows = [...stage.querySelectorAll(`.tool [data-kind=${button.dataset.kind}]`)]
+  button.classList.add('sending')
+  await Promise.all(rows.map((row) => deliver(row, button)))
+  button.classList.remove('sending')
+}
+async function playAll() {
+  turn += 1
+  const mine = turn
+  stage.classList.remove('done')
+  for (const row of stage.querySelectorAll('.tool .in')) row.classList.remove('in')
+  for (const button of stage.querySelectorAll('.app li button')) {
+    // Another click, the pause button and reduced motion end the sequence with everything in place
+    if (mine !== turn || !moves()) break
+    await send(button)
+  }
+  if (mine === turn) stage.classList.add('done')
+}
+stage.addEventListener('click', (event) => {
+  const button = event.target.closest('button')
+  if (!button) return
+  if (button.classList.contains('replay')) {
+    playAll()
+    return
+  }
+  turn += 1
+  stage.classList.add('done')
+  send(button)
+})
+
 // Parts that play once when they come into view, and the hero, which rests when it is out of view
-const once = document.querySelectorAll('.tools, .timeline, .pair, .audit')
+const once = document.querySelectorAll('.stage, .tools, .timeline, .pair, .audit')
 const hero = document.querySelector('.hero')
 if ('IntersectionObserver' in window) {
   const observer = new IntersectionObserver(
@@ -196,6 +264,7 @@ if ('IntersectionObserver' in window) {
         if (!isIntersecting) continue
         target.classList.add('seen')
         observer.unobserve(target)
+        if (target === stage) playAll()
       }
     },
     { rootMargin: '0px 0px -20%' },
@@ -206,4 +275,5 @@ if ('IntersectionObserver' in window) {
   }).observe(hero)
 } else {
   for (const part of once) part.classList.add('seen')
+  stage.classList.add('done')
 }

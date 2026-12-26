@@ -43,7 +43,7 @@ function arm({ x, from, y, end, radius, spacing }) {
   }
 }
 
-/** What tells the species apart: fins, rings and a gland. The stylesheet shows the ones of the chosen color. */
+/** What tells the species apart: fins and rings. The stylesheet shows the ones of the chosen color. */
 function features(x, y, scale) {
   const at = (dx, dy) => `cx="${round(x + dx * scale)}" cy="${round(y + dy * scale)}"`
   const fin = (side) =>
@@ -59,7 +59,7 @@ function features(x, y, scale) {
   ].map(([dx, dy, r]) => `<circle ${at(dx, dy)} r="${round(r * scale)}"/>`)
   return {
     behind: `<g class="fins">${fin(-1)}${fin(1)}</g>`,
-    front: `<g class="rings">${rings.join('')}</g><ellipse class="gland" ${at(0, -56)} rx="${round(34 * scale)}" ry="${round(20 * scale)}"/>`,
+    front: `<g class="rings">${rings.join('')}</g>`,
   }
 }
 

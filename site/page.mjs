@@ -1,5 +1,20 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { destinations, narrow, octopus, wide } from './octopus.mjs'
+import {
+  cities,
+  createFormat,
+  createShop,
+  getBars,
+  getIssue,
+  getOrdersByCity,
+  getPoints,
+  getRadius,
+  getTop,
+  issues,
+  lists,
+  plots,
+} from './public/live.js'
+import { land, NORTH, STEP, WEST } from './world.mjs'
 
 const repo = 'https://github.com/movibe/emit-io'
 const install = 'npm install emit-io-core'
@@ -170,6 +185,272 @@ const terminal = `<span class="prompt">npx emit-io-cli logs --level error --wher
   → Install the latest version of all of them: from 4.0.0 on they are released together
 ✓ emit-io-fastify for fastify`
 
+/** The four kinds of call. The shape tells them apart too, not only the color. */
+const shapes = {
+  log: '<circle cx="8" cy="8" r="6.5"/>',
+  warn: '<path d="M8 1.2 15.4 14.4H.6Z"/>',
+  event: '<path d="M8 .6 15.4 8 8 15.4.6 8Z"/>',
+  error: '<path d="M5 1h6l4 4v6l-4 4H5l-4-4V5Z"/>',
+}
+const kind = (name, label) =>
+  `<span class="kind ${name}"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#k-${name}"/></svg>${label}</span>`
+
+const calls = [
+  ['log', "emit.info('order created', { orderId: 'o_1' })"],
+  ['warn', "emit.warn('payment slow', { ms: 2300 })"],
+  ['event', "emit.event('purchase', { total: 99 })"],
+  ['error', "emit.captureError('checkout', 'payment', false, error)"],
+]
+/** What the library sent to each tool for those calls, without timestamps and stacks. */
+const received = [
+  [
+    'console',
+    'Console',
+    [
+      ['log', 'INFO', 'order created {"orderId":"o_1"}'],
+      ['warn', 'WARN', 'payment slow {"ms":2300}'],
+      ['error', 'ERROR', '[checkout] payment {"critical":false}\nError: Card declined'],
+    ],
+  ],
+  [
+    'axiom',
+    'Axiom',
+    [
+      ['log', 'info', 'order created', 'context.orderId: o_1'],
+      ['warn', 'warn', 'payment slow', 'context.ms: 2300'],
+      ['error', 'error', '[checkout] payment', 'error.message: Card declined'],
+    ],
+  ],
+  [
+    'posthog',
+    'PostHog',
+    [
+      ['event', 'purchase', '', 'total: 99'],
+      ['error', '$exception', '', 'Error: Card declined, feature: checkout'],
+    ],
+  ],
+  [
+    'sentry',
+    'Sentry',
+    [
+      ['event', 'purchase', '', (t) => t.breadcrumb],
+      ['error', 'Error: Card declined', '', 'level: error, feature: checkout, name: payment'],
+    ],
+  ],
+]
+const arrivals = (t) => `<section class="wide-section">
+${text(t.heading, t.body)}
+<div class="stage">
+<div class="app">
+<h3>${t.app}</h3>
+<ul>
+${calls.map(([name, source]) => `<li><button type="button" data-kind="${name}">${kind(name, t.kinds[name])}<code>${escapeHtml(source)}</code></button></li>`).join('\n')}
+</ul>
+<p class="with-js">${t.hint}</p>
+<button class="replay with-js" type="button">${t.replay}</button>
+</div>
+<div class="received">
+${received
+  .map(
+    ([logo, name, rows]) => `<div class="tool ${logo}">
+<h3>${icon(logo)}${name}</h3>
+<ul>
+${rows
+  .map(([name, title, message, detail]) => {
+    const more = typeof detail === 'function' ? detail(t) : detail
+    return `<li data-kind="${name}">${kind(name, `<b>${title}</b>`)}${message ? `<span class="message">${escapeHtml(message)}</span>` : ''}${more ? `<small>${more}</small>` : ''}</li>`
+  })
+  .join('\n')}
+</ul>
+</div>`,
+  )
+  .join('\n')}
+</div>
+</div>
+</section>`
+
+const shop = createShop()
+const dots = land
+  .split('\n')
+  .flatMap((row, y) => [...row].map((dot, x) => (dot === '#' ? `M${x + 0.5} ${y + 0.5}h0` : '')))
+  .join('')
+const map = (label) => {
+  const counts = getOrdersByCity(shop)
+  const places = cities.map(([name, , longitude, latitude], i) => {
+    const at = `cx="${((longitude - WEST) / STEP).toFixed(1)}" cy="${((NORTH - latitude) / STEP).toFixed(1)}"`
+    return `<g class="city"><title>${name}: ${counts[i]}</title><circle class="ring" ${at} r="0"/><circle class="dot" ${at} r="${getRadius(counts[i]).toFixed(2)}"/></g>`
+  })
+  return `<svg class="map" viewBox="0 0 96 34" role="img" aria-label="${label}"><path d="${dots}"/>${places.join('')}</svg>`
+}
+
+const dashboards = (t, lang) => {
+  const format = createFormat(lang, t.currency)
+  const plot = (name, label, labels) => {
+    const top = getTop(shop, name)
+    const isLine = name === 'p95'
+    const columns = shop.seconds.map((second) => {
+      const tip = plots[name].map((of, i) => `${labels[i]}: ${format.number(second[of])}`)
+      const bars = plots[name].map(
+        (of) => `<b class="${of}" style="--part:${second[of] / top}"></b>`,
+      )
+      return `<span data-tip="${tip.join('&#10;')}">${isLine ? '' : bars.join('')}</span>`
+    })
+    const line = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${getPoints(shop, top)}"/></svg>`
+    const ticks = [1, 0.5, 0].map((at) => `<i style="--at:${at}">${format.number(top * at)}</i>`)
+    const legend = plots[name].map((of, i) => `<span class="${of}"><b></b>${labels[i]}</span>`)
+    return `${labels.length > 1 ? `<div class="legend">${legend.join('')}</div>` : ''}<div class="plot" data-plot="${name}" data-labels="${labels.join('|')}" role="img" aria-label="${label}"><div class="ticks">${ticks.join('')}</div><div class="columns"><div class="flow">${isLine ? line : ''}${columns.join('')}</div></div><div class="ends"><i>${t.ago}</i><i>${t.now}</i></div></div>`
+  }
+  const bars = (list) => {
+    const rows = getBars(shop, list)
+    // Room for the rows that may appear later
+    const keys = Array.isArray(lists[list]) ? lists[list] : Object.keys(lists[list])
+    const items = keys.slice(0, 6).map((_, i) => {
+      const [key, value, part] = rows[i] ?? ['', 0, 0]
+      return `<li${rows[i] ? '' : ' class="empty"'}><span>${key && format.key(list, key)}</span><strong class="count">${key && format.value(list, value)}</strong><b style="--part:${part}"></b></li>`
+    })
+    return `<ul class="bars" data-bars="${list}">${items.join('')}</ul>`
+  }
+  const panel = (logo, tool, title, figure, body, query, wide = false) =>
+    `<div class="panel${wide ? ' wide' : ''}"><p class="from">${icon(logo)}${tool}</p><h4>${title}</h4>${figure ? `<p class="figure"><strong class="total" data-figure="${figure}">${format.figure[figure](shop)}</strong> ${{ p95: t.now, levels: t.errors }[figure] ?? t.last}</p>` : ''}${body}<code class="query">${escapeHtml(query)}</code></div>`
+  const causes = issues.map((title, i) => {
+    const values = getIssue(shop, i)
+    const highest = Math.max(...values, 4)
+    return `<li data-issue="${i}"><span>${i ? 'TypeError' : 'Error'}: ${title}</span><strong class="count">${format.number(values.reduce((a, b) => a + b, 0))}</strong><span class="spark" aria-hidden="true">${values.map((value) => `<b style="--part:${value / highest}"></b>`).join('')}</span></li>`
+  })
+  const purchases = "FROM events WHERE event = 'purchase' GROUP BY"
+  const ai = "['api'] | where message == 'ai-complete' | summarize"
+  const views = [
+    panel(
+      'posthog',
+      'PostHog',
+      t.revenue,
+      'revenue',
+      plot('revenue', t.revenue, [t.revenue]),
+      `SELECT toStartOfMinute(timestamp) AS time, sum(toFloat(properties.total)) ${purchases} time ORDER BY time`,
+      true,
+    ) +
+      panel(
+        'posthog',
+        'PostHog',
+        t.funnel,
+        '',
+        bars('funnel'),
+        "SELECT event, count() FROM events WHERE event IN ('product-viewed', 'checkout-started', 'purchase') GROUP BY event",
+      ) +
+      panel(
+        'posthog',
+        'PostHog',
+        t.method,
+        '',
+        bars('method'),
+        `SELECT properties.method, count() ${purchases} properties.method`,
+      ),
+    panel(
+      'posthog',
+      'PostHog',
+      t.orders,
+      'orders',
+      map(t.orders),
+      `SELECT properties.city, count() ${purchases} properties.city`,
+      true,
+    ) +
+      panel(
+        'posthog',
+        'PostHog',
+        t.country,
+        '',
+        bars('country'),
+        `SELECT properties.country, count() ${purchases} properties.country`,
+        true,
+      ),
+    panel(
+      'grafana',
+      'Grafana Loki',
+      t.levels,
+      'levels',
+      plot('levels', t.levels, [t.info, t.warn, t.error]),
+      'sum by (level) (count_over_time({service_name="emit-io"}[1m]))',
+    ) +
+      panel(
+        'axiom',
+        'Axiom',
+        t.p95,
+        'p95',
+        plot('p95', t.p95, ['p95']),
+        "['api'] | where ['context.path'] == '/checkout' | summarize percentile(['context.durationMs'], 95) by bin_auto(_time)",
+      ) +
+      panel(
+        'sentry',
+        'Sentry',
+        t.issues,
+        '',
+        `<ul class="issues">${causes.join('')}</ul>`,
+        'is:unresolved level:error',
+        true,
+      ),
+    panel(
+      'axiom',
+      'Axiom',
+      t.tokens,
+      'tokens',
+      plot('tokens', t.tokens, [t.input, t.output]),
+      `${ai} sum(['context.gen_ai.usage.input_tokens']), sum(['context.gen_ai.usage.output_tokens']) by bin_auto(_time)`,
+      true,
+    ) +
+      panel(
+        'axiom',
+        'Axiom',
+        t.cost,
+        'cost',
+        bars('model'),
+        `${ai} sum(['context.ai.cost_usd']) by ['context.gen_ai.request.model']`,
+      ) +
+      panel(
+        'axiom',
+        'Axiom',
+        t.runs,
+        'runs',
+        bars('feature'),
+        `${ai} count() by ['context.ai.name']`,
+      ),
+  ]
+  const latest = shop.calls.map(
+    ([name, message, fields]) =>
+      `<li data-kind="${name}">${kind(name, `<b>${message}</b>`)}<span>${escapeHtml(JSON.stringify(fields))}</span></li>`,
+  )
+  const columns = ['revenue', 'info', 'warn', 'error', 'p95', 'input', 'output']
+  const names = {
+    ...t,
+    p95: 'p95 (ms)',
+    input: `${t.tokens}: ${t.input}`,
+    output: `${t.tokens}: ${t.output}`,
+  }
+  const rows = shop.seconds
+    .toReversed()
+    .map(
+      (second, i) =>
+        `<tr><th>${i}</th>${columns.map((of) => `<td data-of="${of}">${format.number(second[of])}</td>`).join('')}</tr>`,
+    )
+  return `<section class="wide-section live" data-currency="${t.currency}">
+${text(t.heading, t.body)}
+<div class="controls with-js"><button type="button" data-pause="${t.pause}" data-play="${t.play}">${t.pause}</button><button type="button" aria-pressed="false">${t.slow}</button></div>
+<div class="feed"><h3>${t.calls}</h3><ul>${latest.join('')}</ul></div>
+${tabs(
+  'view',
+  t.label,
+  t.views.map((name, i) => [name, `<div class="panels">${views[i]}</div>`]),
+)}
+<details>
+<summary>${t.table}</summary>
+<div class="scroll" tabindex="0" role="region" aria-label="${t.table}"><table>
+<thead><tr><th>${t.second}</th>${columns.map((of) => `<th>${names[of]}</th>`).join('')}</tr></thead>
+<tbody>${rows.join('')}</tbody>
+</table></div>
+</details>
+<p class="limit">${t.note}</p>
+</section>`
+}
+
 /** `base` is the way from this page to the root of the site; `site` is its public address. */
 export function page(t, { site, pages }) {
   const base = t.path ? '../' : ''
@@ -214,9 +495,13 @@ ${alternates.join('\n')}
 <link rel="preload" href="${base}fonts/atkinson-next.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${base}styles.css">
 <script src="${base}main.js" defer></script>
+<script src="${base}live.js" type="module"></script>
 </head>
 <body>
 ${sprite}
+<svg class="sprite" aria-hidden="true">${Object.entries(shapes)
+    .map(([name, shape]) => `<symbol id="k-${name}" viewBox="0 0 16 16">${shape}</symbol>`)
+    .join('')}</svg>
 <a class="skip" href="#content">${t.skip}</a>
 <header>
 <div class="top">
@@ -274,6 +559,10 @@ ${cells('cells-top')}
 
 <div class="sections">
 <div class="spine" aria-hidden="true"><i></i></div>
+${arrivals(t.arrivals)}
+
+${dashboards(t.dashboards, t.lang)}
+
 <section class="split">
 <div>
 ${text(t.setup.heading, t.setup.body)}
