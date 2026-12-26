@@ -44,7 +44,7 @@ bun run bench:compare
 
 ## Package Structure
 
-The monorepo has 10 packages under `packages/`:
+The monorepo has 11 packages under `packages/`:
 
 | Package | Description |
 |---|---|
@@ -56,6 +56,7 @@ The monorepo has 10 packages under `packages/`:
 | `hono` | Hono middleware |
 | `express` | Express middleware |
 | `nestjs` | NestJS module, logger service and interceptor |
+| `ai` | Tokens, cost, tools and latency of LLM calls |
 | `otel` | OpenTelemetry transport and provider |
 | `codegen` | Type-safe event code generator |
 

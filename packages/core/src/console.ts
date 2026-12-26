@@ -1,3 +1,4 @@
+import { getErrorDetails } from './error.js'
 import { safeStringify } from './serialize.js'
 import type { AnalyticsProvider, LogEntry, Transport } from './types.js'
 import { LEVEL_LABELS, LogLevel, resolveEnabled } from './types.js'
@@ -14,7 +15,11 @@ const LEVEL_COLORS: Record<LogLevel, string> = {
 function formatError(error: Error): string {
   const stack = error.stack ?? ''
   // WebKit and Hermes stacks may hold only the frames, without the message
-  return stack.includes(error.message) ? stack : `${error.name}: ${error.message}\n${stack}`
+  const text = stack.includes(error.message) ? stack : `${error.name}: ${error.message}\n${stack}`
+  const details = Object.entries(getErrorDetails(error)).map(
+    ([key, value]) => `\n  ${key}: ${value}`,
+  )
+  return text + details.join('')
 }
 
 function formatEntry(entry: LogEntry, pretty: boolean): string {

@@ -12,7 +12,7 @@ function mockReq(opts: { method?: string; path?: string; headers?: Record<string
 function mockRes(status = 200) {
   return {
     status,
-    headers: { set: vi.fn() },
+    headers: { get: () => null, set: vi.fn() },
   } as any
 }
 

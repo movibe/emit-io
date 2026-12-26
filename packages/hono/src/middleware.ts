@@ -1,4 +1,4 @@
-import { type EmitIoStrategy, startRequest } from 'emit-io-core'
+import { type EmitIoStrategy, startRequest, whenResponseEnds } from 'emit-io-core'
 import type { MiddlewareHandler } from 'hono'
 
 export type LoggerMiddlewareOptions = {
@@ -42,6 +42,28 @@ export function loggerMiddleware(opts: LoggerMiddlewareOptions): MiddlewareHandl
 
     // Hono turns a thrown Error into a response before next() resolves and keeps it in c.error
     if (c.error && status >= 500) lifecycle.fail(c.error, status)
-    else lifecycle.complete(status)
+    else {
+      const { res } = c
+      const sent = whenResponseEnds(
+        res,
+        ({ aborted, error }) => {
+          if (error !== undefined) lifecycle.fail(error, status)
+          else if (aborted) lifecycle.abort()
+          else lifecycle.complete(status)
+        },
+        (ended) => {
+          try {
+            c.executionCtx.waitUntil(ended.then(() => opts.logger.flush()))
+          } catch {
+            // Only Workers and similar runtimes have an execution context
+          }
+        },
+      )
+      if (sent !== res) {
+        // Hono merges the headers of the current response into the one assigned
+        c.res = undefined
+        c.res = sent
+      }
+    }
   }
 }

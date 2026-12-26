@@ -38,15 +38,13 @@ const pluginImpl: FastifyPluginAsync<LoggerPluginOptions> = async (fastify, opts
     req.log_ = lifecycle.logger
     reply.header(headerName, lifecycle.requestId)
     if (autoLog) {
-      const startedAt = Date.now()
       // onResponse never runs when the client disconnects first
       let finished = false
       reply.raw.once('finish', () => {
         finished = true
       })
       reply.raw.once('close', () => {
-        if (finished) return
-        lifecycle.logger.info('request-aborted', { durationMs: Date.now() - startedAt })
+        if (!finished) lifecycle.abort()
       })
     }
     return lifecycle

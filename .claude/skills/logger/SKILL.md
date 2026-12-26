@@ -1,6 +1,6 @@
 ---
 name: emit-logger
-description: Use when a user asks about installing, configuring, or using emit-io-core in any project — Node, React, React Native, Next.js, Fastify, Hono, Express, NestJS, Cloudflare Workers. Also use when working on the monorepo itself (adding features, fixing bugs, running benchmarks, modifying any package under packages/)
+description: Use when a user asks about installing, configuring, or using emit-io-core in any project — Node, React, React Native, Next.js, Fastify, Hono, Express, NestJS, Cloudflare Workers — or logging LLM calls (tokens, cost) of the AI SDK, Anthropic or OpenAI. Also use when working on the monorepo itself (adding features, fixing bugs, running benchmarks, modifying any package under packages/)
 ---
 
 # emit-io-core
@@ -27,6 +27,7 @@ When a user asks to install or use the logger, first identify the project type t
 | `package.json` has `express`, no `@nestjs/core` | Express | `emit-io-core` + `emit-io-express` |
 | `package.json` has `wrangler` or `@cloudflare/workers` | Cloudflare Worker | `emit-io-core` + `emit-io-hono` (if using Hono) or `emit-io-core` with `instrumentFetch` |
 | `package.json` has `@opentelemetry/api` | OTel-instrumented | `emit-io-core` + `emit-io-otel` |
+| `package.json` has `ai`, `@anthropic-ai/sdk` or `openai` | Calls LLMs | add `emit-io-ai` to the packages above |
 | `tsconfig.json` exists, no framework | Plain Node/TS | `emit-io-core` |
 | `package.json` has `vite`, `esbuild`, or `webpack` + `react` | React SPA (bundler) | `emit-io-core` + `emit-io-react` |
 
@@ -130,6 +131,14 @@ export default { fetch: instrumentFetch(async () => new Response('ok'), { logger
 // Workers need the nodejs_compat flag for the request context of the base logger
 ```
 
+**AI (tokens, cost, tools):**
+```typescript
+import { createAI } from 'emit-io-ai'
+const ai = createAI({ logger: emit, prices: { 'my-model': { input: 3, output: 15 } } }) // USD per 1M tokens
+registerTelemetry(ai.telemetry)        // AI SDK 7, once at startup
+new Anthropic({ fetch: ai.fetch })     // or the Anthropic / OpenAI SDKs; never both on the same calls
+```
+
 **OTel:**
 ```typescript
 import { OTelTransport, OTelProvider } from 'emit-io-otel'
@@ -160,6 +169,7 @@ packages/
   hono/         emit-io-hono          — Hono middleware (request id, child logger)
   express/      emit-io-express       — Express middleware (request id, child logger)
   nestjs/       emit-io-nestjs        — NestJS module, logger service, interceptor
+  ai/           emit-io-ai            — LLM calls: AI SDK telemetry, fetch, manual runs
   codegen/      emit-io-codegen       — CLI: YAML schema → TypeScript + Avro + JSON Schema
   otel/         emit-io-otel          — OpenTelemetry transport + provider
 

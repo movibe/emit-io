@@ -1,0 +1,164 @@
+import { describe, expect, test } from 'vitest'
+import { EmitIoStrategy, type LogEntry, mask } from '../index.js'
+import { createMockTransport, createTestEmitter } from '../test-utils.js'
+
+const maskEntry = (entry: Partial<LogEntry>, options?: Parameters<typeof mask>[0]) =>
+  mask(options)({ level: 1, message: '', timestamp: new Date(0), ...entry }) as LogEntry
+const maskText = (message: string) => maskEntry({ message }).message
+
+describe('mask', () => {
+  test('is on by default, for messages, context, bindings and errors', () => {
+    const { emit, transport } = createTestEmitter()
+    const err = Object.assign(new Error('failed for ana@example.com', { cause: { token: 't' } }), {
+      apiKey: 'k',
+    })
+    emit.child({ authorization: 'x' }).error('login?token=abc', { password: 'hunter2', err })
+    const [{ message, context, error }] = transport.entries
+    expect(message).toBe('login?token=[REDACTED]')
+    expect(context).toEqual({ authorization: '[REDACTED]', password: '[REDACTED]' })
+    expect(error).toBeInstanceOf(Error)
+    expect(error).toMatchObject({
+      message: 'failed for a***@***.com',
+      cause: { token: '[REDACTED]' },
+      apiKey: '[REDACTED]',
+    })
+    expect(error?.stack).not.toContain('ana@example.com')
+    expect(err.message).toBe('failed for ana@example.com')
+  })
+
+  test('sees what plugins add, and mask: false turns it off', () => {
+    const plugin = (entry: LogEntry) => ({ ...entry, context: { token: 'abc' } })
+    const log = (config: object) => {
+      const transport = createMockTransport()
+      new EmitIoStrategy({ transports: [transport], plugins: [plugin], ...config }).info('x')
+      return transport.entries[0].context
+    }
+    expect(log({})).toEqual({ token: '[REDACTED]' })
+    expect(log({ mask: false })).toEqual({ token: 'abc' })
+  })
+
+  test('analytics payloads are left as they are', () => {
+    const { emit, provider } = createTestEmitter()
+    emit.event('signup', { email: 'ana@example.com' })
+    expect(provider.events[0].properties).toEqual({ email: 'ana@example.com' })
+  })
+
+  test.each([
+    'password',
+    'newPassword',
+    'user_password',
+    'clientSecret',
+    'accessToken',
+    'API_TOKEN',
+    'apiKey',
+    'x-api-key',
+    'Authorization',
+    'set-cookie',
+    'cookies',
+    'privateKey',
+    'cvv',
+  ])('masks the value of the key %s', (key) => {
+    expect(maskEntry({ context: { a: [{ [key]: 'v' }] } }).context).toEqual({
+      a: [{ [key]: '[REDACTED]' }],
+    })
+  })
+
+  test('keeps harmless values as they are, and the same object', () => {
+    const context = {
+      totalTokens: 12,
+      'gen_ai.usage.output_tokens': 3,
+      tokenType: 'jwt',
+      hasPassword: true,
+      password: null,
+      token: '',
+      at: new Date(0),
+      orderId: '4111111111111112',
+      epoch: 1766740000000,
+      requestId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+      traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+      phone: '+55 11 91234-5678',
+      url: 'https://example.com:8080/a?b=1#c',
+      note: 'a = b @ 10',
+      text: 'basic authentication, bearer of news, tokenizer=fast',
+    }
+    expect(maskEntry({ context }).context).toBe(context)
+  })
+
+  test.each([
+    ['ana.souza+x@mail.example.com.br', 'a***@***.br'],
+    ['card 4111 1111 1111 1111.', 'card ****1111.'],
+    ['amex 378282246310005', 'amex ****0005'],
+    ['Authorization: Bearer abc123def456', 'Authorization: Bearer ***'],
+    ['jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig-x_1', 'jwt eyJ***'],
+    ['postgres://app:hunter2@db:5432/app', 'postgres://app:***@db:5432/app'],
+    ['redis://:hunter2@cache', 'redis://:***@cache'],
+    ['/cb?code=1&access_token=xyz&a=2', '/cb?code=1&access_token=[REDACTED]&a=2'],
+    ['login failed password=hunter2', 'login failed password=[REDACTED]'],
+    [`key sk-ant-${'a1'.repeat(12)}`, 'key sk-ant-***'],
+    [`ghp_${'a1'.repeat(18)}`, 'ghp_***'],
+    [
+      '-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----',
+      '-----BEGIN RSA PRIVATE KEY-----[REDACTED]',
+    ],
+  ])('masks %s', (text, expected) => {
+    expect(maskText(text)).toBe(expected)
+  })
+
+  test('masks the keys of common providers', () => {
+    const prefixes =
+      'sk-ant- sk-proj- sk- sk_live_ rk_live_ ghp_ gho_ ghu_ ghs_ ghr_ github_pat_ npm_ xoxb- xoxp- xoxa- xapp- AKIA ASIA AIza'
+    for (const prefix of prefixes.split(' ')) {
+      expect(maskText(`${prefix}abcd1efgh2ijkl3mnop`)).toBe(`${prefix}***`)
+    }
+  })
+
+  test('options', () => {
+    const context = { CPF: '123', email: 'a@b.com' }
+    expect(maskEntry({ context }, { email: false, keys: ['cpf'] }).context).toEqual({
+      CPF: '[REDACTED]',
+      email: 'a@b.com',
+    })
+  })
+
+  test('numbers, cycles and toJSON', () => {
+    const cycle: Record<string, unknown> = { token: 'x' }
+    cycle.self = cycle
+    const user = { password: 'x', toJSON: () => ({ id: 1, email: 'a@b.com' }) }
+    const plain = { toJSON: () => ({ id: 1 }) }
+    const masked = maskEntry({ context: { card: 4111111111111111, cycle, user, plain } }).context
+    expect(masked).toEqual({
+      card: '****1111',
+      cycle: { token: '[REDACTED]', self: '[Circular]' },
+      user: { id: 1, email: 'a***@***.com' },
+      plain,
+    })
+    expect(cycle.token).toBe('x')
+  })
+
+  test('no input is slow to scan', () => {
+    const size = 200_000
+    const inputs = [
+      'a',
+      'a.',
+      '1',
+      '4 ',
+      'token',
+      '://a:',
+      'eyJ',
+      'eyJaaaaa.',
+      '-----BEGIN ',
+      'sk-',
+      '@',
+      'a@',
+      'bearer ',
+      'a@a.',
+      '=',
+    ]
+    for (const unit of inputs) {
+      const text = unit.repeat(size / unit.length)
+      const startedAt = performance.now()
+      maskText(`${text}@=`)
+      expect(performance.now() - startedAt, JSON.stringify(unit)).toBeLessThan(1000)
+    }
+  })
+})

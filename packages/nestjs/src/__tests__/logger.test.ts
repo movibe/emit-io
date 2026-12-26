@@ -69,7 +69,7 @@ describe('EmitIoLogger', () => {
     nestLogger.log({ password: 'secret' }, 'Orders')
     expect(entries).toMatchObject([
       { message: 'paid', context: { orderId: 1, logger: 'Orders' } },
-      { message: 'Orders', context: { password: 'secret', logger: 'Orders' } },
+      { message: 'Orders', context: { password: '[REDACTED]', logger: 'Orders' } },
     ])
   })
 

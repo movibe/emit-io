@@ -145,7 +145,7 @@ describe('loggerMiddleware', () => {
     const { app, logger, messages } = setup()
     app.use(loggerMiddleware({ logger }))
     app.get('/', async (_req, res) => {
-      await sleep(80)
+      await once(res, 'close')
       res.send('late')
     })
     const url = await listen(app)
@@ -156,7 +156,7 @@ describe('loggerMiddleware', () => {
     await vi.waitFor(() => expect(messages()).toEqual(['request-start']))
     req.destroy()
     await vi.waitFor(() => expect(messages()).toHaveLength(2))
-    await sleep(120)
+    await sleep(20) // the late answer must not log anything else
 
     expect(messages()).toEqual(['request-start', 'request-aborted'])
   })

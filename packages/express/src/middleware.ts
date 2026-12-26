@@ -45,7 +45,6 @@ function trackRequest(
     requestId: req.headers[requestIdHeader.toLowerCase()],
     autoLog,
   })
-  const startedAt = Date.now()
   let failure: { err: unknown } | undefined
   let ended = false
 
@@ -58,9 +57,7 @@ function trackRequest(
     if (ended) return
     ended = true
     if (failure) lifecycle.fail(failure.err)
-    else if (autoLog) {
-      lifecycle.logger.info('request-aborted', { durationMs: Date.now() - startedAt })
-    }
+    else lifecycle.abort()
   })
 
   const tracked: TrackedRequest = {

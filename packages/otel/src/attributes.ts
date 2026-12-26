@@ -1,5 +1,6 @@
 import type { Attributes } from '@opentelemetry/api'
 import type { LogAttributes } from '@opentelemetry/api-logs'
+import type { EmitError } from 'emit-io-core'
 
 /**
  * Copies a value keeping only what every OTel exporter can encode: Error becomes
@@ -67,9 +68,17 @@ export function toLogAttributes(source?: Record<string, unknown>): LogAttributes
   }) as LogAttributes
 }
 
-/** Attributes of an exception, as named by the OTel semantic conventions. */
+/**
+ * Attributes of an exception, as named by the OTel semantic conventions, plus the details of
+ * `createError()`.
+ */
 export function exceptionAttributes(err: Error): Record<string, unknown> {
+  const details = err as Partial<EmitError>
   return {
+    'error.code': details.code,
+    'error.why': details.why,
+    'error.fix': details.fix,
+    'error.link': details.link,
     'exception.type': err.name,
     'exception.message': err.message,
     'exception.stacktrace': err.stack,

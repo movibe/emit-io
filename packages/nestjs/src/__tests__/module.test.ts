@@ -1,6 +1,6 @@
 import 'reflect-metadata'
 import { once } from 'node:events'
-import { createServer, request as httpRequest } from 'node:http'
+import { createServer, request as httpRequest, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { setTimeout as sleep } from 'node:timers/promises'
 import {
@@ -19,6 +19,7 @@ import {
   Module,
   NotFoundException,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
@@ -93,15 +94,17 @@ class OrdersController {
     throw new InternalServerErrorException('broken')
   }
 
+  /** Answers after the client is gone */
   @Get('slow')
-  async slow() {
-    await sleep(80)
+  async slow(req: IncomingMessage) {
+    await once(req.socket, 'close')
     return 'late'
   }
 }
 
 // Same as `@Body() body`, which Biome does not parse without an opt-in
 Body()(OrdersController.prototype, 'create', 0)
+Req()(OrdersController.prototype, 'slow', 0)
 
 const apps: INestApplicationContext[] = []
 
@@ -274,7 +277,7 @@ describe.each([
     await vi.waitFor(() => expect(entries).toHaveLength(1))
     req.destroy()
     await vi.waitFor(() => expect(entries).toHaveLength(2))
-    await sleep(120)
+    await sleep(20) // the late answer must not log anything else
 
     expect(summary(entries)).toEqual(['INFO request-start', 'INFO request-aborted'])
   })

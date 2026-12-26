@@ -1,4 +1,5 @@
 import type { EventRegistry } from './event-registry.js'
+import type { MaskOptions } from './plugins/mask.js'
 
 // ============================================================
 // NOVA ARQUITETURA — Log Levels, Transport, Plugin, Provider
@@ -110,6 +111,11 @@ export interface EmitIoStrategyConfig<
   emitAppOpenOnInit?: boolean
   preInitBuffer?: { size?: number }
   consent?: ConsentState
+  /**
+   * Mask credentials, card numbers and email addresses in every log entry (default true). Pass
+   * options to adjust it, or false to log values as they are. See `mask()`.
+   */
+  mask?: boolean | MaskOptions
 }
 
 // ============================================================

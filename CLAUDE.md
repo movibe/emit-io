@@ -13,7 +13,7 @@ git commit -m "chore: add changeset"
 The lefthook pre-push hook blocks pushes without a changeset on these branches.
 Skip only for non-release changes (docs, CI, typos): `git push --no-verify`
 
-All 10 packages share one version (Changesets `fixed` group) — bumping one bumps all.
+All 11 packages share one version (Changesets `fixed` group) — bumping one bumps all.
 
 ## Build
 
@@ -50,7 +50,7 @@ bun run format            # Biome format --write
 
 ## Tag scheme
 
-- Canonical format: **aggregate `vX.Y.Z`** (all 10 packages share one version)
+- Canonical format: **aggregate `vX.Y.Z`** (all 11 packages share one version)
 - Tags + GitHub Releases created automatically by `release.yml` on every publish
 - Do NOT create per-package tags (`emit-io-core@x.y.z`) manually — use aggregate only
 - Local tag line: `v1.0.0` … `v1.0.6` (contiguous, matching npm)

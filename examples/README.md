@@ -39,3 +39,4 @@ Single-concept snippets. Documentation only — not standalone runnable.
 | 16 | NestJS module | [16-nestjs.ts](./16-nestjs.ts) |
 | 17 | Express middleware | [17-express.ts](./17-express.ts) |
 | 18 | Fetch handler (Workers, Bun, Deno) | [18-fetch-handler.ts](./18-fetch-handler.ts) |
+| 19 | AI: tokens and cost of LLM calls | [19-ai.ts](./19-ai.ts) |

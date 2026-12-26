@@ -63,6 +63,7 @@ interface EmitIoStrategyConfig {
   providers?: AnalyticsProvider[]
   plugins?: Plugin[]
   consent?: { analytics?: boolean; errors?: boolean }
+  mask?: boolean | MaskOptions // default true
   preInitBuffer?: { size?: number }
   emitAppOpenOnInit?: boolean
 }
@@ -97,6 +98,7 @@ interface EmitIoStrategyConfig {
 | Method | Description |
 |---|---|
 | `child(bindings)` | Returns a new logger that merges `bindings` into every entry and shares everything else with its parent |
+| `set(fields)` | Add fields to the entry that ends the current request. Returns `false` outside a request |
 | `addTransport(t)` | Add a transport at runtime |
 | `addPlugin(p)` | Add a plugin at runtime |
 | `addProvider(p)` | Add a provider at runtime |
@@ -160,6 +162,22 @@ Connects via WebSocket to a devtools panel. Buffers entries while disconnected a
 
 ## Plugins
 
+### Masking
+
+Secrets are masked in every log entry, after your plugins ran:
+
+- the value of keys such as `password`, `token`, `apiKey`, `authorization`, `cookie` and `secret`
+- in any text, including messages and stacks: private keys, JWTs, bearer tokens, the API keys of common providers, passwords in URLs, `token=...`, card numbers and emails
+
+```typescript
+new EmitIoStrategy({ mask: { email: false, keys: ['cpf'] } }) // keep emails, also mask cpf
+new EmitIoStrategy({ mask: false })
+```
+
+It is a safety net that knows common formats, not a guarantee. Analytics payloads are left as they are: use `redact` for them.
+
+### Built-in plugins
+
 Built-in plugins are plain `(entry: LogEntry) => LogEntry | null` functions. An entry is dropped when a plugin returns `null` or throws.
 
 ```typescript
@@ -167,13 +185,19 @@ import { redact, sample, rateLimit, normalizeStack } from 'emit-io-core'
 
 redact({ paths: ['password', 'user.token', '*.secret'] })
 sample({ rate: 0.05, levels: [LogLevelEnum.DEBUG] })
+// Drops 90% of info, but never a slow request
+sample({
+  rate: 0.1,
+  levels: [LogLevelEnum.INFO],
+  keep: (entry) => Number(entry.context?.durationMs) > 1000,
+})
 rateLimit({ max: 100, windowMs: 1000 })
 normalizeStack({ maxFrames: 10 })
 ```
 
 `redact` also covers analytics payloads: event properties, screen params, `captureError` extra, and `log`, `logFeature`, `network` and checkout properties. Paths are relative to the payload; pass `events: false` to opt out. It does **not** cover `setUser` and the other `setUser*` methods, which carry identity data you send on purpose.
 
-The error of an entry is reached through `err` or `error`, for example `err.config.headers` or `err.cause.token`. When the `cause` of an error is a plain object, the paths also apply to it directly. The text of messages and stacks is never redacted.
+The error of an entry is reached through `err` or `error`, for example `err.config.headers` or `err.cause.token`. When the `cause` of an error is a plain object, the paths also apply to it directly. `redact` does not look into the text of messages and stacks.
 
 Your own plugins run on log entries only, unless they opt in:
 
@@ -242,7 +266,39 @@ try {
 }
 ```
 
+### One entry for the whole request
+
+`set()` collects what you learn along the way. It all goes into `request-complete`, or into the entry that says the request failed or was aborted:
+
+```typescript
+emit.set({ user: { id: 1 } })
+emit.set({ user: { plan: 'pro' }, cart: { items: 3 } }) // plain objects are merged
+emit.set((fields) => ({ queries: Number(fields.queries ?? 0) + 1 }))
+```
+
+It works in every emit-io adapter, on the base logger where the async context is available and always on the child logger of the request.
+
+A `text/event-stream` response ends its request when the stream ends. On Workers, `instrumentFetch` keeps the Worker alive until then when the handler gets `ctx`, and then flushes the logger.
+
 The query string is never logged. An incoming request id is used only when it has 1-128 characters from `A-Z a-z 0-9 . _ : / + = @ -`; otherwise a UUID is generated.
+
+## Errors That Explain Themselves
+
+```typescript
+import { createError } from 'emit-io-core'
+
+throw createError({
+  message: 'Payment failed',
+  code: 'PAYMENT_DECLINED',
+  status: 402,
+  why: 'The card was declined by the bank',
+  fix: 'Ask for another payment method',
+  link: 'https://example.com/runbooks/payments',
+  cause: error,
+})
+```
+
+The console, JSON, HTTP and OpenTelemetry outputs include these fields next to the message and the stack. All but `message` are optional.
 
 ## Consent Gate
 

@@ -1,3 +1,5 @@
+import { getErrorDetails } from './error.js'
+
 /**
  * True when plain JSON.stringify is safe and lossless, which is the common case and much faster
  * than using a replacer. The depth limit also stops at circular references.
@@ -15,7 +17,8 @@ function isPlainJson(value: unknown, depth: number): boolean {
 }
 
 /**
- * JSON.stringify for log data: Error becomes { name, message, stack, cause }, BigInt becomes a
+ * JSON.stringify for log data: Error becomes { name, message, stack, cause } plus
+ * the details of createError(), BigInt becomes a
  * string and circular references become "[Circular]". It still throws when the value itself does
  * (a throwing getter or toJSON).
  */
@@ -41,6 +44,7 @@ export function safeStringify(value: unknown): string {
         ? {
             name: current.name,
             message: current.message,
+            ...getErrorDetails(current),
             stack: current.stack,
             cause: current.cause,
           }

@@ -11,6 +11,7 @@
     "packages/otel",
     "packages/nestjs",
     "packages/express",
+    "packages/ai",
     "examples/fastify-server",
     "examples/react-native-expo"
   ],

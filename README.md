@@ -56,6 +56,7 @@ npm install emit-io-core
   - [Express](#express)
   - [NestJS](#nestjs)
   - [Fetch handlers](#fetch-handlers)
+  - [AI](#ai)
 - [Transports](#transports)
 - [Plugins](#plugins)
 - [Codegen](#codegen)
@@ -132,11 +133,12 @@ emit-io-core          ← zero-dep core: transports, plugins, providers, ALS con
 ├── emit-io-express        Express middleware + error middleware
 ├── emit-io-fastify        Fastify plugin + per-request child logger
 ├── emit-io-hono           Hono middleware + ALS propagation
+├── emit-io-ai             LLM calls: tokens, cost, tools, latency (AI SDK, Anthropic, OpenAI)
 ├── emit-io-otel           OTel spans (OTelProvider) + OTel logs (OTelTransport)
 └── emit-io-codegen        CLI: YAML events → typed TS tracker + drift detection
 ```
 
-All 10 packages are released together under one version.
+All 11 packages are released together under one version.
 
 ---
 
@@ -152,6 +154,7 @@ All 10 packages are released together under one version.
 | `emit-io-express` | Express: middleware, request id, child logger per request | [![npm](https://img.shields.io/npm/v/emit-io-express)](https://www.npmjs.com/package/emit-io-express) |
 | `emit-io-fastify` | Fastify: plugin, request id, child logger per request | [![npm](https://img.shields.io/npm/v/emit-io-fastify)](https://www.npmjs.com/package/emit-io-fastify) |
 | `emit-io-hono` | Hono: middleware with context propagation | [![npm](https://img.shields.io/npm/v/emit-io-hono)](https://www.npmjs.com/package/emit-io-hono) |
+| `emit-io-ai` | AI: tokens, cost, tools and latency of LLM calls | [![npm](https://img.shields.io/npm/v/emit-io-ai)](https://www.npmjs.com/package/emit-io-ai) |
 | `emit-io-otel` | OpenTelemetry: spans + logs bridge | [![npm](https://img.shields.io/npm/v/emit-io-otel)](https://www.npmjs.com/package/emit-io-otel) |
 | `emit-io-codegen` | Codegen: YAML schema → TS types, drift detection, JSON Schema/Avro | [![npm](https://img.shields.io/npm/v/emit-io-codegen)](https://www.npmjs.com/package/emit-io-codegen) |
 
@@ -165,6 +168,9 @@ All 10 packages are released together under one version.
 - **Child loggers** — `emit.child({ requestId })` adds bindings to every log entry and shares everything else with its parent
 - **AsyncLocalStorage context** — `runWithContext` adds trace data to every log call in scope ([where it works](#child-loggers--als-context))
 - **Request logging** — request id, timings and failures for Next.js, NestJS, Express, Fastify, Hono and any Web-standard fetch handler
+- **One entry per request** — `emit.set({ user })` adds fields to the entry that ends the request
+- **AI calls** — tokens, cost, tools and latency of the AI SDK 7, Anthropic and OpenAI, per call and per request ([`emit-io-ai`](#ai))
+- **Secrets masked by default** — passwords, tokens, API keys, cards and emails do not reach the logs ([details](#plugins))
 - **Fault isolation** — a transport or provider that throws or rejects never affects your code or the other destinations
 - **Zero runtime dependencies** in `emit-io-core`
 
@@ -375,6 +381,27 @@ export default {
 }
 ```
 
+### AI
+
+```bash
+npm install emit-io-ai
+```
+
+```typescript
+import { registerTelemetry } from 'ai'
+import { createAI } from 'emit-io-ai'
+
+const ai = createAI({
+  logger: emit,
+  prices: { 'my-model': { input: 3, output: 15 } },  // USD per million tokens
+})
+
+registerTelemetry(ai.telemetry)               // AI SDK 7: every call, no model to wrap
+const anthropic = new Anthropic({ fetch: ai.fetch })  // or the Anthropic and OpenAI SDKs
+```
+
+Each operation is one `ai-complete`, `ai-failed` or `ai-aborted` entry, and `request-complete` gets the totals of the request. Prompts and answers are not logged unless you ask for it. See the [package README](./packages/ai/README.md).
+
 For [Fastify](./packages/fastify/README.md) and [Hono](./packages/hono/README.md), see the package READMEs.
 
 ## Transports
@@ -426,6 +453,8 @@ new EmitIoStrategy({
   ],
 })
 ```
+
+Passwords, tokens, API keys, card numbers and emails are masked in every log entry after your plugins ran. Turn it off with `mask: false`, or adjust it with `mask: { email: false, keys: ['cpf'] }`. Analytics payloads are not masked: use `redact` for them.
 
 Plugins are plain functions `(entry: LogEntry) => LogEntry | null`. Return `null` to drop the entry; a plugin that throws drops it too.
 
@@ -612,7 +641,7 @@ Runnable apps per integration in [`examples/`](./examples):
 | [react-vite](./examples/react-vite) | Vite + React 19 SPA + `emit-io-react` hooks + provider |
 | [react-native-expo](./examples/react-native-expo) | Expo + expo-router + `emit-io-react-native` |
 
-Single-concept snippets in [`examples/`](./examples) (files `01-`...`18-`): redact, child loggers, ALS context, HTTP transport, consent, circuit breaker, event registry, framework setup, codegen workflow.
+Single-concept snippets in [`examples/`](./examples) (files `01-`...`19-`): redact, child loggers, ALS context, HTTP transport, consent, circuit breaker, event registry, framework setup, codegen workflow.
 
 ## Benchmarks
 

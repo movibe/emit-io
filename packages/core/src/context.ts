@@ -31,6 +31,21 @@ function createStore(): Store {
 
 const store = createStore()
 
+/** What `logger.set()` adds to the entry that ends a request */
+export type RequestFields = { values: Record<string, unknown>; open: boolean }
+
+/** The request that a context or a logger belongs to */
+const requests = new WeakMap<object, RequestFields>()
+
+/** `target` is a context object or a logger. */
+export function bindRequest(target: object, fields: RequestFields | undefined): void {
+  if (fields) requests.set(target, fields)
+}
+
+export function getBoundRequest(target: object | undefined): RequestFields | undefined {
+  return target && requests.get(target)
+}
+
 /**
  * Runs `fn` with `ctx` merged into every log entry emitted inside it, across awaits.
  * Where the runtime has no AsyncLocalStorage (browsers, React Native, Workers without
@@ -39,6 +54,7 @@ const store = createStore()
 export function runWithContext<T>(ctx: Context, fn: () => T): T {
   const parent = store.getStore()
   const merged = parent ? { ...parent, ...ctx } : ctx
+  bindRequest(merged, getBoundRequest(ctx) ?? getBoundRequest(parent))
   return store.run(merged, fn)
 }
 

@@ -2,7 +2,7 @@
 
 ## TL;DR
 
-Bun workspace monorepo. 10 packages published as `emit-io-*` (no `@` scope). Core class is `EmitIoStrategy` (was `LoggerStrategy`). Zero runtime deps in core. Build uses `bun build` for core/codegen and `esbuild --bundle` for all other packages. Test with vitest (not bun test).
+Bun workspace monorepo. 11 packages published as `emit-io-*` (no `@` scope). Core class is `EmitIoStrategy` (was `LoggerStrategy`). Zero runtime deps in core. Build uses `bun build` for core/codegen and `esbuild --bundle` for all other packages. Test with vitest (not bun test).
 
 ## Commands
 
@@ -30,7 +30,7 @@ bun run --filter emit-io-react build:all
 
 ### Package names (npm)
 
-No `@` scope: `emit-io-core`, `emit-io-react`, `emit-io-react-native`, `emit-io-next`, `emit-io-fastify`, `emit-io-hono`, `emit-io-otel`, `emit-io-codegen`, `emit-io-nestjs`, `emit-io-express`.
+No `@` scope: `emit-io-core`, `emit-io-react`, `emit-io-react-native`, `emit-io-next`, `emit-io-fastify`, `emit-io-hono`, `emit-io-otel`, `emit-io-codegen`, `emit-io-nestjs`, `emit-io-express`, `emit-io-ai`.
 
 ### Key types (packages/core/src/types.ts)
 
@@ -63,6 +63,7 @@ packages/hono/          → 2 bundles (Node ESM/CJS) — esbuild --bundle
 packages/otel/          → 2 bundles (Node ESM/CJS) — esbuild --bundle
 packages/nestjs/        → 2 bundles (Node ESM/CJS) — esbuild --bundle --keep-names
 packages/express/       → 2 bundles (Node ESM/CJS) — esbuild --bundle
+packages/ai/            → 2 bundles (ESM/CJS, platform neutral) — esbuild --bundle
 ```
 
 **Why esbuild for most packages:** Bun's bundler does not resolve `.js` → `.ts` extensions in barrel re-export files, producing broken ~260B stubs. Only `emit-io-core` and `emit-io-codegen` use `bun build` because their entry points are not barrel re-exports.
@@ -105,7 +106,7 @@ The old auto-patch-on-every-push approach is gone. The current flow uses Changes
 4. `changesets/action` in `release.yml` automatically opens a **"Version Packages"** PR.
 5. **Merge that PR** → all packages are published to npm at the new version.
 
-**All 10 packages are in one `fixed` group** — bumping one bumps all to the same version. See `.changeset/README.md` for peer ranges.
+**All 11 packages are in one `fixed` group** — bumping one bumps all to the same version. See `.changeset/README.md` for peer ranges.
 
 - `NPM_CONFIG_PROVENANCE=true` is set in CI for npm provenance attestations.
 - **RULE: `feat/*` and `fix/*` branches MUST have a changeset before pushing.** The lefthook pre-push hook blocks without one. Skip with `git push --no-verify` only for non-release changes (docs, CI fixes, typos).

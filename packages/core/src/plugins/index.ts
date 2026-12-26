@@ -1,3 +1,5 @@
+export type { MaskOptions } from './mask.js'
+export { mask } from './mask.js'
 export type { NormalizeStackOptions, StackFrame } from './normalize-stack.js'
 export { normalizeStack } from './normalize-stack.js'
 export type { RateLimitOptions } from './rate-limit.js'

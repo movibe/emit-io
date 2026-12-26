@@ -1,4 +1,9 @@
-import { type EmitIoStrategy, type RequestLifecycle, startRequest } from 'emit-io-core'
+import {
+  type EmitIoStrategy,
+  type RequestLifecycle,
+  startRequest,
+  whenResponseEnds,
+} from 'emit-io-core'
 import type { NextRequest } from 'next/server'
 
 export function getErrorMessage(err: unknown): string {
@@ -33,22 +38,29 @@ export async function trackRequest<T extends Response>(
   })
   const { logger, path } = lifecycle
   const startedAt = Date.now()
-  const outcome = (status: number) => ({
+  const outcome = (status?: number) => ({
+    ...lifecycle.fields,
     method,
     path,
     status,
     durationMs: Date.now() - startedAt,
   })
 
+  const logFailure = (err: unknown, status: number) =>
+    logger.error(options.failed, { ...outcome(status), error: getErrorMessage(err), err })
+
   return lifecycle.run(async () => {
     try {
       const res = await handler(lifecycle)
-      logger.info(options.completed, outcome(res.status))
-      return res
+      return whenResponseEnds(res, ({ aborted, error }) => {
+        if (error !== undefined) logFailure(error, res.status)
+        else if (aborted) logger.info('request-aborted', outcome())
+        else logger.info(options.completed, outcome(res.status))
+      })
     } catch (err) {
       const status = options.getThrownStatus?.(err)
       if (status !== undefined) logger.info(options.completed, outcome(status))
-      else logger.error(options.failed, { ...outcome(500), error: getErrorMessage(err), err })
+      else logFailure(err, 500)
       throw err
     }
   })

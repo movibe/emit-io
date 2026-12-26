@@ -82,7 +82,7 @@ function redactCause(error: Error, redactValue: (value: unknown) => unknown): Er
   }, redacted) as Error
 }
 
-function shallowCopy(obj: any): any {
+export function shallowCopy(obj: any): any {
   if (Array.isArray(obj)) return obj.slice()
   if (!(obj instanceof Error)) {
     const copy = { ...obj }

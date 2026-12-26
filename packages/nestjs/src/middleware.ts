@@ -18,7 +18,6 @@ export function createRequestMiddleware({
       requestId: req.headers[requestIdHeader.toLowerCase()],
       autoLog,
     })
-    const startedAt = Date.now()
     let ended = false
 
     res.setHeader(requestIdHeader, lifecycle.requestId)
@@ -27,9 +26,7 @@ export function createRequestMiddleware({
       lifecycle.complete(res.statusCode)
     })
     res.once('close', () => {
-      if (!ended && autoLog) {
-        lifecycle.logger.info('request-aborted', { durationMs: Date.now() - startedAt })
-      }
+      if (!ended) lifecycle.abort()
     })
     lifecycle.run(() => next())
   }

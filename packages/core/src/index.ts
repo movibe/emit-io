@@ -1,5 +1,6 @@
-import { getContext } from './context.js'
+import { bindRequest, getBoundRequest, getContext } from './context.js'
 import { guard, settlesWithin } from './guard.js'
+import { mask } from './plugins/mask.js'
 import type {
   AnalyticsProvider,
   BeginCheckoutEvent,
@@ -29,6 +30,25 @@ function mergeConsent(current: ConsentState, update: Partial<ConsentState>): Con
   }
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+function mergeFields(
+  current: Record<string, unknown>,
+  update: Record<string, unknown>,
+): Record<string, unknown> {
+  const merged = { ...current }
+  for (const [key, value] of Object.entries(update)) {
+    const previous = Object.hasOwn(current, key) ? current[key] : undefined
+    merged[key] =
+      isPlainObject(previous) && isPlainObject(value) ? mergeFields(previous, value) : value
+  }
+  return merged
+}
+
 /** Shared by reference between an emitter and all its descendants. */
 type SharedState<TProvider, TLegacy> = {
   readonly providers: TProvider[]
@@ -36,6 +56,8 @@ type SharedState<TProvider, TLegacy> = {
   readonly legacyStrategyMap: Map<string, TLegacy>
   readonly transports: Transport[]
   readonly plugins: Plugin[]
+  /** Runs after the plugins, so that it also sees what they add */
+  mask?: Plugin
   consent: ConsentState
   initialized: boolean
   emitAppOpenOnInit: boolean
@@ -71,6 +93,7 @@ export class EmitIoStrategy<
     legacyStrategyMap: new Map(),
     transports: [],
     plugins: [],
+    mask: mask(),
     consent: { analytics: true, errors: true },
     initialized: false,
     emitAppOpenOnInit: true,
@@ -133,6 +156,9 @@ export class EmitIoStrategy<
       }
       if (config.plugins) {
         state.plugins.push(...config.plugins)
+      }
+      if (config.mask !== undefined) {
+        state.mask = config.mask ? mask(config.mask === true ? {} : config.mask) : undefined
       }
       if (config.emitAppOpenOnInit !== undefined) {
         state.emitAppOpenOnInit = config.emitAppOpenOnInit
@@ -244,7 +270,33 @@ export class EmitIoStrategy<
     const c = new EmitIoStrategy<TLogTags, TNetworkTags, TUser, TBeginCheckout, TPurchase, TEvent>()
     c.state = this.state
     c.bindings = { ...this.bindings, ...bindings }
+    bindRequest(c, getBoundRequest(this))
     return c
+  }
+
+  /**
+   * Adds fields to the entry that ends the current request (`request-complete`, `request-failed` or
+   * `request-aborted`), so that one entry tells the whole story. Plain objects are merged, anything
+   * else is replaced. Pass a function to compute the fields from the ones already there.
+   *
+   * ```ts
+   * logger.set({ user: { plan: 'pro' }, cart: { items: 3 } })
+   * logger.set((fields) => ({ queries: Number(fields.queries ?? 0) + 1 }))
+   * ```
+   *
+   * Works on the logger of a request, and on any logger inside its async context. Returns false,
+   * and does nothing, outside a request or after it has ended.
+   */
+  set(
+    fields:
+      | Record<string, unknown>
+      | ((current: Readonly<Record<string, unknown>>) => Record<string, unknown>),
+  ): boolean {
+    const request = getBoundRequest(this) ?? getBoundRequest(getContext())
+    if (!request?.open) return false
+    const update = typeof fields === 'function' ? fields(request.values) : fields
+    request.values = mergeFields(request.values, update)
+    return true
   }
 
   private createEntry(
@@ -269,13 +321,16 @@ export class EmitIoStrategy<
   }
 
   private emitToTransports(entry: LogEntry): void {
-    const processed = this.runPipeline(entry, this.state.plugins)
-    if (processed === null) return
+    const { plugins, mask: maskPlugin } = this.state
+    let processed = this.runPipeline(entry, plugins)
+    if (processed && maskPlugin) processed = this.runPipeline(processed, [maskPlugin])
+    if (!processed) return
+    const safe = processed
 
     for (const transport of this.state.transports) {
       guard(`[EmitIoStrategy] transport error in ${transport.name}.log:`, () => {
-        if (transport.enabled !== false && processed.level >= transport.minLevel) {
-          return transport.log(processed)
+        if (transport.enabled !== false && safe.level >= transport.minLevel) {
+          return transport.log(safe)
         }
       })
     }
@@ -649,6 +704,8 @@ export {
 export { getContext, runWithContext } from './context.js'
 export type { DevToolsTransportOptions } from './devtools-transport.js'
 export { DevToolsTransport } from './devtools-transport.js'
+export type { EmitErrorOptions } from './error.js'
+export { createError, EmitError } from './error.js'
 // Must stay `export *`: see event-registry.ts
 export * from './event-registry.js'
 export type { HTTPTransportOptions } from './http-transport.js'
@@ -656,20 +713,22 @@ export { HTTPTransport } from './http-transport.js'
 export type { JSONTransportOptions } from './json-transport.js'
 export { JSONTransport } from './json-transport.js'
 export type {
+  MaskOptions,
   NormalizeStackOptions,
   RateLimitOptions,
   RedactOptions,
   SampleOptions,
   StackFrame,
 } from './plugins/index.js'
-export { normalizeStack, rateLimit, redact, sample } from './plugins/index.js'
+export { mask, normalizeStack, rateLimit, redact, sample } from './plugins/index.js'
 export type {
   FetchRequest,
   InstrumentFetchOptions,
   RequestLifecycle,
+  ResponseEnd,
   StartRequestOptions,
 } from './request.js'
-export { instrumentFetch, startRequest } from './request.js'
+export { instrumentFetch, startRequest, whenResponseEnds } from './request.js'
 // Re-export all public types
 export type {
   AnalyticsProvider,

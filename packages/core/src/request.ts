@@ -1,4 +1,4 @@
-import { runWithContext } from './context.js'
+import { bindRequest, type RequestFields, runWithContext } from './context.js'
 import type { EmitIoStrategy } from './index.js'
 
 type AnyEmitter = EmitIoStrategy<any, any, any, any, any, any>
@@ -26,8 +26,12 @@ export type RequestLifecycle = {
   readonly logger: EmitIoStrategy
   /** Runs `fn` with requestId, method and path as context of every entry logged inside it */
   run<T>(fn: () => T): T
+  /** What `logger.set()` has added so far. complete, fail and abort log it. */
+  readonly fields: Readonly<Record<string, unknown>>
   /** Logs request-complete */
   complete(status: number): void
+  /** Logs request-aborted: the client disconnected before the response ended */
+  abort(): void
   /** Logs request-failed. `err` may be anything that was thrown. */
   fail(err: unknown, status?: number): void
 }
@@ -69,6 +73,9 @@ export function startRequest(logger: AnyEmitter, options: StartRequestOptions): 
   const path = getPath(url)
   const context = { requestId, method, path }
   const child: EmitIoStrategy = logger.child(context)
+  const request: RequestFields = { values: {}, open: true }
+  bindRequest(context, request)
+  bindRequest(child, request)
   const startedAt = Date.now()
 
   if (autoLog) child.info('request-start', { method, path })
@@ -78,11 +85,23 @@ export function startRequest(logger: AnyEmitter, options: StartRequestOptions): 
     path,
     logger: child,
     run: (fn) => runWithContext(context, fn),
+    get fields() {
+      return request.values
+    },
     complete(status) {
-      if (autoLog) child.info('request-complete', { status, durationMs: Date.now() - startedAt })
+      request.open = false
+      if (!autoLog) return
+      const durationMs = Date.now() - startedAt
+      child.info('request-complete', { ...request.values, status, durationMs })
+    },
+    abort() {
+      request.open = false
+      if (!autoLog) return
+      child.info('request-aborted', { ...request.values, durationMs: Date.now() - startedAt })
     },
     fail(err, status) {
       child.error('request-failed', {
+        ...request.values,
         method,
         path,
         status,
@@ -92,6 +111,70 @@ export function startRequest(logger: AnyEmitter, options: StartRequestOptions): 
       })
     },
   }
+}
+
+export type ResponseEnd = {
+  /** The client disconnected before the end */
+  aborted?: boolean
+  /** What the body failed with */
+  error?: unknown
+}
+
+/**
+ * Calls `onEnd` when the response is done: at once, or for a server-sent event stream when its body
+ * ends, so that what happens while streaming (such as the tokens of an AI answer) is still part of
+ * the request. Send the response it returns.
+ *
+ * `onStream` is called when it has to wait, with a promise that resolves after `onEnd`: use it to
+ * keep a serverless function alive and flush the logger.
+ */
+export function whenResponseEnds<T extends Response>(
+  response: T,
+  onEnd: (end: ResponseEnd) => void,
+  onStream?: (ended: Promise<void>) => void,
+): T {
+  const isStream = response.headers.get('content-type')?.startsWith('text/event-stream')
+  if (!isStream || !response.body) {
+    onEnd({})
+    return response
+  }
+
+  let settle = () => {}
+  onStream?.(
+    new Promise((resolve) => {
+      settle = resolve
+    }),
+  )
+  let ended = false
+  const end = (result: ResponseEnd) => {
+    if (ended) return
+    ended = true
+    onEnd(result)
+    settle()
+  }
+
+  const reader = response.body.getReader()
+  const body = new ReadableStream({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read()
+        if (!done) {
+          controller.enqueue(value)
+          return
+        }
+        end({})
+        controller.close()
+      } catch (error) {
+        end({ error })
+        controller.error(error)
+      }
+    },
+    cancel(reason) {
+      end({ aborted: true })
+      return reader.cancel(reason)
+    },
+  })
+  return new Response(body, response) as T
 }
 
 /** The part of a Web-standard Request that instrumentFetch reads. */
@@ -124,6 +207,13 @@ function withHeader(response: Response, name: string, value: string): Response {
     // Not reproducible, e.g. Response.error(): deliver it without the header
     return response
   }
+}
+
+/** Of the execution context, which Workers passes as the last argument */
+function getWaitUntil(args: unknown[]): ((promise: Promise<unknown>) => void) | undefined {
+  const ctx = args.at(-1) as { waitUntil?: unknown } | null | undefined
+  if (typeof ctx?.waitUntil !== 'function') return undefined
+  return (promise) => (ctx as { waitUntil(p: Promise<unknown>): void }).waitUntil(promise)
 }
 
 /**
@@ -160,8 +250,16 @@ export function instrumentFetch<
         lifecycle.complete(101)
         return response
       }
-      lifecycle.complete(response.status)
-      return withHeader(response, requestIdHeader, lifecycle.requestId) as TResponse
+      const sent = whenResponseEnds<Response>(
+        response,
+        ({ aborted, error }) => {
+          if (error !== undefined) lifecycle.fail(error, response.status)
+          else if (aborted) lifecycle.abort()
+          else lifecycle.complete(response.status)
+        },
+        (ended) => getWaitUntil(rest)?.(ended.then(() => logger.flush())),
+      )
+      return withHeader(sent, requestIdHeader, lifecycle.requestId) as TResponse
     } catch (err) {
       lifecycle.fail(err, 500)
       throw err
