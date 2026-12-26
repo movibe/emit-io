@@ -5,7 +5,8 @@
  */
 import assert from 'node:assert/strict'
 import { execFile, spawn } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -295,5 +296,6 @@ try {
     step,
   )
 } finally {
-  rmSync(temp, { recursive: true, force: true, maxRetries: 3 })
+  // The helper processes of Chrome may still write for a moment. rmSync would not look again.
+  await rm(temp, { recursive: true, force: true, maxRetries: 10 })
 }
