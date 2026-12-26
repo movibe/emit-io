@@ -30,10 +30,15 @@ bun run test              # all tests
 bun run test:coverage     # with coverage
 bun run typecheck         # sources and test files of every package
 bun run check:packages    # builds, packs and tests the packages as published
-bun run check:examples    # type-checks, builds and bundles everything in examples/
+bun run check:examples    # type-checks, builds and bundles everything in examples/ and the code of the site
 ```
 
 All packages use vitest. Run from repo root.
+
+## Site
+
+`site/` is the landing page, in English and Portuguese (`site/copy.mjs` has both; change them together).
+`bun run site` writes `site/dist`. The code shown on it lives in `site/snippets/`.
 
 ## Lint
 

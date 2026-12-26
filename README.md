@@ -1,19 +1,21 @@
-# emit-io
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/logo-dark.svg">
+    <img src="./assets/logo.svg" alt="emit-io" width="420">
+  </picture>
+</h1>
+
+<h3 align="center">One type-safe API for logs, analytics and errors, everywhere your TypeScript runs.</h3>
 
 <p align="center">
-  <img src="./assets/logo.svg" alt="emit-io logo" width="500" />
+  Write one typed call and emit-io delivers it to the tools you already use,<br/>
+  in Node.js, on Cloudflare Workers, in the browser and in React Native.
 </p>
 
-<h3 align="center">One type-safe API for logs, analytics, and errors — everywhere your TypeScript runs.</h3>
-
 <p align="center">
-  Stop wiring together a logger, an analytics SDK, and an error tracker.<br/>
-  emit-io puts all three behind a single API, with a zero-dependency core,<br/>
-  on Node.js, Cloudflare Workers, browser, and React Native.
-</p>
-
-<p align="center">
-  <strong>Logs · Analytics · Errors &nbsp;·&nbsp; One API &nbsp;·&nbsp; Node · Edge · Browser · React Native &nbsp;·&nbsp; Zero-dep core · Fully typed</strong>
+  <a href="https://movibe.github.io/emit-io/"><strong>Website</strong></a> &nbsp;|&nbsp;
+  <a href="https://movibe.github.io/emit-io/pt/"><strong>Site em português</strong></a> &nbsp;|&nbsp;
+  <a href="#quick-start"><strong>Quick start</strong></a>
 </p>
 
 <p align="center">
@@ -32,13 +34,16 @@
 - **Same API on every runtime** — Node.js, Cloudflare Workers, browser, and React Native.
 - **Catch event typos at compile time** — `EventRegistry` augmentation makes every `emit.event()` call type-checked.
 - **Consent gate** — with `consent: { analytics: false, errors: false }` no analytics call reaches a provider until you call `setConsent()`. Calls made while consent is denied are dropped, not queued.
+- **One entry per request** — everything you learn during a request ends up in one searchable entry, and errors say [why they happened and how to fix them](#one-entry-per-request).
+- **AI calls with their cost** — tokens, cost, tools and time of every answer, from the AI SDK, Anthropic or OpenAI ([`emit-io-ai`](#ai)).
+- **Secrets masked by default** — passwords, tokens, API keys, cards and emails do not reach your logs.
 - **Governed analytics events** — define events in YAML, generate a typed tracker, detect schema drift in CI.
 
 ```bash
 npm install emit-io-core
 ```
 
-→ Jump to [Quick Start](#quick-start) or skip to the [full comparison](#why-emit-io).
+New here? Start with the [quick start](#quick-start) or the [comparison with other libraries](#why-emit-io). Coming from version 3? Read the [migration guide](./docs/MIGRATION_v3_to_v4.md).
 
 ---
 
@@ -58,6 +63,7 @@ npm install emit-io-core
   - [Fetch handlers](#fetch-handlers)
   - [AI](#ai)
   - [SvelteKit, Nuxt, Astro and others](#sveltekit-nuxt-astro-and-others)
+- [One Entry per Request](#one-entry-per-request)
 - [Transports](#transports)
 - [Destinations](#destinations)
 - [Audit](#audit)
@@ -323,6 +329,26 @@ function HomeScreen() {
 }
 ```
 
+To send events, screens and users to [OpenPanel](./packages/destinations/README.md#openpanel), give its native SDK to the provider:
+
+```bash
+npm install emit-io-destinations @openpanel/react-native
+npx expo install expo-application expo-constants
+```
+
+```typescript
+import { OpenPanel } from '@openpanel/react-native'
+import { OpenPanelProvider } from 'emit-io-destinations'
+
+const emit = new EmitIoStrategy({
+  providers: [
+    new OpenPanelProvider({ client: new OpenPanel({ clientId: '...', clientSecret: '...' }) }),
+  ],
+})
+```
+
+The secret can be read from the app, so use a client that can only write. With Expo 56 or later, npm needs `--legacy-peer-deps` until the SDK lists those versions.
+
 ### Express
 
 ```bash
@@ -437,6 +463,49 @@ export default defineNitroPlugin(loggerPlugin({ logger: emit }))
 ```
 
 There are also `emit-io-web/astro`, `/elysia`, `/react-router` and `/tanstack-start`. They log the same entries as the other adapters. See the [package README](./packages/web/README.md) for each setup.
+
+## One Entry per Request
+
+Add what you know with `set()`. The entry that ends the request has all of it, so you search once instead of piecing lines together. `createError` makes errors that explain themselves:
+
+```typescript
+import { createError } from 'emit-io-core'
+
+emit.set({ user: { id: user.id, plan: user.plan } })
+emit.set({ cart: { items: cart.items.length, total: cart.total } })
+
+throw createError({
+  message: 'Card declined',
+  code: 'CARD_DECLINED',
+  status: 402,
+  why: 'The bank refused the charge',
+  fix: 'Ask for another card',
+})
+```
+
+```json
+{
+  "level": "ERROR",
+  "msg": "request-failed",
+  "context": {
+    "requestId": "3e818f0e",
+    "method": "POST",
+    "path": "/checkout",
+    "user": { "id": "u_82", "plan": "pro" },
+    "cart": { "items": 3, "total": 149.9 },
+    "status": 402,
+    "durationMs": 87
+  },
+  "error": {
+    "message": "Card declined",
+    "code": "CARD_DECLINED",
+    "why": "The bank refused the charge",
+    "fix": "Ask for another card"
+  }
+}
+```
+
+It works inside every framework adapter and `instrumentFetch`. A request without a failure ends with `request-complete`.
 
 ## Transports
 

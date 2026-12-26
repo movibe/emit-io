@@ -23,6 +23,7 @@
     "typecheck": "bun run --filter emit-io-core --filter emit-io-ai build:types && node scripts/typecheck.mjs",
     "check:packages": "bun run build && node scripts/check-packages.mjs",
     "check:examples": "bun run build && node scripts/check-examples.mjs",
+    "site": "node site/build.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

@@ -6,6 +6,7 @@
       "packages/*/src/**/*.ts",
       "packages/*/src/**/*.tsx",
       "scripts/**/*.{js,mjs,ts}",
+      "site/**/*.{js,mjs,ts,tsx,css}",
       "!**/dist",
       "!**/node_modules",
       "!**/*.d.ts"
@@ -38,5 +39,11 @@
       "trailingCommas": "all",
       "semicolons": "asNeeded"
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["site/snippets/**"],
+      "formatter": { "lineWidth": 62 }
+    }
+  ]
 }

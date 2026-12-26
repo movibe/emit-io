@@ -1,5 +1,5 @@
 /**
- * Checks the examples: type-checks the snippets, builds or tests the standalone apps with the packed
+ * Checks the examples: type-checks the snippets and the code shown on the site, builds or tests the standalone apps with the packed
  * packages, and bundles the Expo app. The dist directories must be built (the package script does it).
  */
 import { execFile } from 'node:child_process'
@@ -53,9 +53,11 @@ try {
   const tarballs = Object.fromEntries(packed)
 
   // Module augmentations are global to a program, so the snippet that declares one is checked alone
-  const snippets = readdirSync(examples)
-    .filter((file) => /\.tsx?$/.test(file))
-    .map((file) => join(examples, file))
+  const snippets = [examples, join(root, 'site/snippets')].flatMap((dir) =>
+    readdirSync(dir)
+      .filter((file) => /\.tsx?$/.test(file))
+      .map((file) => join(dir, file)),
+  )
   const augments = (file) => /^declare module/m.test(readFileSync(file, 'utf8'))
   const coreExample = join(root, 'packages/core/examples/node-js/index.ts')
   const expoApp = join(examples, 'react-native-expo')
