@@ -10,7 +10,7 @@ describe('setContext', () => {
     emit.setContext(ids)
     emit.info('user_logged')
     emit.event('purchase', { total: 1 })
-    emit.event('cart_opened')
+    emit.event('cart_opened', null as any)
     emit.logScreen('Cart')
     emit.captureError('checkout', 'payment', true, new Error('x'), { orderId: 'o_1' })
 

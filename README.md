@@ -778,7 +778,7 @@ emit.setContext({ userId: user.id, sessionId, deviceId }) // goes into every log
 emit.reset() // on logout: forgets both
 ```
 
-`setContext()` adds to the fields already there, `undefined` or `null` removes one, and what a call passes wins. On a server, where many people share one emitter, use the context of the request:
+`setContext()` adds to the fields already there, `undefined` or `null` removes one, and what a call passes wins. In logs, so do the bindings of a child logger. On a server, where many people share one emitter, use the context of the request:
 
 ```typescript
 runWithContext({ userId, sessionId, deviceId }, () => checkout()) // every log inside has them

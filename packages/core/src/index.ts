@@ -141,8 +141,8 @@ export class EmitIoStrategy<
    * ```
    *
    * Fields are added to the ones already there, and undefined or null removes one. What a call
-   * passes wins, and so does the context of a request. On a server use `runWithContext()` instead:
-   * these fields would go to the logs of everybody.
+   * passes wins. In logs, so do the bindings of a child and the context of a request. On a server
+   * use `runWithContext()` instead: these fields would go to the logs of everybody.
    */
   setContext(fields: Record<string, unknown>): void {
     this.state.context = Object.fromEntries(
@@ -153,7 +153,7 @@ export class EmitIoStrategy<
   /** Adds the fields of setContext() to an analytics payload. */
   private withContext<T>(payload: T): T {
     const { context } = this.state
-    const canMerge = payload === undefined || (typeof payload === 'object' && payload !== null)
+    const canMerge = payload === undefined || typeof payload === 'object'
     if (!canMerge || Object.keys(context).length === 0) return payload
     return { ...context, ...payload }
   }
