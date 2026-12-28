@@ -4,7 +4,7 @@ Read this when the project logs with pino and wants to keep it, or when it has a
 
 ## Keep pino
 
-Give every entry to the pino that the project already has. Its format, its plugins and what collects the logs stay the same, and `emit.event()` and `emit.captureError()` become available:
+Give every entry to the pino that the project already has. Its format, its plugins and what collects the logs stay the same:
 
 ```typescript
 import { EmitIoStrategy, LogLevelEnum, type Transport } from 'emit-io-core'
@@ -24,7 +24,9 @@ const pinoTransport: Transport = {
 export const emit = new EmitIoStrategy({ transports: [pinoTransport] })
 ```
 
-Use the pino instance of the project instead of a new one. Another logger, such as winston, takes the same small transport.
+Use the pino instance of the project instead of a new one. This covers the logs. `emit.event()` goes nowhere until there is a provider, such as `providers: [new PostHogProvider({ apiKey })]`, and `emit.captureError()` only writes a log until there is one for errors.
+
+Another logger, such as winston, takes the same small transport.
 
 ## Upgrade emit-io
 
@@ -43,7 +45,7 @@ The API is the same. The names that emit-io writes changed from hyphens to `snak
 | `form-submit-start`, `form-submit-complete` | `form_submit_start`, `form_submit_complete` |
 | `[checkout] payment`, the entry of `captureError()` and `logFeature()` | `checkout_payment` |
 
-Ask the user which dashboards, alerts and saved searches use the old names. Until the old entries expire, those have to accept both. The names that the project chose do not change by themselves: leave them, unless the user asks.
+Ask the user which dashboards, alerts and saved searches use the old names. In log searches, accept both names until the old entries expire. The `app_*` and `form_*` names are events in the analytics tool, which keeps them: a chart that covers the time before the upgrade always needs both names. The names that the project chose do not change by themselves: leave them, unless the user asks.
 
 ### From version 3
 
@@ -53,12 +55,14 @@ Do these changes first, then the ones above:
 |---|---|
 | `LoggerStrategy`, `LoggerConfig` | `EmitIoStrategy`, `EmitIoStrategyConfig` |
 | `new EmitIoStrategy([{ class, enabled }])` | `new EmitIoStrategy({ providers: [...] })` |
-| `LoggerStrategyType` | `AnalyticsProvider`, a plain object with `name`, `enabled`, `init`, `event`, `identify`, `screen` and `error` |
+| `LoggerStrategyType`, `LoggerStrategyConstructor` | `AnalyticsProvider`, a plain object with `name`, `enabled`, `init`, `event`, `identify`, `screen` and `error` |
 | `log(name, properties)` | `info(message, context)` for a log, `event(name, properties)` for an event |
 | `network(name, properties)` | `event(name, properties)` |
 | `logBeginCheckout(id, properties)` | `event('begin_checkout', { id, ...properties })` |
 | `logPaymentSuccess(id, properties)` | `event('purchase', { id, ...properties })` |
-| `setUserId(id)`, `setUserProperty()`, `setUserProperties()` | `setUser({ id, ...properties })` |
+| `setUserId(id)` | `setUser({ id })` |
+| `setUserProperty(name, value)` | `setUser({ id, [name]: value })` |
+| `setUserProperties(properties)` | `setUser({ id, ...properties })` |
 | `getStrategy(name)`, `hasStrategy(name)` | `getProvider(name)` |
 | `LOG_TAGS`, `NETWORK_ANALYTICS_TAGS` and the checkout types | `EventRegistry` or `emit-io-codegen` |
 | `error()` of `useAnalytics()` | `captureError()` |
