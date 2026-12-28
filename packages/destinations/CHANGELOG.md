@@ -1,5 +1,13 @@
 # emit-io-destinations
 
+## 5.1.0
+
+### Minor Changes
+
+- [#26](https://github.com/movibe/emit-io/pull/26) [`aa4420c`](https://github.com/movibe/emit-io/commit/aa4420c855cd411286232a4ca1d11b66c5bd12f9) Thanks [@movibe](https://github.com/movibe)! - - `emit.setContext({ userId, sessionId, deviceId })` adds fields to every log, event, screen and error of a browser or an app, until `emit.reset()`. On a server keep using `runWithContext()`.
+  - `PostHogProvider` on a server has the option `sessionId`, which connects its events to the session in the browser.
+  - `emit-io doctor` also finds the names used by a child of a child logger, in any order of files.
+
 ## 5.0.0
 
 ### Patch Changes
