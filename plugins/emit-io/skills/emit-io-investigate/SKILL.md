@@ -32,7 +32,7 @@ npx emit-io-cli logs --where msg=request_failed --no-text --json
 npx emit-io-cli logs --where requestId=abc   # the whole text of one request
 ```
 
-`--no-text` needs emit-io-cli 5.2.0 or later. With an older one, choose the fields to print from `--json` yourself, without messages of errors, paths and what people typed. When an id itself shows as `[text]`, find the request by its time or by another field.
+`--no-text` needs emit-io-cli 5.2.0 or later. If the installed one does not know it, run `npx emit-io-cli@latest logs` with the same options instead of printing the whole entries. When an id itself shows as `[text]`, find the request by its time or by another field.
 
 In a tool, the fields of an entry are under `context`, for example `context.requestId`. In Loki they come after `| json`, as `context_requestId`.
 

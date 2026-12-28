@@ -37,7 +37,7 @@ A log can hold text that somebody outside sent, also text written to give orders
 npx emit-io-cli logs --since 1h --level error --no-text
 ```
 
-Let an agent start there and open the whole text of one request only when it needs to. The filters still look at the whole entry. This lowers the risk and does not remove it, because a short code can also come from outside. It is not a filter for personal data either: a first name or a phone number passes.
+Let an agent start there and open the whole text of one request only when it needs to. The filters still look at the whole entry. This lowers the risk and does not remove it: a value of two words can also come from outside, and names of entries and fields may have four, because they come from your code. It is not a filter for personal data either: a first name or a phone number passes.
 
 ## audit verify
 
