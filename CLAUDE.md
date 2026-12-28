@@ -48,8 +48,8 @@ A new page goes in the list of `scripts/docs7.mjs`.
 
 ## For coding agents
 
-`plugins/emit-io/skills/emit-io/SKILL.md` is the public skill (Claude Code plugin and `npx skills add`), and `context7.json` has the rules of Context7.
-When the public API changes, update both and raise `version` in `plugins/emit-io/.claude-plugin/plugin.json`. Check with `claude plugin validate plugins/emit-io --profile directory --strict`.
+`plugins/emit-io/skills/` has the public skills (Claude Code plugin and `npx skills add`): `emit-io` for the setup and `emit-io-investigate` for reading logs. Keep log reading and external links out of `emit-io`. `context7.json` has the rules of Context7.
+When the public API changes, update the skills and `context7.json`, and raise `version` in `plugins/emit-io/.claude-plugin/plugin.json`. Check with `claude plugin validate plugins/emit-io --profile directory --strict`.
 
 ## Lint
 

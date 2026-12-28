@@ -1,6 +1,6 @@
 # emit-io plugin for Claude Code
 
-A skill that teaches Claude Code to set up and use [emit-io](https://movibe.github.io/emit-io/): one typed API for logs, product events and errors in Node.js, Cloudflare Workers, the browser and React Native.
+Two skills that teach Claude Code to use [emit-io](https://movibe.github.io/emit-io/): one typed API for logs, product events and errors in Node.js, Cloudflare Workers, the browser and React Native.
 
 ## Install
 
@@ -15,6 +15,13 @@ For Codex, Cursor and other agents:
 npx skills add movibe/emit-io
 ```
 
+| Skill | What it does |
+|---|---|
+| `emit-io` | Sets up emit-io, connects tools, login and consent, and moves to another tool |
+| `emit-io-investigate` | Reads the logs to find out why something failed |
+
+The plugin has both. With `npx skills` you choose. `emit-io-investigate` is separate because a log can hold text that somebody outside wrote for an agent to read. The skill tells the agent to treat it as data, but keep approving the commands it runs.
+
 ## Use
 
 Ask in your own words, for example:
@@ -28,9 +35,9 @@ Ask in your own words, for example:
 - "Find out why this checkout failed"
 - "Move our logs from Datadog to Grafana"
 
-The skill looks at your `package.json`, picks the packages, and says so when a simpler tool is enough.
+`emit-io` looks at your `package.json`, picks the packages, and says so when a simpler tool is enough.
 
-It has instructions only: no hooks, no MCP server and no scripts. It sends nothing anywhere. What your app sends depends on the tools you connect to it.
+The plugin has instructions only: no hooks, no MCP server and no scripts. It sends nothing anywhere. What your app sends depends on the tools you connect to it.
 
 ## License
 

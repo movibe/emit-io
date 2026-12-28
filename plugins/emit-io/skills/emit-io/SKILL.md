@@ -1,6 +1,6 @@
 ---
 name: emit-io
-description: Set up and use emit-io, a TypeScript library with one API for logs, product events and errors. Use when the project already has an emit-io-* package, when the user names emit-io, or when they want one setup in TypeScript for logs together with analytics or error tracking, such as PostHog, OpenPanel or Sentry, one log entry per request in Next.js, Express, Fastify, Hono, NestJS, SvelteKit, Nuxt or Cloudflare Workers, screens and events in React Native, or the tokens and cost of LLM calls. Also to investigate a failure in logs written by emit-io, or to move such a project to another vendor.
+description: Set up and use emit-io, a TypeScript library with one API for logs, product events and errors. Use when the project already has an emit-io-* package, when the user names emit-io, or when they want one setup in TypeScript for logs together with analytics or error tracking, such as PostHog, OpenPanel or Sentry, one log entry per request in Next.js, Express, Fastify, Hono, NestJS, SvelteKit, Nuxt or Cloudflare Workers, screens and events in React Native, or the tokens and cost of LLM calls. Also to move such a project to another vendor. To find out why something failed with the logs, use the emit-io-investigate skill.
 license: MIT
 ---
 
@@ -115,9 +115,10 @@ Read the file that fits the task before you write the code:
 |---|---|
 | Login, logout, session, device id, fingerprint and fraud, consent, GDPR or LGPD, names and other personal data | [references/people-and-privacy.md](references/people-and-privacy.md) |
 | First deploy, slow or failing tools, missing logs, too many logs | [references/production.md](references/production.md) |
-| Find out why something failed, with the logs | [references/investigate.md](references/investigate.md) |
 | Keep pino or another logger, or upgrade from version 3 or 4 | [references/existing-code.md](references/existing-code.md) |
 | Move from one tool to another | [references/change-tools.md](references/change-tools.md) |
+
+To find out why something failed, with the logs, use the `emit-io-investigate` skill. It is a separate one, because it reads text that people outside can write. If it is not installed, tell the user: `npx skills add movibe/emit-io --skill emit-io-investigate`.
 
 ## Check
 
