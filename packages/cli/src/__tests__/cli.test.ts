@@ -308,6 +308,18 @@ describe('doctor on names', () => {
     ])
   })
 
+  test('follows a child of a child, in any order', async () => {
+    await write({
+      'package.json': {},
+      'a.ts': "const third = second.child({})\nthird.info('In third')",
+      'b.ts': 'const second = first.child({})',
+      'c.ts': "import 'emit-io-core'\nconst first = new EmitIoStrategy()",
+    })
+    expect(names(diagnose(dir))).toEqual([
+      "warn a.ts:2 the name 'In third' is not in English snake_case -> Use 'in_third'",
+    ])
+  })
+
   test('no source is slow to scan', async () => {
     await write({
       'package.json': {},
