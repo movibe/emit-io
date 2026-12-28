@@ -22,6 +22,9 @@ Ask in your own words, for example:
 - "Add structured logging to this Next.js app"
 - "Send purchases to PostHog and errors to Sentry"
 - "Log how much each LLM call costs"
+- "Connect login, logout and the cookie banner"
+- "Find out why this checkout failed"
+- "Move our logs from Datadog to Grafana"
 
 The skill looks at your `package.json`, picks the packages, and says so when a simpler tool is enough.
 

@@ -1,6 +1,6 @@
 ---
 name: emit-io
-description: Set up and use emit-io, a TypeScript library with one API for logs, product events and errors. Use when the project already has an emit-io-* package, when the user names emit-io, or when they want one setup in TypeScript for logs together with analytics or error tracking, such as PostHog, OpenPanel or Sentry, one log entry per request in Next.js, Express, Fastify, Hono, NestJS, SvelteKit, Nuxt or Cloudflare Workers, screens and events in React Native, or the tokens and cost of LLM calls.
+description: Set up and use emit-io, a TypeScript library with one API for logs, product events and errors. Use when the project already has an emit-io-* package, when the user names emit-io, or when they want one setup in TypeScript for logs together with analytics or error tracking, such as PostHog, OpenPanel or Sentry, one log entry per request in Next.js, Express, Fastify, Hono, NestJS, SvelteKit, Nuxt or Cloudflare Workers, screens and events in React Native, or the tokens and cost of LLM calls. Also to investigate a failure in logs written by emit-io, or to move such a project to another vendor.
 license: MIT
 ---
 
@@ -82,11 +82,15 @@ export default { fetch: instrumentFetch(handler, { logger: emit }) }
 ## Use it
 
 ```typescript
-emit.info('order created', { orderId: order.id })
+emit.info('order_created', { orderId: order.id })
 emit.set({ user: { id: user.id } }) // goes into the entry that ends the request
 emit.event('purchase', { orderId: order.id, total: 99 })
 emit.captureError('checkout', 'payment', true, error) // feature, name, critical, error
 ```
+
+## Names
+
+Write the names of logs and events in English and in `snake_case`, the thing first and then what happened: `user_logged`, `order_created`, `payment_failed`. No spaces, hyphens or capitals, also when the user writes in another language. Keep the name fixed and put the values in the second argument. Do not rename events that already have data unless the user asks: analytics tools show the new name as another event.
 
 ## Mistakes to avoid
 
@@ -101,6 +105,17 @@ emit.captureError('checkout', 'payment', true, error) // feature, name, critical
 - Do not give `ai.fetch` to the AI SDK when its telemetry is also registered: every call would count twice.
 - Never write prices of models from memory in `createAI({ prices })`. Ask the user or read the price page of the provider.
 
+## Go further
+
+Read the file that fits the task before you write the code:
+
+| The task | Read |
+|---|---|
+| Login, logout, consent, GDPR or LGPD, names and other personal data | [references/people-and-privacy.md](references/people-and-privacy.md) |
+| First deploy, slow or failing tools, missing logs, too many logs | [references/production.md](references/production.md) |
+| Find out why something failed, with the logs | [references/investigate.md](references/investigate.md) |
+| Move from one tool to another | [references/change-tools.md](references/change-tools.md) |
+
 ## Check
 
 - `npx emit-io-cli doctor` finds common problems in the setup.
@@ -110,4 +125,5 @@ emit.captureError('checkout', 'payment', true, error) // feature, name, critical
 ## Learn more
 
 - Guides: PostHog with Sentry, Next.js, LLM cost, React Native, moving from winston. The list is in https://movibe.github.io/emit-io/llms.txt
+- From version 4: https://github.com/movibe/emit-io/blob/main/docs/MIGRATION_v4_to_v5.md
 - From version 3: https://github.com/movibe/emit-io/blob/main/docs/MIGRATION_v3_to_v4.md
