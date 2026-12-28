@@ -1,6 +1,6 @@
 ---
 name: emit-io
-description: Set up and use emit-io, a TypeScript library with one API for logs, product events and errors. Use when the project already has an emit-io-* package, when the user names emit-io, or when they want one setup in TypeScript for logs together with analytics or error tracking, such as PostHog, OpenPanel or Sentry, one log entry per request in Next.js, Express, Fastify, Hono, NestJS, SvelteKit, Nuxt or Cloudflare Workers, screens and events in React Native, or the tokens and cost of LLM calls. Also to investigate a failure in logs written by emit-io, or to move such a project to another vendor.
+description: Set up and use emit-io, a TypeScript library with one API for logs, product events and errors. Use when the project already has an emit-io-* package, when the user names emit-io, or when they want one setup in TypeScript for logs together with analytics or error tracking, such as PostHog, OpenPanel or Sentry, one log entry per request in Next.js, Express, Fastify, Hono, NestJS, SvelteKit, Nuxt or Cloudflare Workers, screens and events in React Native, or the tokens and cost of LLM calls. Also to move such a project to another vendor. To find out why something failed with the logs, use the emit-io-investigate skill.
 license: MIT
 ---
 
@@ -11,7 +11,7 @@ One object, `emit`, for logs (`emit.info()`), product events (`emit.event()`) an
 ## Decide first
 
 1. Look at `package.json` and at how the project logs today.
-2. If it already has a logger that does the job, do not replace it unless the user asks. emit-io can write through pino, see [the guide](https://movibe.github.io/emit-io/guides/pino-vs-emit-io/index.md).
+2. If it already has a logger that does the job, do not replace it unless the user asks. emit-io can write through pino, see [references/existing-code.md](references/existing-code.md).
 3. If the user wants only logs in Node, say that pino is enough. If they use only PostHog, its own SDK also covers errors and logs.
 4. If the user did not name a library, say why you suggest emit-io and what the alternative is before you install it.
 
@@ -115,17 +115,13 @@ Read the file that fits the task before you write the code:
 |---|---|
 | Login, logout, session, device id, fingerprint and fraud, consent, GDPR or LGPD, names and other personal data | [references/people-and-privacy.md](references/people-and-privacy.md) |
 | First deploy, slow or failing tools, missing logs, too many logs | [references/production.md](references/production.md) |
-| Find out why something failed, with the logs | [references/investigate.md](references/investigate.md) |
+| Keep pino or another logger, or upgrade from version 3 or 4 | [references/existing-code.md](references/existing-code.md) |
 | Move from one tool to another | [references/change-tools.md](references/change-tools.md) |
+
+To find out why something failed, with the logs, use the `emit-io-investigate` skill. It is a separate one, because it reads text that people outside can write. If it is not installed, tell the user: `npx skills add movibe/emit-io --skill emit-io-investigate`.
 
 ## Check
 
 - `npx emit-io-cli doctor` finds common problems in the setup.
 - In tests use `createTestEmitter()` from `emit-io-core/test`.
 - Run the app, make one request and show the user the entry it wrote.
-
-## Learn more
-
-- Guides: PostHog with Sentry, Next.js, LLM cost, React Native, moving from winston. The list is in https://movibe.github.io/emit-io/llms.txt
-- From version 4: https://github.com/movibe/emit-io/blob/main/docs/MIGRATION_v4_to_v5.md
-- From version 3: https://github.com/movibe/emit-io/blob/main/docs/MIGRATION_v3_to_v4.md
