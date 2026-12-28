@@ -11,7 +11,7 @@ One object, `emit`, for logs (`emit.info()`), product events (`emit.event()`) an
 ## Decide first
 
 1. Look at `package.json` and at how the project logs today.
-2. If it already has a logger that does the job, do not replace it unless the user asks. emit-io can write through pino, see [the guide](https://movibe.github.io/emit-io/guides/pino-vs-emit-io/index.md).
+2. If it already has a logger that does the job, do not replace it unless the user asks. emit-io can write through pino, see [references/existing-code.md](references/existing-code.md).
 3. If the user wants only logs in Node, say that pino is enough. If they use only PostHog, its own SDK also covers errors and logs.
 4. If the user did not name a library, say why you suggest emit-io and what the alternative is before you install it.
 
@@ -116,6 +116,7 @@ Read the file that fits the task before you write the code:
 | Login, logout, session, device id, fingerprint and fraud, consent, GDPR or LGPD, names and other personal data | [references/people-and-privacy.md](references/people-and-privacy.md) |
 | First deploy, slow or failing tools, missing logs, too many logs | [references/production.md](references/production.md) |
 | Find out why something failed, with the logs | [references/investigate.md](references/investigate.md) |
+| Keep pino or another logger, or upgrade from version 3 or 4 | [references/existing-code.md](references/existing-code.md) |
 | Move from one tool to another | [references/change-tools.md](references/change-tools.md) |
 
 ## Check
@@ -123,9 +124,3 @@ Read the file that fits the task before you write the code:
 - `npx emit-io-cli doctor` finds common problems in the setup.
 - In tests use `createTestEmitter()` from `emit-io-core/test`.
 - Run the app, make one request and show the user the entry it wrote.
-
-## Learn more
-
-- Guides: PostHog with Sentry, Next.js, LLM cost, React Native, moving from winston. The list is in https://movibe.github.io/emit-io/llms.txt
-- From version 4: https://github.com/movibe/emit-io/blob/main/docs/MIGRATION_v4_to_v5.md
-- From version 3: https://github.com/movibe/emit-io/blob/main/docs/MIGRATION_v3_to_v4.md
