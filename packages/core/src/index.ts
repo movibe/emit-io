@@ -54,6 +54,8 @@ type SharedState<TProvider> = {
   /** Runs after the plugins, so that it also sees what they add */
   mask?: Plugin
   consent: ConsentState
+  /** Set by setContext() */
+  context: Record<string, unknown>
   initialized: boolean
   emitAppOpenOnInit: boolean
   /** Analytics calls waiting for init(); undefined when not buffering */
@@ -81,6 +83,7 @@ export class EmitIoStrategy<
     plugins: [],
     mask: mask(),
     consent: { analytics: true, errors: true },
+    context: {},
     initialized: false,
     emitAppOpenOnInit: true,
     preInitBufferSize: 100,
@@ -127,6 +130,32 @@ export class EmitIoStrategy<
 
   getConsent(): ConsentState {
     return { ...this.state.consent }
+  }
+
+  /**
+   * Adds fields to every log, event, screen and error from now on, for this emitter, its parent and
+   * all children, until `reset()`. For browsers and apps, where there is one person at a time:
+   *
+   * ```ts
+   * logger.setContext({ userId: user.id, sessionId, deviceId })
+   * ```
+   *
+   * Fields are added to the ones already there, and undefined or null removes one. What a call
+   * passes wins. In logs, so do the bindings of a child and the context of a request. On a server
+   * use `runWithContext()` instead: these fields would go to the logs of everybody.
+   */
+  setContext(fields: Record<string, unknown>): void {
+    this.state.context = Object.fromEntries(
+      Object.entries({ ...this.state.context, ...fields }).filter(([, value]) => value != null),
+    )
+  }
+
+  /** Adds the fields of setContext() to an analytics payload. */
+  private withContext<T>(payload: T): T {
+    const { context } = this.state
+    const canMerge = payload === undefined || typeof payload === 'object'
+    if (!canMerge || Object.keys(context).length === 0) return payload
+    return { ...context, ...payload }
   }
 
   /** Runs an analytics call if consent allows it, or buffers it until init(). */
@@ -272,16 +301,14 @@ export class EmitIoStrategy<
     context?: Record<string, unknown>,
     error?: Error,
   ): LogEntry {
-    const alsCtx = getContext()
-    const hasAlsCtx = alsCtx !== undefined && Object.keys(alsCtx).length > 0
-    const hasBindings = Object.keys(this.bindings).length > 0
+    const inherited = { ...this.state.context, ...getContext(), ...this.bindings }
     return {
       level,
       message,
       timestamp: new Date(),
       context:
-        hasAlsCtx || hasBindings || context !== undefined
-          ? { ...alsCtx, ...this.bindings, ...context }
+        context !== undefined || Object.keys(inherited).length > 0
+          ? { ...inherited, ...context }
           : undefined,
       error,
     }
@@ -394,7 +421,7 @@ export class EmitIoStrategy<
     )
     // Analytics error gate: only call providers if errors consent is granted
     if (this.state.consent.errors === false) return
-    const safe = this.preparePayload(message, extra, err)
+    const safe = this.preparePayload(message, this.withContext(extra), err)
     if (!safe) return
     const error = safe.error ?? err
     this.executeOnProviders('captureError', (p) =>
@@ -429,8 +456,10 @@ export class EmitIoStrategy<
   }
 
   event<K extends keyof TEvent & string>(name: K, properties?: TEvent[K]): void {
+    // Now, because the call may wait for init()
+    const payload = this.withContext(properties)
     this.track(() => {
-      const safe = this.preparePayload(String(name), properties)
+      const safe = this.preparePayload(String(name), payload)
       if (!safe) return
       this.executeOnProviders('event', (p) => p.event?.(name, safe.payload))
     })
@@ -464,8 +493,9 @@ export class EmitIoStrategy<
   }
 
   logScreen(screenName: string, params?: Record<string, any>): void {
+    const payload = this.withContext(params)
     this.track(() => {
-      const safe = this.preparePayload(screenName, params)
+      const safe = this.preparePayload(screenName, payload)
       if (!safe) return
       this.executeOnProviders('screen', (p) => p.screen?.(screenName, safe.payload))
     })
@@ -508,8 +538,9 @@ export class EmitIoStrategy<
     await Promise.all([this.waitForProviders('close'), ...this.executeOnTransports('close')])
   }
 
-  /** Forgets the user on every provider. */
+  /** Forgets the fields of `setContext()`, and the user on every provider. */
   reset(): void {
+    this.state.context = {}
     const reset = () => {
       this.executeOnProviders('reset', (p) => p.reset?.())
     }

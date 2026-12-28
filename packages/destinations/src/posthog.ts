@@ -37,6 +37,11 @@ export type PostHogProviderOptions =
        * it is anonymous. `setUser()` does not change it, because a server has many users at once.
        */
       distinctId?: () => string | undefined
+      /**
+       * The PostHog session of the current event, sent as `$session_id` to connect it to the
+       * browser. It has to be an id that PostHog made: `posthog.get_session_id()` of posthog-js.
+       */
+      sessionId?: () => string | undefined
       name?: string
       enabled?: boolean
     })
@@ -119,6 +124,7 @@ function createHttpClient(options: Extract<PostHogProviderOptions, { apiKey: str
     apiKey,
     host = 'https://us.i.posthog.com',
     distinctId = () => getContext()?.userId as string | undefined,
+    sessionId,
     batchSize,
     flushIntervalMs,
     fetch,
@@ -138,6 +144,7 @@ function createHttpClient(options: Extract<PostHogProviderOptions, { apiKey: str
 
   const send = (event: string, properties: Properties = {}, id = distinctId()) => {
     const timestamp = new Date()
+    const session = sessionId?.()
     const context = {
       event,
       timestamp,
@@ -145,6 +152,7 @@ function createHttpClient(options: Extract<PostHogProviderOptions, { apiKey: str
       uuid: createId(),
       properties: {
         ...properties,
+        ...(session && { $session_id: session }),
         distinct_id: id ?? createId(),
         // Otherwise every anonymous event would create a person
         ...(id === undefined && { $process_person_profile: false }),

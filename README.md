@@ -73,6 +73,7 @@ New here? Start with the [quick start](#quick-start) or the [comparison with oth
 - [Names](#names)
 - [Type-Safe Events](#type-safe-events)
 - [Child Loggers + ALS Context](#child-loggers--als-context)
+- [User, Session and Device](#user-session-and-device)
 - [Consent Gate](#consent-gate)
 - [Circuit Breaker](#circuit-breaker)
 - [Examples](#examples)
@@ -765,6 +766,36 @@ await runWithContext({ traceId: 'trace-abc' }, async () => {
 A parent and its children share transports, providers, plugins, consent and `init()` state: `addTransport()` or `setConsent()` on one applies to all. Bindings and async context go into log entries, not into event properties.
 
 `runWithContext` needs `AsyncLocalStorage`: Node.js, Bun, edge runtimes, and Cloudflare Workers with the `nodejs_compat` compatibility flag. In browsers, React Native and Workers without the flag the callback runs but the context is not added to the logs. Child bindings work everywhere.
+
+## User, Session and Device
+
+emit-io does not guess who a log or event is about. In a browser or an app there is one person at a time, so say it once:
+
+```typescript
+emit.setUser({ id: user.id }) // tells the providers who it is
+emit.setContext({ userId: user.id, sessionId, deviceId }) // goes into every log, event, screen and error
+
+emit.reset() // on logout: forgets both
+```
+
+`setContext()` adds to the fields already there, `undefined` or `null` removes one, and what a call passes wins. In logs, so do the bindings of a child logger. On a server, where many people share one emitter, use the context of the request:
+
+```typescript
+runWithContext({ userId, sessionId, deviceId }, () => checkout()) // every log inside has them
+```
+
+There the fields go into the logs only. An event belongs to the `userId` of that context, and `PostHogProvider` takes the session in its [`sessionId` option](./packages/destinations#posthog).
+
+emit-io does not create these ids either. What we recommend:
+
+| Id | Where it comes from |
+|---|---|
+| `deviceId` in an app | A random id that the app saves is enough for analytics, and [is what Android recommends](https://developer.android.com/identity/user-data-ids). To know a device again after a reinstall, `getUniqueId()` of [react-native-device-info](https://github.com/react-native-device-info/react-native-device-info) |
+| `deviceId` in a browser | A random id in `localStorage`, created after the person accepts |
+| `sessionId` | The id of your analytics tool, or `createId()` when the app opens. Never the token of the login |
+| Fraud checks in a browser | [FingerprintJS](https://github.com/fingerprintjs/fingerprintjs), sent to your own server in login, sign-up and payment. Keep it out of `setContext()`, or it goes to every tool |
+
+The [skill for coding agents](./plugins/emit-io/skills/emit-io/references/people-and-privacy.md) has the code of each one, and the limits set by Apple and Google.
 
 ## Consent Gate
 

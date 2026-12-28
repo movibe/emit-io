@@ -83,6 +83,12 @@ An event belongs to the `userId` of the request context, or to what `distinctId(
 runWithContext({ userId: user.id }, () => emit.event('purchase', { total: 10 }))
 ```
 
+To connect the events of the server to the session in the browser, send `posthog.get_session_id()` in a header, put it in the same context, and tell the provider where it is:
+
+```typescript
+new PostHogProvider({ apiKey, sessionId: () => getContext()?.sessionId as string | undefined })
+```
+
 In a browser or app, pass your instance, which knows the current user:
 
 ```typescript

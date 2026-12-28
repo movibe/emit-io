@@ -23,6 +23,8 @@ Ask in your own words, for example:
 - "Send purchases to PostHog and errors to Sentry"
 - "Log how much each LLM call costs"
 - "Connect login, logout and the cookie banner"
+- "Put the user, the session and the device in every log"
+- "Add a browser fingerprint to our fraud checks"
 - "Find out why this checkout failed"
 - "Move our logs from Datadog to Grafana"
 

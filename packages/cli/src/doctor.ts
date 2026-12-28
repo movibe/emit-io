@@ -231,7 +231,10 @@ function findLoggers(sources: string[]): Set<string> {
       else if (isEmitIo) loggers.add(name)
     }
   }
-  for (const [name, parent] of children) if (loggers.has(parent)) loggers.add(name)
+  // A child may be found before its parent. The set also visits what is added on the way
+  for (const logger of loggers) {
+    for (const [name, parent] of children) if (parent === logger) loggers.add(name)
+  }
   return loggers
 }
 
