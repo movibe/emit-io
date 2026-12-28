@@ -71,6 +71,7 @@ export const emit = new EmitIoStrategy({
 })
 ```
 
+- `mask` looks at any depth, but only in logs. In events and errors, `redact` cleans only the paths of its list: here the first level and one below. Add a path such as `user.profile.email` for deeper ones, or keep events flat.
 - Do not list `name` alone: products have names too.
 - Fields are cleaned, sentences are not. Never write a person into a name or a message.
 - Log the internal id. It is still personal data, so keep a way to delete it from each tool.

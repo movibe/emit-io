@@ -10,7 +10,7 @@ export const GET = instrumentRoute(
   async () => Response.json([]),
   {
     logger: emit,
-    eventName: 'get-orders',
+    eventName: 'orders_listed',
   },
 )
 

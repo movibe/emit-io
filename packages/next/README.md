@@ -50,7 +50,7 @@ import { emit } from '../../../lib/emit'
 
 export const GET = instrumentRoute(
   async (req) => Response.json({ orders: [] }),
-  { logger: emit, eventName: 'get-orders' }
+  { logger: emit, eventName: 'orders_listed' }
 )
 ```
 
@@ -96,7 +96,7 @@ export const POST = instrumentRoute<{ id: string }>(
     const { id } = await ctx.params
     return Response.json({ id })
   },
-  { logger: emit, eventName: 'create-order' }
+  { logger: emit, eventName: 'order_created' }
 )
 ```
 

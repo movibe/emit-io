@@ -294,7 +294,7 @@ import { emit } from '../../../lib/emit'
 
 export const GET = instrumentRoute(
   async (req) => Response.json({ ok: true }),
-  { logger: emit, eventName: 'get-orders' }
+  { logger: emit, eventName: 'orders_listed' }
 )
 
 // instrumentation.ts — Next.js 15 and later: errors in pages, server actions and routes

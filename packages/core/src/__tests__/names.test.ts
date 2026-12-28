@@ -26,7 +26,10 @@ describe('names written by emit-io', () => {
   test('captureError logs feature_name and gives the providers what was passed', () => {
     const { emit, transport, provider } = createTestEmitter()
     const error = new Error('declined')
-    emit.captureError('Checkout', 'payment failed', true, error, { orderId: 'o_1' })
+    emit.captureError('Checkout', 'payment failed', true, error, {
+      orderId: 'o_1',
+      feature: 'other',
+    })
     expect(transport.entries).toMatchObject([
       {
         message: 'checkout_payment_failed',

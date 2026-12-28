@@ -390,7 +390,7 @@ export class EmitIoStrategy<
     // Always emit to transport (structural log) regardless of consent
     const message = toSnakeCase(`${feature}_${name}`)
     this.emitToTransports(
-      this.createEntry(LogLevelEnum.ERROR, message, { feature, ...extra, critical }, err),
+      this.createEntry(LogLevelEnum.ERROR, message, { ...extra, feature, critical }, err),
     )
     // Analytics error gate: only call providers if errors consent is granted
     if (this.state.consent.errors === false) return
