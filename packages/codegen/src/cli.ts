@@ -156,9 +156,12 @@ function reportPII(events: ParsedEvent[], options: Options): boolean {
 /** Returns false when `--strict-names` must stop the command. */
 function reportNames(events: ParsedEvent[], options: Options): boolean {
   // A leading $ marks the events that PostHog defines
-  const invalid = events.filter(({ name }) => toSnakeCase(name) !== name.replace(/^\$/, ''))
+  const format = /^\$?[a-z0-9]+(?:_[a-z0-9]+)*$/
+  const invalid = events.filter(({ name }) => !format.test(name))
   for (const { name } of invalid) {
-    console.error(`[NAME WARN] event '${name}' is not in snake_case, use '${toSnakeCase(name)}'`)
+    const expected = toSnakeCase(name)
+    const fix = format.test(expected) ? `'${expected}'` : "an English name such as 'user_logged'"
+    console.error(`[NAME WARN] event '${name}' is not in English snake_case, use ${fix}`)
   }
   return !options['strict-names'] || invalid.length === 0
 }

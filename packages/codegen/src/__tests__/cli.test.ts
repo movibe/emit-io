@@ -113,13 +113,19 @@ describe('event names', () => {
   test('a name in another format is reported, and fails with --strict-names', () => {
     edit('page_view:', 'Page-View:')
     const output = join(dir, 'tracker.ts')
-    const warning = "[NAME WARN] event 'Page-View' is not in snake_case, use 'page_view'"
+    const warning = "[NAME WARN] event 'Page-View' is not in English snake_case, use 'page_view'"
     expect(run(['generate', input, '--output', output, '--strict-names'])).toBe(1)
     expect(existsSync(output)).toBe(false)
     expect(run(['generate', input, '--output', output])).toBe(0)
     expect(run(['check', input])).toBe(0)
     expect(run(['check', input, '--strict-names'])).toBe(1)
     expect(stderr).toEqual([warning, warning, warning, warning])
+  })
+
+  test('a name in another alphabet is not English', () => {
+    edit('page_view:', 'оплата:')
+    expect(run(['check', input, '--strict-names'])).toBe(1)
+    expect(stderr[0]).toContain("use an English name such as 'user_logged'")
   })
 
   test('snake_case and the events of PostHog are fine', () => {

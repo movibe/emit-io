@@ -290,6 +290,9 @@ describe('doctor on names', () => {
         "const failed = msg === 'request-failed'",
         "log.event('app-open')",
         "other.info('Not ours')",
+        'const child = log.child({ a: 1 })',
+        "child.debug('Query done')",
+        "log.captureError('Auth', 'login_failed', false, error)",
       ].join('\n'),
     })
     expect(names(diagnose(dir))).toEqual([
@@ -298,9 +301,21 @@ describe('doctor on names', () => {
       // biome-ignore lint/suspicious/noTemplateCurlyInString: it is the name in the message
       'warn src/app.ts:7 the name `order ${id} created` changes with its values, so it cannot be counted or searched -> Use a fixed name such as user_logged, and pass the values as the second argument',
       "warn src/app.ts:8 the name 'usuário_logado' is not in English snake_case -> Use an English name such as 'user_logged'",
+      "warn src/app.ts:13 the name 'Query done' is not in English snake_case -> Use 'query_done'",
+      "warn src/app.ts:14 the name 'Auth' is not in English snake_case -> Use 'auth'",
       "warn src/app.ts:9 has 'request-failed', which emit-io renamed in version 5 -> Use 'request_failed'",
       "warn src/app.ts:10 has 'app-open', which emit-io renamed in version 5 -> Use 'app_open'",
     ])
+  })
+
+  test('no source is slow to scan', async () => {
+    await write({
+      'package.json': {},
+      'a.ts': `import 'emit-io-core'\nconst emit = new EmitIoStrategy()\nemit.info('${'\\'.repeat(50_001)}`,
+    })
+    const before = process.cpuUsage()
+    expect(names(diagnose(dir))).toEqual([])
+    expect(process.cpuUsage(before).user / 1000).toBeLessThan(1000)
   })
 
   test('lists ten and counts the rest', async () => {

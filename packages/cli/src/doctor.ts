@@ -196,8 +196,13 @@ function checkRemovedApi(dir: string): Check[] {
   return checks
 }
 
-const LOGGER = /\b(?:const|let|var)\s+(\w+)[^=\n]*=\s*new EmitIoStrategy\b/g
-const TEXT = String.raw`(['"\`])((?:\\.|(?!\1).)*)\1`
+const LOGGER = /\b(?:const|let|var)\s+(\w+)[^=\n]*=\s*(?:new EmitIoStrategy\b|(\w+)\.child\()/g
+const NAME = /^\$?[a-z0-9]+(?:_[a-z0-9]+)*$/
+/** A string literal, with its quote as group number `group` and its content as the next one */
+const literal = (group: number) => {
+  const quote = `\\${group}`
+  return String.raw`(['"\`])((?:\\.|(?!${quote})[^\\\n])*)${quote}`
+}
 
 function nameProblem(name: string): Pick<Check, 'message' | 'fix'> | undefined {
   if (name.includes('${')) {
@@ -206,39 +211,54 @@ function nameProblem(name: string): Pick<Check, 'message' | 'fix'> | undefined {
       fix: 'Use a fixed name such as user_logged, and pass the values as the second argument',
     }
   }
+  if (name === '' || NAME.test(name)) return undefined
   const expected = toSnakeCase(name)
-  // A leading $ marks the events that PostHog defines
-  if (expected === name.replace(/^\$/, '') && /^[\x20-\x7e]*$/.test(name)) return undefined
+  const isEnglish = /^[\x20-\x7e]+$/.test(name) && NAME.test(expected)
   return {
     message: `the name '${name}' is not in English snake_case`,
-    fix: /^[\x20-\x7e]+$/.test(name)
-      ? `Use '${expected}'`
-      : "Use an English name such as 'user_logged'",
+    fix: isEnglish ? `Use '${expected}'` : "Use an English name such as 'user_logged'",
   }
 }
 
-/** Names of logs and events that are written in the code, on the loggers the project creates. */
+/** Variables that hold an emitter the project creates, or a child of one */
+function findLoggers(sources: string[]): Set<string> {
+  const loggers = new Set<string>()
+  const children: Array<[name: string, parent: string]> = []
+  for (const source of sources) {
+    const isEmitIo = /['"]emit-io-/.test(source)
+    for (const [, name, parent] of source.matchAll(LOGGER)) {
+      if (parent) children.push([name, parent])
+      else if (isEmitIo) loggers.add(name)
+    }
+  }
+  for (const [name, parent] of children) if (loggers.has(parent)) loggers.add(name)
+  return loggers
+}
+
+/**
+ * Names of logs and events that are written in the code. Loggers are told apart by the name of their
+ * variable, so another library with the same name is also checked: these are only warnings.
+ */
 function checkNames(dir: string): Check[] {
   const sources = [...sourceFiles(dir)].map((path) => ({ path, text: readFileSync(path, 'utf8') }))
-  const loggers = new Set(
-    sources
-      .filter(({ text }) => /['"]emit-io-/.test(text))
-      .flatMap(({ text }) => [...text.matchAll(LOGGER)].map(([, name]) => name)),
-  )
+  const loggers = findLoggers(sources.map((source) => source.text))
   if (loggers.size === 0) return []
   const call = new RegExp(
-    String.raw`\b(?:${[...loggers].join('|')})\.(?:debug|info|warn|error|fatal|event)\(\s*${TEXT}`,
+    String.raw`\b(?:${[...loggers].join('|')})\.(?:(?:debug|info|warn|error|fatal|event)\(\s*${literal(1)}|(?:captureError|logFeature)\(\s*${literal(3)}\s*,\s*${literal(5)})`,
     'g',
   )
   const checks: Check[] = []
   for (const { path, text } of sources) {
     const at = (index: number) =>
       `${relative(dir, path)}:${text.slice(0, index).split('\n').length}`
-    for (const { index, 2: name } of text.matchAll(call)) {
-      // Renamed by emit-io: the loop below has the reason
-      const problem = `'${name}'`.match(RENAMED) ? undefined : nameProblem(name)
-      if (problem)
+    for (const { index, 2: name, 4: feature, 6: errorName } of text.matchAll(call)) {
+      for (const value of [name, feature, errorName]) {
+        // Renamed by emit-io: the loop below has the reason
+        if (value === undefined || `'${value}'`.match(RENAMED)) continue
+        const problem = nameProblem(value)
+        if (!problem) continue
         checks.push({ status: 'warn', ...problem, message: `${at(index)} ${problem.message}` })
+      }
     }
     for (const { index, 2: name } of text.matchAll(RENAMED)) {
       checks.push({
