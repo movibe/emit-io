@@ -96,6 +96,8 @@ Write the names of logs and events in English and in `snake_case`, the thing fir
 
 - `emit.error()` only writes a log. An issue in Sentry needs `emit.captureError()`.
 - On a server, an event belongs to the `userId` of the request context, not to `emit.setUser()`: use `runWithContext({ userId }, fn)`.
+- In a browser or an app, `emit.setUser()` alone does not put the person in the logs. Call `emit.setContext({ userId, sessionId, deviceId })` too, never on a server.
+- A browser fingerprint is only for fraud checks on your server. Never put it in `setContext()` or in an event.
 - Never put `AxiomTransport`, `DatadogTransport` or another transport with a key in a browser or an app. Send the logs to the server with `HTTPTransport`.
 - On Workers and serverless, call `emit.flush()` before the runtime stops: `ctx.waitUntil(emit.flush())`, or `after(() => emit.flush())` in Next.js 15.1 or later.
 - In Next.js pass `@sentry/nextjs` to `SentryProvider`, not `@sentry/node`, which does not compile in `instrumentation.ts`.
@@ -111,7 +113,7 @@ Read the file that fits the task before you write the code:
 
 | The task | Read |
 |---|---|
-| Login, logout, consent, GDPR or LGPD, names and other personal data | [references/people-and-privacy.md](references/people-and-privacy.md) |
+| Login, logout, session, device id, fingerprint and fraud, consent, GDPR or LGPD, names and other personal data | [references/people-and-privacy.md](references/people-and-privacy.md) |
 | First deploy, slow or failing tools, missing logs, too many logs | [references/production.md](references/production.md) |
 | Find out why something failed, with the logs | [references/investigate.md](references/investigate.md) |
 | Move from one tool to another | [references/change-tools.md](references/change-tools.md) |

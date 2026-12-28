@@ -114,7 +114,8 @@ Names of logs and events are in English `snake_case`, such as `user_logged`. The
 | `init()` | Initialize providers + flush pre-init buffer (once, for the logger and all its children) |
 | `flush()` | Flush providers and transports; resolves when all have settled, waiting at most 5 seconds for the providers; never rejects |
 | `close()` | `flush()`, then close every provider and transport; never rejects |
-| `reset()` | Reset user state on all providers |
+| `setContext(fields)` | Adds fields, such as `userId`, `sessionId` and `deviceId`, to every log, event, screen and error until `reset()`. For browsers and apps: on a server use `runWithContext()` |
+| `reset()` | Forget the fields of `setContext()`, and the user on all providers |
 
 A transport or provider that throws or rejects never affects your code or the other destinations: the failure is reported through `console.error`.
 

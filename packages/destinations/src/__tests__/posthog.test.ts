@@ -1,5 +1,5 @@
 import { createAI } from 'emit-io-ai'
-import { EmitIoStrategy, runWithContext } from 'emit-io-core'
+import { EmitIoStrategy, getContext, runWithContext } from 'emit-io-core'
 import type { PostHog } from 'posthog-js'
 import { describe, expect, test, vi } from 'vitest'
 import { type PostHogClient, PostHogProvider } from '../index.js'
@@ -8,7 +8,9 @@ import { type PostHogClient, PostHogProvider } from '../index.js'
 export const accepts = (client: PostHog) => new PostHogProvider({ client })
 
 describe('over HTTP', () => {
-  function setup(options: { distinctId?: () => string } = {}) {
+  function setup(
+    options: { distinctId?: () => string; sessionId?: () => string | undefined } = {},
+  ) {
     const batches: any[] = []
     const fetch = vi.fn(async (_url: string, init: RequestInit) => {
       batches.push(JSON.parse(init.body as string))
@@ -41,6 +43,15 @@ describe('over HTTP', () => {
       distinct_id: expect.any(String),
       $process_person_profile: false,
     })
+  })
+
+  test('events belong to the session of the browser, if there is one', async () => {
+    const { emit, sent } = setup({ sessionId: () => getContext()?.sessionId as string | undefined })
+    runWithContext({ sessionId: 's1' }, () => emit.event('purchase'))
+    emit.event('visit')
+    const [purchase, visit] = await sent()
+    expect(purchase.properties.$session_id).toBe('s1')
+    expect(visit.properties).not.toHaveProperty('$session_id')
   })
 
   test('setUser describes a person and does not affect other events', async () => {

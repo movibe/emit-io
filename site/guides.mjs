@@ -235,6 +235,11 @@ export const guides = [
             ['`emit.captureError()`', '`$exception` event', 'Issue'],
             ['`emit.setUser()`', 'Properties of the person', 'User of the next errors'],
             [
+              '`emit.setContext()`',
+              'Properties of the next events',
+              'Extra data of the next errors',
+            ],
+            [
               '`emit.info()`, `emit.error()`',
               'Nothing',
               'Nothing, unless you add `SentryTransport`',
@@ -273,6 +278,11 @@ export const guides = [
             ['`emit.event()`', 'Evento', 'Breadcrumb do próximo erro'],
             ['`emit.captureError()`', 'Evento `$exception`', 'Issue'],
             ['`emit.setUser()`', 'Propriedades da pessoa', 'Usuário dos próximos erros'],
+            [
+              '`emit.setContext()`',
+              'Propriedades dos próximos eventos',
+              'Dados extras dos próximos erros',
+            ],
             [
               '`emit.info()`, `emit.error()`',
               'Nada',
