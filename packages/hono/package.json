@@ -1,6 +1,6 @@
 {
   "name": "emit-io-hono",
-  "version": "5.1.0",
+  "version": "5.2.0",
   "description": "Hono middleware for emit-io — request id, child logger, timings",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -35,7 +35,7 @@
     "prepack": "bun run build:all"
   },
   "peerDependencies": {
-    "emit-io-core": "^5.1.0",
+    "emit-io-core": "^5.2.0",
     "hono": "^4.0.0 || ^5.0.0"
   },
   "devDependencies": {

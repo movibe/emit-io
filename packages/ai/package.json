@@ -1,6 +1,6 @@
 {
   "name": "emit-io-ai",
-  "version": "5.1.0",
+  "version": "5.2.0",
   "description": "AI observability for emit-io — tokens, cost, tools and latency of LLM calls, for the AI SDK, Anthropic and OpenAI",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -35,7 +35,7 @@
     "prepack": "bun run build:all"
   },
   "peerDependencies": {
-    "emit-io-core": "^5.1.0"
+    "emit-io-core": "^5.2.0"
   },
   "devDependencies": {
     "emit-io-core": "workspace:*",

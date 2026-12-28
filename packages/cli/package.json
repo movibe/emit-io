@@ -1,6 +1,6 @@
 {
   "name": "emit-io-cli",
-  "version": "5.1.0",
+  "version": "5.2.0",
   "description": "Command line for emit-io: check the setup of a project, read log files and verify audit trails",
   "type": "module",
   "bin": {
