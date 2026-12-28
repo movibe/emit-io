@@ -1,5 +1,12 @@
 # emit-io-otel
 
+## 5.0.0
+
+### Patch Changes
+
+- Updated dependencies [[`26a2685`](https://github.com/movibe/emit-io/commit/26a268581ac4e948b00c35d553f74d38fea409be)]:
+  - emit-io-core@5.0.0
+
 ## 4.0.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "emit-io-core",
-  "version": "4.0.1",
+  "version": "5.0.0",
   "description": "One type-safe API for logs, product events and errors in Node.js, Cloudflare Workers, the browser and React Native",
   "type": "module",
   "main": "./dist/index.cjs",
