@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util'
 import { verifyFiles } from './audit.js'
 import { diagnose } from './doctor.js'
 import { formatLine, parseSince, printLogs } from './logs.js'
+import { withoutText } from './text.js'
 
 const HELP = `
 emit-io: check the setup of a project, read log files and verify audit trails
@@ -27,6 +28,8 @@ LOGS
   -n, --lines <number>   Only the last ones
   -f, --follow           Keep printing what is written to the newest file
   --json                 Print the original lines
+  --no-text              Only names, numbers, short ids and codes. The rest is shown as [text]:
+                         start with this when an agent reads the logs
 
 AUDIT
   Checks records written through auditTrail() with a secret, which is read from the environment
@@ -49,6 +52,7 @@ function parse(args: string[]) {
         lines: { type: 'string', short: 'n' },
         follow: { type: 'boolean', short: 'f' },
         json: { type: 'boolean' },
+        'no-text': { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
       },
     })
@@ -132,7 +136,11 @@ export async function run(args: string[]): Promise<number> {
       await printLogs(rest.length > 0 ? rest : ['logs'], {
         ...parseFilters(values),
         follow: values.follow,
-        format: values.json ? (line) => line : (_line, entry) => formatLine(entry),
+        format: (line, original) => {
+          const entry = values['no-text'] ? withoutText(original) : original
+          if (!values.json) return formatLine(entry)
+          return values['no-text'] ? JSON.stringify(entry) : line
+        },
       })
       return 0
     }

@@ -31,6 +31,14 @@ node app.js | npx emit-io-cli logs -                  # the output of JSONTransp
 
 `--where` can be repeated. It looks in the context, with paths such as `audit.actor.id`, and in the fields of the line: `msg=request_failed`, `level=ERROR`, `error.name=TypeError`. The value has to be equal; use `--grep` for a part of it. Lines that are not log entries are left out.
 
+A log can hold text that somebody outside sent, also text written to give orders to an agent. `--no-text` prints only names, numbers, short ids and codes, and `[text]` in the place of the rest, such as messages of errors, paths, emails and stacks:
+
+```bash
+npx emit-io-cli logs --since 1h --level error --no-text
+```
+
+Let an agent start there and open the whole text of one request only when it needs to. The filters still look at the whole entry. This lowers the risk and does not remove it, because a short code can also come from outside. It is not a filter for personal data either: a first name or a phone number passes.
+
 ## audit verify
 
 ```bash
