@@ -174,7 +174,7 @@ describe('fetch for the Anthropic SDK', () => {
     reply = { status: 429, json: { type: 'error', error: { message: 'Too many requests' } } }
     await expect(anthropic.messages.create(params)).rejects.toThrow(Anthropic.RateLimitError)
     expect(transport.entries[0]).toMatchObject({
-      message: 'ai-failed',
+      message: 'ai_failed',
       context: { error: 'HTTP 429: Too many requests' },
     })
   })
@@ -425,9 +425,9 @@ describe('fetch by hand', () => {
     await reader?.read()
     await reader?.cancel()
     expect(log.entries.map((entry) => entry.message)).toEqual([
-      'request-start',
-      'ai-aborted',
-      'request-aborted',
+      'request_start',
+      'ai_aborted',
+      'request_aborted',
     ])
     expect(log.entries[2].context?.['ai.runs']).toBe(1)
   })

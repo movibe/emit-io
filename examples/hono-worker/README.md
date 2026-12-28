@@ -14,10 +14,10 @@ The Worker:
 
 ## Routes
 
-- `GET /` — minimal hello response, logs `hello-handler`.
-- `GET /api/data` — returns a static list, logs `fetching-data`.
+- `GET /` — minimal hello response, logs `hello_handler`.
+- `GET /api/data` — returns a static list, logs `fetching_data`.
 - `POST /api/event` — accepts JSON `{ name, ...properties }` and calls
-  `emit.event(name, body)` plus `emit.info('event-received')`.
+  `emit.event(name, body)` plus `emit.info('event_received')`.
 
 ## Run locally
 
@@ -39,7 +39,7 @@ curl http://localhost:8787/
 curl http://localhost:8787/api/data
 curl -X POST http://localhost:8787/api/event \
   -H 'content-type: application/json' \
-  -d '{"name":"checkout-started","cartId":"cart_123"}'
+  -d '{"name":"checkout_started","cartId":"cart_123"}'
 ```
 
 ## Configuration

@@ -26,8 +26,8 @@ const en = {
   demo: {
     legend: 'Send a call and see where it goes',
     calls: [
-      { id: 'log', name: 'Log', code: "emit.info('order created', { orderId: 'o_1' })" },
-      { id: 'warn', name: 'Warning', code: "emit.warn('payment slow', { ms: 2300 })" },
+      { id: 'log', name: 'Log', code: "emit.info('order_created', { orderId: 'o_1' })" },
+      { id: 'warn', name: 'Warning', code: "emit.warn('payment_slow', { ms: 2300 })" },
       {
         id: 'event',
         name: 'Product event',
@@ -163,7 +163,7 @@ const en = {
     heading: 'Start with the core',
     body: 'emit-io-core has no dependencies and needs Node 22 or later on the server. Add the other packages when you need them.',
     guide: 'Read the quick start',
-    migrate: 'Upgrade from version 3',
+    migrate: 'Upgrade from version 4',
   },
   footer: 'Open source under the MIT license.',
 }
@@ -331,7 +331,7 @@ const pt = {
     heading: 'Comece pelo core',
     body: 'O emit-io-core não tem dependências e pede Node 22 ou mais novo no servidor. Adicione os outros pacotes quando precisar.',
     guide: 'Ler o início rápido',
-    migrate: 'Atualizar da versão 3',
+    migrate: 'Atualizar da versão 4',
   },
   footer: 'Código aberto sob a licença MIT.',
 }

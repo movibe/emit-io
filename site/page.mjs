@@ -113,12 +113,12 @@ const context = {
 }
 const accepted = {
   level: 'INFO',
-  msg: 'request-complete',
+  msg: 'request_complete',
   context: { ...context, status: 201, durationMs: 92 },
 }
 const declined = {
   level: 'ERROR',
-  msg: 'request-failed',
+  msg: 'request_failed',
   context: { ...context, status: 402, durationMs: 87 },
   error: {
     message: 'Card declined',
@@ -145,7 +145,7 @@ const changed =
   '✗ 2026-12-26T10:43:54.969Z invoice.refund (aae8d5ab) was changed\n3 records in 1 chains, 1 problems'
 
 const terminal = `<span class="prompt">npx emit-io-cli logs --level error --where user.id=u_82</span>
-2026-12-26 10:44:16.304 ERROR request-failed requestId=3e818f0e method=POST path=/checkout user={ id: 'u_82', plan: 'pro' } status=402 durationMs=87 error=Card declined
+2026-12-26 10:44:16.304 ERROR request_failed requestId=3e818f0e method=POST path=/checkout user={ id: 'u_82', plan: 'pro' } status=402 durationMs=87 error=Card declined
 
 <span class="prompt">npx emit-io-cli doctor</span>
 ✓ Node.js 24.15.1
@@ -164,8 +164,8 @@ const kind = (name, label) =>
   `<span class="kind ${name}"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#k-${name}"/></svg>${label}</span>`
 
 const calls = [
-  ['log', "emit.info('order created', { orderId: 'o_1' })"],
-  ['warn', "emit.warn('payment slow', { ms: 2300 })"],
+  ['log', "emit.info('order_created', { orderId: 'o_1' })"],
+  ['warn', "emit.warn('payment_slow', { ms: 2300 })"],
   ['event', "emit.event('purchase', { orderId: 'o_1', total: 99 })"],
   ['error', "emit.captureError('checkout', 'payment', false, error)"],
 ]
@@ -175,18 +175,22 @@ const received = [
     'console',
     'Console',
     [
-      ['log', 'INFO', 'order created {"orderId":"o_1"}'],
-      ['warn', 'WARN', 'payment slow {"ms":2300}'],
-      ['error', 'ERROR', '[checkout] payment {"critical":false}\nError: Card declined'],
+      ['log', 'INFO', 'order_created {"orderId":"o_1"}'],
+      ['warn', 'WARN', 'payment_slow {"ms":2300}'],
+      [
+        'error',
+        'ERROR',
+        'checkout_payment {"feature":"checkout","critical":false}\nError: Card declined',
+      ],
     ],
   ],
   [
     'axiom',
     'Axiom',
     [
-      ['log', 'info', 'order created', 'context.orderId: o_1'],
-      ['warn', 'warn', 'payment slow', 'context.ms: 2300'],
-      ['error', 'error', '[checkout] payment', 'error.message: Card declined'],
+      ['log', 'info', 'order_created', 'context.orderId: o_1'],
+      ['warn', 'warn', 'payment_slow', 'context.ms: 2300'],
+      ['error', 'error', 'checkout_payment', 'error.message: Card declined'],
     ],
   ],
   [
@@ -288,7 +292,7 @@ const dashboards = (t, lang) => {
   })
   const today = 'timestamp >= now() - INTERVAL 1 DAY'
   const purchases = `FROM events WHERE event = 'purchase' AND ${today} GROUP BY`
-  const ai = "['api'] | where message == 'ai-complete' | summarize"
+  const ai = "['api'] | where message == 'ai_complete' | summarize"
   const views = [
     panel(
       'posthog',
@@ -305,7 +309,7 @@ const dashboards = (t, lang) => {
         t.funnel,
         '',
         bars('funnel'),
-        `SELECT event, count() FROM events WHERE event IN ('product-viewed', 'checkout-started', 'purchase') AND ${today} GROUP BY event`,
+        `SELECT event, count() FROM events WHERE event IN ('product_viewed', 'checkout_started', 'purchase') AND ${today} GROUP BY event`,
       ) +
       panel(
         'posthog',
@@ -354,7 +358,7 @@ const dashboards = (t, lang) => {
         t.p95,
         'p95',
         plot('p95', t.p95, ['p95']),
-        "['api'] | where message in ('request-complete', 'request-failed') and ['context.path'] == '/checkout' | summarize percentile(['context.durationMs'], 95) by bin_auto(_time)",
+        "['api'] | where message in ('request_complete', 'request_failed') and ['context.path'] == '/checkout' | summarize percentile(['context.durationMs'], 95) by bin_auto(_time)",
       ) +
       panel(
         'sentry',
@@ -616,7 +620,7 @@ ${mark}
 <h2>${t.start.heading}</h2>
 <p>${t.start.body}</p>
 <code>${install}</code>
-<p class="links"><a href="${repo}#quick-start">${t.start.guide}</a> <a href="${repo}/blob/main/docs/MIGRATION_v3_to_v4.md">${t.start.migrate}</a></p>
+<p class="links"><a href="${repo}#quick-start">${t.start.guide}</a> <a href="${repo}/blob/main/docs/MIGRATION_v4_to_v5.md">${t.start.migrate}</a></p>
 </div>
 <nav class="guides" aria-label="${labels[t.path ? 'pt' : 'en'].guides}">
 <h2>${labels[t.path ? 'pt' : 'en'].guides}</h2>

@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
+import { toSnakeCase } from 'emit-io-core'
 
 export type Check = { status: 'ok' | 'warn' | 'fail'; message: string; fix?: string }
 
@@ -47,6 +48,13 @@ const REMOVED: Array<[pattern: RegExp, replacement: string]> = [
   [/\.hasStrategy\(/, 'getProvider(name)'],
   [/\buseNavigationAnalytics\b/, 'useScreenTracking or useNavigationTracking'],
 ]
+
+/** Names emit-io wrote with hyphens up to version 4. Filters and tests that have them match nothing. */
+const RENAMED =
+  /(['"`])(app-(?:open|foreground|background)|request-(?:start|complete|failed|aborted)|route-(?:handled|failed)|ai-(?:complete|failed|aborted)|form-submit-(?:start|complete))\1/g
+
+/** How many names out of the format are listed one by one */
+const MAX_NAMES = 10
 
 const readJson = (path: string): Manifest | undefined => {
   try {
@@ -188,6 +196,65 @@ function checkRemovedApi(dir: string): Check[] {
   return checks
 }
 
+const LOGGER = /\b(?:const|let|var)\s+(\w+)[^=\n]*=\s*new EmitIoStrategy\b/g
+const TEXT = String.raw`(['"\`])((?:\\.|(?!\1).)*)\1`
+
+function nameProblem(name: string): Pick<Check, 'message' | 'fix'> | undefined {
+  if (name.includes('${')) {
+    return {
+      message: `the name \`${name}\` changes with its values, so it cannot be counted or searched`,
+      fix: 'Use a fixed name such as user_logged, and pass the values as the second argument',
+    }
+  }
+  const expected = toSnakeCase(name)
+  // A leading $ marks the events that PostHog defines
+  if (expected === name.replace(/^\$/, '') && /^[\x20-\x7e]*$/.test(name)) return undefined
+  return {
+    message: `the name '${name}' is not in English snake_case`,
+    fix: /^[\x20-\x7e]+$/.test(name)
+      ? `Use '${expected}'`
+      : "Use an English name such as 'user_logged'",
+  }
+}
+
+/** Names of logs and events that are written in the code, on the loggers the project creates. */
+function checkNames(dir: string): Check[] {
+  const sources = [...sourceFiles(dir)].map((path) => ({ path, text: readFileSync(path, 'utf8') }))
+  const loggers = new Set(
+    sources
+      .filter(({ text }) => /['"]emit-io-/.test(text))
+      .flatMap(({ text }) => [...text.matchAll(LOGGER)].map(([, name]) => name)),
+  )
+  if (loggers.size === 0) return []
+  const call = new RegExp(
+    String.raw`\b(?:${[...loggers].join('|')})\.(?:debug|info|warn|error|fatal|event)\(\s*${TEXT}`,
+    'g',
+  )
+  const checks: Check[] = []
+  for (const { path, text } of sources) {
+    const at = (index: number) =>
+      `${relative(dir, path)}:${text.slice(0, index).split('\n').length}`
+    for (const { index, 2: name } of text.matchAll(call)) {
+      // Renamed by emit-io: the loop below has the reason
+      const problem = `'${name}'`.match(RENAMED) ? undefined : nameProblem(name)
+      if (problem)
+        checks.push({ status: 'warn', ...problem, message: `${at(index)} ${problem.message}` })
+    }
+    for (const { index, 2: name } of text.matchAll(RENAMED)) {
+      checks.push({
+        status: 'warn',
+        message: `${at(index)} has '${name}', which emit-io renamed in version 5`,
+        fix: `Use '${toSnakeCase(name)}'`,
+      })
+    }
+  }
+  if (checks.length <= MAX_NAMES) return checks
+  return [
+    ...checks.slice(0, MAX_NAMES),
+    { status: 'warn', message: `${checks.length - MAX_NAMES} more names are not in the format` },
+  ]
+}
+
 /** Looks at the project in `dir` without running or changing anything. */
 export function diagnose(dir: string, nodeVersion = process.versions.node): Check[] {
   const root = resolve(dir)
@@ -222,5 +289,6 @@ export function diagnose(dir: string, nodeVersion = process.versions.node): Chec
     ...checkIntegrations(root, dependencies),
     ...checkWorkers(root),
     ...checkRemovedApi(root),
+    ...checkNames(root),
   ]
 }

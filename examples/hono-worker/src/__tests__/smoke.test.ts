@@ -67,7 +67,7 @@ describe('hono-worker smoke tests', () => {
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: 'test-event' }),
+        body: JSON.stringify({ name: 'test_event' }),
       },
       env,
       mockCtx as unknown as ExecutionContext,
@@ -75,7 +75,7 @@ describe('hono-worker smoke tests', () => {
     expect(res.status).toBe(200)
     const body = (await res.json()) as Record<string, unknown>
     expect(body.ok).toBe(true)
-    expect(body.name).toBe('test-event')
+    expect(body.name).toBe('test_event')
   })
 
   test('POST /api/event with invalid JSON returns 400', async () => {
@@ -99,7 +99,7 @@ describe('hono-worker smoke tests', () => {
     await app.request('/', {}, env, mockCtx as unknown as ExecutionContext)
     await Promise.all(mockCtx.waitUntil.mock.calls.map(([promise]) => promise))
     const shipped = vi.mocked(fetch).mock.calls.map(([, init]) => String(init?.body)).join()
-    expect(shipped).toContain('request-start')
-    expect(shipped).toContain('request-complete')
+    expect(shipped).toContain('request_start')
+    expect(shipped).toContain('request_complete')
   })
 })

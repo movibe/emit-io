@@ -98,7 +98,7 @@ describe('withLogger middleware', () => {
 
     await expect(wrapped(req)).rejects.toThrow('boom')
     expect(logger.error).toHaveBeenCalledWith(
-      'request-failed',
+      'request_failed',
       expect.objectContaining({
         method: 'GET',
         path: '/fail',

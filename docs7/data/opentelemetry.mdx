@@ -54,12 +54,12 @@ const emit = new EmitIoStrategy({
 })
 
 // Logs → OTel Logs API
-emit.info('order created', { orderId: 'x' })
-emit.error('payment failed', { code: 'card_declined' })
+emit.info('order_created', { orderId: 'x' })
+emit.error('payment_failed', { code: 'card_declined' })
 
 // Analytics events → OTel spans
 emit.event('purchase', { orderId: 'x', total: 99 })
-emit.captureError('Payments', 'charge_failed', true, new Error('declined'))
+emit.captureError('payments', 'charge_failed', true, new Error('declined'))
 
 // Before exiting: waits until the SDK has exported what it has buffered
 await emit.flush()

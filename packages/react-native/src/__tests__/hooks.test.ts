@@ -50,8 +50,8 @@ describe('hooks', () => {
   test('useTrackEvent fires event', () => {
     const client = createMockClient()
     const { result } = renderHook(() => useTrackEvent(), { wrapper: wrap(client) })
-    result.current('test-event', { x: 1 })
-    expect(client.event).toHaveBeenCalledWith('test-event', { x: 1 })
+    result.current('test_event', { x: 1 })
+    expect(client.event).toHaveBeenCalledWith('test_event', { x: 1 })
   })
 
   test('useEventTracking fires once on mount', () => {

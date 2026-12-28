@@ -54,7 +54,7 @@ export async function trackRequest<T extends Response>(
         res,
         ({ aborted, error }) => {
           if (error !== undefined) logFailure(error, res.status)
-          else if (aborted) logger.info('request-aborted', outcome())
+          else if (aborted) logger.info('request_aborted', outcome())
           else logger.info(options.completed, outcome(res.status))
         },
         { method },

@@ -48,10 +48,10 @@ describe('logger.set()', () => {
       request.logger.set({ step: 'pay' })
       request[finish](new Error('x'))
     }
-    const ends = transport.entries.filter((entry) => entry.message !== 'request-start')
+    const ends = transport.entries.filter((entry) => entry.message !== 'request_start')
     expect(ends.map((entry) => [entry.message, entry.context?.step])).toEqual([
-      ['request-failed', 'pay'],
-      ['request-aborted', 'pay'],
+      ['request_failed', 'pay'],
+      ['request_aborted', 'pay'],
     ])
   })
 
@@ -72,7 +72,7 @@ describe('logger.set()', () => {
     a.run(() => emit.set({ from: 'a' }))
     b.complete(200)
     a.complete(200)
-    const ends = transport.entries.filter((entry) => entry.message === 'request-complete')
+    const ends = transport.entries.filter((entry) => entry.message === 'request_complete')
     expect(ends.map((entry) => [entry.context?.requestId, entry.context?.from])).toEqual([
       ['b', undefined],
       ['a', 'a'],
@@ -109,14 +109,14 @@ describe('event streams', () => {
     const res = await response
     expect(res.status).toBe(201)
     expect(res.headers.get('x-request-id')).toBe('r')
-    expect(last()?.message).toBe('request-start')
+    expect(last()?.message).toBe('request_start')
     expect(waiting).toHaveLength(1)
 
     send?.enqueue(new TextEncoder().encode('data: 1\n\n'))
     send?.close()
     expect(await res.text()).toBe('data: 1\n\n')
     await waiting[0]
-    expect(last()).toMatchObject({ message: 'request-complete', context: { status: 201 } })
+    expect(last()).toMatchObject({ message: 'request_complete', context: { status: 201 } })
     expect(transport.flushCalls).toBe(1)
     expect(emit.set({})).toBe(false)
   })
@@ -135,7 +135,7 @@ describe('event streams', () => {
     await reader?.read()
     await reader?.cancel('gone')
     expect(cancelled).toBe('gone')
-    expect(last()?.message).toBe('request-aborted')
+    expect(last()?.message).toBe('request_aborted')
   })
 
   test('a stream that breaks fails the request', async () => {
@@ -146,7 +146,7 @@ describe('event streams', () => {
       }),
     )
     await expect((await response).text()).rejects.toThrow('boom')
-    expect(last()).toMatchObject({ message: 'request-failed', error: boom })
+    expect(last()).toMatchObject({ message: 'request_failed', error: boom })
   })
 
   test('other responses end at once, are not copied and do not flush', async () => {
@@ -155,7 +155,7 @@ describe('event streams', () => {
     const waitUntil = () => expect.unreachable()
     const handler = instrumentFetch((_r: Request, _c: unknown) => original, { logger: emit })
     expect(await handler(request, { waitUntil })).toBe(original)
-    expect(transport.entries.at(-1)?.message).toBe('request-complete')
+    expect(transport.entries.at(-1)?.message).toBe('request_complete')
     expect(transport.flushCalls).toBe(0)
   })
 })
@@ -226,7 +226,7 @@ test('HEAD ends an event stream at once and cancels it', async () => {
     { logger: emit },
   )
   const response = await handler(new Request('http://x/sse', { method: 'HEAD' }))
-  expect(transport.entries.map((e) => e.message)).toEqual(['request-start', 'request-complete'])
+  expect(transport.entries.map((e) => e.message)).toEqual(['request_start', 'request_complete'])
   expect(cancelled).toBe(true)
   expect(response.body).toBeNull()
   expect(response.headers.get('content-type')).toBe('text/event-stream')
@@ -252,14 +252,14 @@ test('what a stream reports while it is cancelled is part of the request', async
       emit.set({ tokens: 7 })
     })
   ).body?.cancel()
-  expect(last()).toMatchObject({ message: 'request-aborted', context: { tokens: 7 } })
+  expect(last()).toMatchObject({ message: 'request_aborted', context: { tokens: 7 } })
 
   transport.clear()
   const failing = await serve(() => Promise.reject(new Error('no')))
   await expect(failing.body?.cancel()).rejects.toThrow('no')
-  expect(last()?.message).toBe('request-aborted')
+  expect(last()?.message).toBe('request_aborted')
 
   transport.clear()
   void (await serve(() => new Promise(() => {}))).body?.cancel()
-  await vi.waitFor(() => expect(last()?.message).toBe('request-aborted'), 3000)
+  await vi.waitFor(() => expect(last()?.message).toBe('request_aborted'), 3000)
 })

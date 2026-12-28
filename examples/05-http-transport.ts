@@ -25,8 +25,8 @@ const emit = new EmitIoStrategy({
   ],
 })
 
-emit.info('Service ready', { version: '3.0.0' })
-emit.warn('High memory usage', { heapMb: 512 })
+emit.info('service_ready', { version: '3.0.0' })
+emit.warn('high_memory_usage', { heapMb: 512 })
 
 // Graceful shutdown — drain the HTTP batch before the process exits
 process.on('SIGTERM', async () => {

@@ -70,7 +70,7 @@ describe('loggerMiddleware for React Router', () => {
     const response = await app.get('/orders')
     expect(await response.text()).toBe('r1')
     expect(response.headers.get('x-request-id')).toBe('r1')
-    expect(app.messages()).toEqual(['request-start', 'from context', 'work', 'request-complete'])
+    expect(app.messages()).toEqual(['request_start', 'from context', 'work', 'request_complete'])
     expect(app.entry('work').context).toMatchObject({ requestId: 'r1', path: '/orders' })
   })
 
@@ -94,8 +94,8 @@ describe('loggerMiddleware for React Router', () => {
     const response = await get(path)
     expect(response.status).toBe(500)
     expect(response.headers.get('x-request-id')).toBe('r1')
-    expect(messages()).toEqual(['request-start', 'request-failed'])
-    expect(entry('request-failed').error).toMatchObject({ message: 'page boom' })
+    expect(messages()).toEqual(['request_start', 'request_failed'])
+    expect(entry('request_failed').error).toMatchObject({ message: 'page boom' })
     expect(onError).toHaveBeenCalledTimes(1)
   })
 
@@ -110,15 +110,15 @@ describe('loggerMiddleware for React Router', () => {
       },
     })
     expect((await get('/thrown')).status).toBe(status)
-    expect(messages()).toEqual(['request-start', 'request-complete'])
-    expect(entry('request-complete').context).toMatchObject({ status })
+    expect(messages()).toEqual(['request_start', 'request_complete'])
+    expect(entry('request_complete').context).toMatchObject({ status })
   })
 
   it('ends an event stream when its body ends', async () => {
     const { get, messages } = createApp({ stream: () => eventStream(['1', '2']) })
     const response = await get('/stream')
-    expect(messages()).toEqual(['request-start'])
+    expect(messages()).toEqual(['request_start'])
     await response.text()
-    expect(messages()).toEqual(['request-start', 'request-complete'])
+    expect(messages()).toEqual(['request_start', 'request_complete'])
   })
 })

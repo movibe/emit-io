@@ -28,20 +28,20 @@ const emit = new EmitIoStrategy({
 emit.debug('query', { sql: 'SELECT 1' })
 emit.info('started', { port: 3000 })
 emit.warn('retrying', { attempt: 2 })
-emit.error('db down', { host: 'pg-primary' })
-emit.fatal('out of memory')
+emit.error('db_down', { host: 'pg-primary' })
+emit.fatal('out_of_memory')
 
 // Pass an Error as `err` to report its stack (warn, error and fatal)
-emit.error('query failed', { err: new Error('timeout'), table: 'users' })
+emit.error('query_failed', { err: new Error('timeout'), table: 'users' })
 
 // Analytics error (calls providers + writes to transports)
-emit.captureError('Payments', 'charge_failed', true, new Error('declined'), { orderId: 'x' })
+emit.captureError('payments', 'charge_failed', true, new Error('declined'), { orderId: 'x' })
 
 // Analytics event
 emit.event('purchase', { total: 99 })
 
 // Feature info (transports, subject to the analytics consent)
-emit.logFeature('Auth', 'login_success', { method: 'oauth' })
+emit.logFeature('auth', 'user_logged', { method: 'oauth' })
 ```
 
 ## Fetch handlers
@@ -56,7 +56,7 @@ const emit = new EmitIoStrategy({ transports: [new ConsoleTransport()] })
 export default {
   fetch: instrumentFetch(
     async (request: Request) => {
-      emit.info('handling')  // context: { requestId, method, path }
+      emit.info('request_received')  // context: { requestId, method, path }
       return new Response('ok')
     },
     { logger: emit },

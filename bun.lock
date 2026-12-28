@@ -38,7 +38,7 @@
     },
     "examples/react-native-expo": {
       "name": "logger-rn-example",
-      "version": "1.0.2",
+      "version": "1.0.4",
       "dependencies": {
         "@openpanel/react-native": "^1.5.0",
         "emit-io-core": "workspace:*",
@@ -64,7 +64,7 @@
     },
     "packages/ai": {
       "name": "emit-io-ai",
-      "version": "3.0.0",
+      "version": "4.0.1",
       "devDependencies": {
         "@ai-sdk/provider": "^4.0.43",
         "@anthropic-ai/sdk": "^1.25.0",
@@ -76,12 +76,12 @@
         "zod": "^4.1.8",
       },
       "peerDependencies": {
-        "emit-io-core": "^2.0.0",
+        "emit-io-core": "^4.0.1",
       },
     },
     "packages/cli": {
       "name": "emit-io-cli",
-      "version": "3.0.0",
+      "version": "4.0.1",
       "bin": {
         "emit-io": "./dist/index.js",
         "emit-io-cli": "./dist/index.js",
@@ -94,7 +94,7 @@
     },
     "packages/codegen": {
       "name": "emit-io-codegen",
-      "version": "3.0.0",
+      "version": "4.0.1",
       "bin": {
         "emit-io-codegen": "./dist/index.js",
       },
@@ -104,12 +104,13 @@
       "devDependencies": {
         "@types/js-yaml": "^4.0.9",
         "@types/node": "^22.0.0",
+        "emit-io-core": "workspace:*",
         "typescript": "^7.1.2",
       },
     },
     "packages/core": {
       "name": "emit-io-core",
-      "version": "2.0.0",
+      "version": "4.0.1",
       "devDependencies": {
         "@types/node": "^22.0.0",
         "@typescript-eslint/eslint-plugin": "^7.0.1",
@@ -123,7 +124,7 @@
     },
     "packages/destinations": {
       "name": "emit-io-destinations",
-      "version": "3.0.0",
+      "version": "4.0.1",
       "devDependencies": {
         "@openpanel/react-native": "^1.5.0",
         "@openpanel/web": "^1.5.0",
@@ -135,12 +136,12 @@
         "typescript": "^7.1.2",
       },
       "peerDependencies": {
-        "emit-io-core": "^2.0.0",
+        "emit-io-core": "^4.0.1",
       },
     },
     "packages/express": {
       "name": "emit-io-express",
-      "version": "3.0.0",
+      "version": "4.0.1",
       "devDependencies": {
         "@types/express": "^5.0.0",
         "@types/node": "^22.0.0",
@@ -149,13 +150,13 @@
         "typescript": "^7.1.2",
       },
       "peerDependencies": {
-        "emit-io-core": "^2.0.0",
+        "emit-io-core": "^4.0.1",
         "express": "^4.0.0 || ^5.0.0",
       },
     },
     "packages/fastify": {
       "name": "emit-io-fastify",
-      "version": "3.0.0",
+      "version": "4.0.1",
       "dependencies": {
         "fastify-plugin": "^5.0.0",
       },
@@ -166,13 +167,13 @@
         "typescript": "^7.1.2",
       },
       "peerDependencies": {
-        "emit-io-core": "^2.0.0",
+        "emit-io-core": "^4.0.1",
         "fastify": "^4.0.0 || ^5.0.0",
       },
     },
     "packages/hono": {
       "name": "emit-io-hono",
-      "version": "3.0.0",
+      "version": "4.0.1",
       "devDependencies": {
         "@types/node": "^22.0.0",
         "emit-io-core": "workspace:*",
@@ -180,13 +181,13 @@
         "typescript": "^7.1.2",
       },
       "peerDependencies": {
-        "emit-io-core": "^2.0.0",
+        "emit-io-core": "^4.0.1",
         "hono": "^4.0.0 || ^5.0.0",
       },
     },
     "packages/nestjs": {
       "name": "emit-io-nestjs",
-      "version": "3.0.0",
+      "version": "4.0.1",
       "devDependencies": {
         "@nestjs/common": "^12.0.0",
         "@nestjs/core": "^12.0.0",
@@ -201,13 +202,13 @@
       "peerDependencies": {
         "@nestjs/common": "^11.0.0 || ^12.0.0",
         "@nestjs/core": "^11.0.0 || ^12.0.0",
-        "emit-io-core": "^2.0.0",
+        "emit-io-core": "^4.0.1",
         "rxjs": "^7.0.0",
       },
     },
     "packages/next": {
       "name": "emit-io-next",
-      "version": "3.0.0",
+      "version": "4.0.1",
       "devDependencies": {
         "@types/node": "^22.0.0",
         "emit-io-core": "workspace:*",
@@ -215,13 +216,13 @@
         "typescript": "^7.1.2",
       },
       "peerDependencies": {
-        "emit-io-core": "^2.0.0",
+        "emit-io-core": "^4.0.1",
         "next": "^14.0.0 || ^15.0.0 || ^16.0.0",
       },
     },
     "packages/otel": {
       "name": "emit-io-otel",
-      "version": "3.0.0",
+      "version": "4.0.1",
       "devDependencies": {
         "@opentelemetry/api": "^1.9.0",
         "@opentelemetry/api-logs": "^0.50.0",
@@ -232,12 +233,12 @@
       "peerDependencies": {
         "@opentelemetry/api": "^1.7.0",
         "@opentelemetry/api-logs": ">=0.50.0 <1.0.0",
-        "emit-io-core": "^2.0.0",
+        "emit-io-core": "^4.0.1",
       },
     },
     "packages/react": {
       "name": "emit-io-react",
-      "version": "3.0.0",
+      "version": "4.0.1",
       "devDependencies": {
         "@types/react": "^18.2.0",
         "@types/react-dom": "^18.2.0",
@@ -247,14 +248,14 @@
         "typescript": "^7.1.2",
       },
       "peerDependencies": {
-        "emit-io-core": "^2.0.0",
+        "emit-io-core": "^4.0.1",
         "react": "^18.0.0 || ^19.0.0",
         "react-dom": "^18.0.0 || ^19.0.0",
       },
     },
     "packages/react-native": {
       "name": "emit-io-react-native",
-      "version": "3.0.0",
+      "version": "4.0.1",
       "devDependencies": {
         "@react-navigation/native": "^6.0.0",
         "@testing-library/react": "^16.0.0",
@@ -267,7 +268,7 @@
       },
       "peerDependencies": {
         "@react-navigation/native": ">=6.0.0",
-        "emit-io-core": "^2.0.0",
+        "emit-io-core": "^4.0.1",
         "expo-router": ">=2.0.0",
         "react": "^18.0.0 || ^19.0.0",
         "react-native": ">=0.72.0",
@@ -279,7 +280,7 @@
     },
     "packages/web": {
       "name": "emit-io-web",
-      "version": "3.0.0",
+      "version": "4.0.1",
       "devDependencies": {
         "@tanstack/react-start": "^1.170.3",
         "@types/node": "^22.0.0",
@@ -293,7 +294,7 @@
       "peerDependencies": {
         "@tanstack/react-start": "^1.0.0",
         "elysia": "^1.4.0",
-        "emit-io-core": "^2.0.0",
+        "emit-io-core": "^4.0.1",
         "h3": "^1.15.0 || ^2.0.0",
         "react-router": "^7.9.0 || ^8.0.0",
       },

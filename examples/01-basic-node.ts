@@ -8,14 +8,14 @@ const emit = new EmitIoStrategy({
   ],
 })
 
-emit.debug('Starting up', { env: process.env.NODE_ENV })
-emit.info('Server started', { port: 3000 })
-emit.warn('Connection retry', { attempts: 3 })
-emit.error('Database error', { query: 'SELECT *', ms: 5000 })
-emit.fatal('Out of memory')
+emit.debug('process_started', { env: process.env.NODE_ENV })
+emit.info('server_started', { port: 3000 })
+emit.warn('connection_retry', { attempts: 3 })
+emit.error('database_error', { query: 'SELECT *', ms: 5000 })
+emit.fatal('out_of_memory')
 
 // Pass an Error as `err` to report its stack (warn, error and fatal)
-emit.error('Query failed', { err: new Error('timeout'), table: 'users' })
+emit.error('query_failed', { err: new Error('timeout'), table: 'users' })
 
 // Flush transports and close gracefully
 await emit.close()

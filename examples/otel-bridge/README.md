@@ -72,13 +72,13 @@ docker run --rm -p 4318:4318 \
 On stdout (via `ConsoleTransport`):
 
 ```
-2026-01-01T12:00:00.000Z INFO service starting {"pid":12345}
-2026-01-01T12:00:00.007Z INFO order received {"orderId":"ord-001","total":49.9}
+2026-01-01T12:00:00.000Z INFO service_starting {"pid":12345}
+2026-01-01T12:00:00.007Z INFO order_received {"orderId":"ord-001","total":49.9}
 ... (5 orders) ...
-2026-01-01T12:00:00.271Z ERROR [Payments] charge_timeout {"orderId":"ord-005","provider":"stripe","critical":true}
+2026-01-01T12:00:00.271Z ERROR payments_charge_timeout {"feature":"payments","orderId":"ord-005","provider":"stripe","critical":true}
   Error: downstream payment provider timed out
     at main (...)
-2026-01-01T12:00:00.271Z INFO service finished simulation {"events":5,"errors":1}
+2026-01-01T12:00:00.271Z INFO simulation_finished {"events":5,"errors":1}
 ```
 
 In your OTel backend:

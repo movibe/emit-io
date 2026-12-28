@@ -10,7 +10,7 @@ type AnyStrategy = EmitIoStrategy<any, any>
  *
  * Usage:
  *   const myAction = withAnalytics(originalAction, {
- *     eventName: 'submit-contact-form',
+ *     eventName: 'submit_contact_form',
  *     logger: myLogger,
  *     extractProps: (formData) => ({ email: formData.get('email') }),
  *   })

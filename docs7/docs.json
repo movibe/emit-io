@@ -27,6 +27,7 @@
       {
         "group": "Concepts",
         "pages": [
+          "concepts/names",
           "concepts/typed-events",
           "concepts/request-entries",
           "concepts/context",
@@ -66,6 +67,7 @@
           "reference/cli",
           "reference/examples",
           "reference/benchmarks",
+          "reference/migrate-to-v5",
           "reference/migrate-to-v4"
         ]
       }

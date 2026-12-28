@@ -43,7 +43,7 @@
 npm install emit-io-core
 ```
 
-New here? Start with the [quick start](#quick-start) or the [comparison with other libraries](#why-emit-io). Coming from version 3? Read the [migration guide](./docs/MIGRATION_v3_to_v4.md).
+New here? Start with the [quick start](#quick-start) or the [comparison with other libraries](#why-emit-io). Coming from version 4? Read the [migration guide](./docs/MIGRATION_v4_to_v5.md).
 
 ---
 
@@ -70,6 +70,7 @@ New here? Start with the [quick start](#quick-start) or the [comparison with oth
 - [Plugins](#plugins)
 - [Codegen](#codegen)
 - [OpenTelemetry](#opentelemetry)
+- [Names](#names)
 - [Type-Safe Events](#type-safe-events)
 - [Child Loggers + ALS Context](#child-loggers--als-context)
 - [Consent Gate](#consent-gate)
@@ -118,17 +119,17 @@ const emit = new EmitIoStrategy({
   consent: { analytics: true, errors: true },
 })
 
-emit.info('Server started', { port: 3000 })
-emit.warn('Slow query', { ms: 1200 })
-emit.error('Query failed', { err: new Error('timeout'), table: 'users' })  // stack is reported
-emit.captureError('Auth', 'login_failed', false, new Error('bad token'))
+emit.info('server_started', { port: 3000 })
+emit.warn('slow_query', { ms: 1200 })
+emit.error('query_failed', { err: new Error('timeout'), table: 'users' })  // stack is reported
+emit.captureError('auth', 'login_failed', false, new Error('bad token'))
 
 const reqLog = emit.child({ requestId: 'abc-123' })
-reqLog.info('handling request')
+reqLog.info('request_received')
 
 import { runWithContext } from 'emit-io-core'
 await runWithContext({ traceId: 'tx' }, async () => {
-  reqLog.info('inside trace')  // context auto-merged
+  reqLog.info('order_requested')  // context auto-merged
 })
 ```
 
@@ -227,20 +228,20 @@ const emit = new EmitIoStrategy({
 emit.debug('query', { sql: 'SELECT 1' })
 emit.info('started', { port: 3000 })
 emit.warn('retrying', { attempt: 2 })
-emit.error('db down', { host: 'pg-primary' })
-emit.fatal('out of memory')
+emit.error('db_down', { host: 'pg-primary' })
+emit.fatal('out_of_memory')
 
 // Pass an Error as `err` to report its stack (warn, error and fatal)
-emit.error('query failed', { err: new Error('timeout'), table: 'users' })
+emit.error('query_failed', { err: new Error('timeout'), table: 'users' })
 
 // Analytics error (calls providers + writes to transports)
-emit.captureError('Payments', 'charge_failed', true, new Error('declined'), { orderId: 'x' })
+emit.captureError('payments', 'charge_failed', true, new Error('declined'), { orderId: 'x' })
 
 // Analytics event
 emit.event('purchase', { total: 99 })
 
 // Feature info (transports, subject to the analytics consent)
-emit.logFeature('Auth', 'login_success', { method: 'oauth' })
+emit.logFeature('auth', 'user_logged', { method: 'oauth' })
 ```
 
 ### React
@@ -266,7 +267,7 @@ export function App() {
 function ProductPage() {
   usePageTracking('/products')
   const { event } = useAnalytics()
-  return <button onClick={() => event('add-to-cart', { id: '1' })}>Add</button>
+  return <button onClick={() => event('add_to_cart', { id: '1' })}>Add</button>
 }
 ```
 
@@ -367,7 +368,7 @@ const app = express()
 
 app.use(loggerMiddleware({ logger: emit }))  // first, before body parsers
 app.get('/orders', (req, res) => {
-  req.log_.info('listing orders')  // context: { requestId, method, path }
+  req.log_.info('orders_listed')  // context: { requestId, method, path }
   res.json([])
 })
 app.use(errorMiddleware({ logger: emit }))   // after the routes
@@ -412,7 +413,7 @@ const emit = new EmitIoStrategy({ transports: [new ConsoleTransport()] })
 export default {
   fetch: instrumentFetch(
     async (request: Request) => {
-      emit.info('handling')  // context: { requestId, method, path }
+      emit.info('request_received')  // context: { requestId, method, path }
       return new Response('ok')
     },
     { logger: emit },
@@ -439,7 +440,7 @@ registerTelemetry(ai.telemetry)               // AI SDK 7: every call, no model 
 const anthropic = new Anthropic({ fetch: ai.fetch })  // or the Anthropic and OpenAI SDKs
 ```
 
-Each operation is one `ai-complete`, `ai-failed` or `ai-aborted` entry, and `request-complete` gets the totals of the request. The cost needs the price of your model in `prices`. Prompts and answers are not logged unless you ask for it, but the message of an API or tool error is, and it can quote the prompt. See the [package README](./packages/ai/README.md).
+Each operation is one `ai_complete`, `ai_failed` or `ai_aborted` entry, and `request_complete` gets the totals of the request. The cost needs the price of your model in `prices`. Prompts and answers are not logged unless you ask for it, but the message of an API or tool error is, and it can quote the prompt. See the [package README](./packages/ai/README.md).
 
 For [Fastify](./packages/fastify/README.md) and [Hono](./packages/hono/README.md), see the package READMEs.
 
@@ -488,7 +489,7 @@ throw createError({
 ```json
 {
   "level": "ERROR",
-  "msg": "request-failed",
+  "msg": "request_failed",
   "context": {
     "requestId": "3e818f0e",
     "method": "POST",
@@ -507,7 +508,7 @@ throw createError({
 }
 ```
 
-It works inside every framework adapter and `instrumentFetch`. A request without a failure ends with `request-complete`.
+It works inside every framework adapter and `instrumentFetch`. A request without a failure ends with `request_complete`.
 
 ## Transports
 
@@ -697,15 +698,15 @@ const emit = new EmitIoStrategy({
 })
 
 // These go to both ConsoleTransport and OTelTransport (as LogRecords)
-emit.info('request processed', { status: 200 })
-emit.error('db timeout', { host: 'pg-1' })
+emit.info('request_processed', { status: 200 })
+emit.error('db_timeout', { host: 'pg-1' })
 
 // These go only to OTelProvider (as spans)
 emit.event('purchase', { total: 99 })
 emit.logScreen('/checkout')
 
 // This goes to both: a span with status ERROR and an ERROR log
-emit.captureError('Payments', 'charge', true, new Error('declined'))
+emit.captureError('payments', 'charge', true, new Error('declined'))
 ```
 
 Start the OTel SDK before creating the emitter; both use the globally registered providers.
@@ -715,13 +716,30 @@ Start the OTel SDK before creating the emitter; both use the globally registered
 | `OTelTransport` | Each log call → `otelLogger.emit()` (LogRecord) | Grafana Loki, Elastic, any OTLP log backend |
 | `OTelProvider` | Each event/screen/error → `tracer.startSpan()` (Span), or a log-based event with `signal: 'logs'` | Grafana Tempo, Jaeger, Honeycomb |
 
+## Names
+
+Logs and events use the same format: `snake_case`, in English, with the thing first and then what happened to it.
+
+```typescript
+emit.info('user_logged', { userId: user.id })
+emit.warn('payment_delayed', { ms: 2300 })
+emit.event('order_created', { orderId: order.id, total: 99 })
+emit.captureError('checkout', 'payment_failed', true, error)  // logged as checkout_payment_failed
+```
+
+Every name emit-io writes has this format, such as `request_complete` and `app_open`. It works unchanged in PostHog, Google Analytics, SQL and log searches, and gives people and AI agents one spelling to look for.
+
+- Keep names fixed. Put values in the second argument: `emit.info('order_created', { orderId })`, not `` emit.info(`order ${orderId} created`) ``.
+- emit-io sends your names as you write them, so existing events keep their history. `npx emit-io-cli doctor` lists the ones in another format, and `emit-io-codegen` warns about them in a schema (`--strict-names` makes it fail).
+- `toSnakeCase()` of `emit-io-core` converts a name that comes from somewhere else.
+
 ## Type-Safe Events
 
 ```typescript
 declare module 'emit-io-core' {
   interface EventRegistry {
-    'purchase': { orderId: string; total: number }
-    'page-view': { path: string }
+    purchase: { orderId: string; total: number }
+    page_view: { path: string }
   }
 }
 
@@ -736,7 +754,7 @@ import { runWithContext } from 'emit-io-core'
 
 // Child logger — adds bindings to its log entries, shares everything else with its parent
 const reqLog = emit.child({ requestId: 'abc-123', userId: 'u-1' })
-reqLog.info('request received')  // context: { requestId, userId }
+reqLog.info('request_received')  // context: { requestId, userId }
 
 // AsyncLocalStorage — auto-merges into every log call in scope
 await runWithContext({ traceId: 'trace-abc' }, async () => {
@@ -816,16 +834,18 @@ See [`emit-io-cli`](./packages/cli).
 
 ## Migration
 
+**To version 5:** [docs/MIGRATION_v4_to_v5.md](./docs/MIGRATION_v4_to_v5.md). The names that emit-io writes are now in `snake_case`, such as `request_complete`.
+
 **To version 4:** [docs/MIGRATION_v3_to_v4.md](./docs/MIGRATION_v3_to_v4.md). The API kept from version 1 is gone, and `npx emit-io-cli doctor` finds its uses.
 
 **From version 2 to 3:** [docs/MIGRATION_v2_to_v3.md](./docs/MIGRATION_v2_to_v3.md). Key changes:
 
 ```diff
-- emit.error('Auth', 'login_failed', true, err)
-+ emit.captureError('Auth', 'login_failed', true, err)
+- emit.error('auth', 'login_failed', true, err)
++ emit.captureError('auth', 'login_failed', true, err)
 
-- emit.info('Auth', 'login_success', { method: 'oauth' })
-+ emit.logFeature('Auth', 'login_success', { method: 'oauth' })
+- emit.info('auth', 'user_logged', { method: 'oauth' })
++ emit.logFeature('auth', 'user_logged', { method: 'oauth' })
 
 - declare global { interface EVENT_TAGS { ... } }
 + declare module 'emit-io-core' { interface EventRegistry { ... } }
@@ -855,6 +875,7 @@ For Codex, Cursor and others:
 npx skills add movibe/emit-io
 ```
 
+The skill covers the setup, names, login and consent, production, investigating a failure and moving to another tool.
 Agents can also read [llms.txt](https://movibe.github.io/emit-io/llms.txt), or [all the documentation in one file](https://movibe.github.io/emit-io/llms-full.txt).
 
 ## Contributing

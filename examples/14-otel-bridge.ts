@@ -13,14 +13,14 @@ const emit = new EmitIoStrategy({
 // active span, instead of creating a span for each one.
 
 // Analytics event -> OTel span named "analytics.checkout-started"
-emit.event('checkout-started', { sku: 'item-abc', amount: 99 })
+emit.event('checkout_started', { sku: 'item-abc', amount: 99 })
 
 // captureError -> OTel span with status ERROR and the exception + log with severity ERROR
-emit.captureError('Payment', 'charge-failed', true, new Error('card declined'))
+emit.captureError('payment', 'charge_failed', true, new Error('card declined'))
 
 // Log-level calls -> OTel log records with matching severity
-emit.info('Order processed', { orderId: 'ord-1' })
-emit.error('DB timeout', { table: 'orders', ms: 5000 })
+emit.info('order_processed', { orderId: 'ord-1' })
+emit.error('db_timeout', { table: 'orders', ms: 5000 })
 
 // Before exiting: waits until the SDK has exported what it has buffered
 await emit.flush()

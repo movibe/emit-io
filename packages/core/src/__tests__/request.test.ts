@@ -22,8 +22,8 @@ describe('startRequest', () => {
     const base = { requestId: 'req-1', method: 'GET', path: '/a' }
     expect(req).toMatchObject({ requestId: 'req-1', path: '/a' })
     expect(transport.entries.map((e) => [e.message, e.context])).toEqual([
-      ['request-start', base],
-      ['request-complete', { ...base, status: 201, durationMs: 12 }],
+      ['request_start', base],
+      ['request_complete', { ...base, status: 201, durationMs: 12 }],
     ])
   })
 
@@ -33,7 +33,7 @@ describe('startRequest', () => {
     startRequest(emit, { method: 'GET', url: '/a', requestId: 'r', autoLog: false }).fail(err, 502)
 
     expect(transport.entries).toHaveLength(1)
-    expect(transport.entries[0]).toMatchObject({ message: 'request-failed', error: err })
+    expect(transport.entries[0]).toMatchObject({ message: 'request_failed', error: err })
     expect(transport.entries[0].context).toEqual({
       requestId: 'r',
       method: 'GET',
@@ -135,9 +135,9 @@ describe('instrumentFetch', () => {
     expect(await res.text()).toBe('hi1')
     expect(res.headers.get('x-request-id')).toBe('r1')
     expect(transport.entries.map((e) => e.message)).toEqual([
-      'request-start',
+      'request_start',
       'inside',
-      'request-complete',
+      'request_complete',
     ])
     expect(transport.entries[1].context).toMatchObject({ requestId: 'r1', path: '/p' })
     expect(transport.entries[2].context).toMatchObject({ status: 202 })

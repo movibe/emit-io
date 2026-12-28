@@ -41,7 +41,7 @@ describe('startRun', () => {
     run.end()
     run.fail(new Error('late'))
     run.abort()
-    expect(transport.entries.map((entry) => entry.message)).toEqual(['ai-complete'])
+    expect(transport.entries.map((entry) => entry.message)).toEqual(['ai_complete'])
   })
 
   test('an error in onRun does not reach the AI call', () => {
@@ -85,11 +85,11 @@ describe('the context of a run', () => {
     )
     a.complete(200)
     b.complete(200)
-    const [first, second] = transport.entries.filter((e) => e.message === 'ai-complete')
+    const [first, second] = transport.entries.filter((e) => e.message === 'ai_complete')
     expect(first.context).toMatchObject({ requestId: 'a' })
     expect(first.context).not.toHaveProperty('onlyInB')
     expect(second.context).not.toHaveProperty('requestId')
-    const ends = transport.entries.filter((e) => e.message === 'request-complete')
+    const ends = transport.entries.filter((e) => e.message === 'request_complete')
     expect(ends.map((e) => e.context?.['ai.runs'])).toEqual([1, undefined])
   })
 })

@@ -7,6 +7,7 @@
   "excludeFiles": ["CHANGELOG.md", "CLAUDE.md", "AGENTS.md", "CONTRIBUTING.md", "MIGRATION_v2_to_v3.md"],
   "rules": [
     "The main package is emit-io-core. Keep all emit-io-* packages on the same version.",
+    "Write the names of logs and events in English and in snake_case, such as user_logged or order_created, with no spaces or hyphens. Keep them fixed and pass the values as the second argument.",
     "emit.error() only writes a log. Use emit.captureError(feature, name, critical, error) for an issue in an error tracker such as Sentry.",
     "On a server, an event belongs to the userId of the request context: use runWithContext({ userId }, fn), not setUser().",
     "On Cloudflare Workers and serverless hosts, call emit.flush() before the runtime stops, for example with ctx.waitUntil() or after() of Next.js.",

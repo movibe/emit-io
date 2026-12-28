@@ -38,17 +38,17 @@ const emit = new EmitIoStrategy({
   consent: { analytics: true, errors: true },
 })
 
-emit.info('Server started', { port: 3000 })
-emit.warn('Slow query', { ms: 1200 })
-emit.error('Query failed', { err: new Error('timeout'), table: 'users' })  // stack is reported
-emit.captureError('Auth', 'login_failed', false, new Error('bad token'))
+emit.info('server_started', { port: 3000 })
+emit.warn('slow_query', { ms: 1200 })
+emit.error('query_failed', { err: new Error('timeout'), table: 'users' })  // stack is reported
+emit.captureError('auth', 'login_failed', false, new Error('bad token'))
 
 const reqLog = emit.child({ requestId: 'abc-123' })
-reqLog.info('handling request')
+reqLog.info('request_received')
 
 import { runWithContext } from 'emit-io-core'
 await runWithContext({ traceId: 'tx' }, async () => {
-  reqLog.info('inside trace')  // context auto-merged
+  reqLog.info('order_requested')  // context auto-merged
 })
 ```
 

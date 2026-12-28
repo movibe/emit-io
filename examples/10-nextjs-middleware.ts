@@ -15,7 +15,7 @@ const emit = new EmitIoStrategy({
 export const middleware = withLogger(
   async (req) => {
     // Runs in the request context: requestId, method and path are added to this entry
-    emit.info('checking session', { hasCookie: req.cookies.has('session') })
+    emit.info('session_checked', { hasCookie: req.cookies.has('session') })
     return NextResponse.next()
   },
   {

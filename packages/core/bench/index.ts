@@ -26,7 +26,7 @@ async function main() {
       emit.error('boom', { err: new Error('x').stack })
     })
     .add('event analytics noop', () => {
-      emit.event('user-login', { method: 'email' })
+      emit.event('user_login', { method: 'email' })
     })
 
   await bench.run()

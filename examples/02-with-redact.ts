@@ -19,7 +19,7 @@ const emit = new EmitIoStrategy({
   ],
 })
 
-emit.info('User login attempt', {
+emit.info('login_attempted', {
   username: 'alice',
   password: 'hunter2',          // -> '[REDACTED]'
   user: { id: 'u1', token: 'jwt-abc' }, // user.token -> '[REDACTED]'

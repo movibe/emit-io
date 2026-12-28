@@ -67,16 +67,16 @@ describe('createMockProvider', () => {
   test('captures events array', () => {
     const provider = createMockProvider()
     const emit = new EmitIoStrategy({ providers: [provider], emitAppOpenOnInit: false })
-    emit.event('user-login', { method: 'email' })
+    emit.event('user_login', { method: 'email' })
     expect(provider.events).toHaveLength(1)
-    expect(provider.events[0].name).toBe('user-login')
+    expect(provider.events[0].name).toBe('user_login')
     expect(provider.events[0].properties).toEqual({ method: 'email' })
   })
 
   test('events with properties', () => {
     const provider = createMockProvider()
     const emit = new EmitIoStrategy({ providers: [provider], emitAppOpenOnInit: false })
-    emit.event('add-to-cart', { product_id: 'p1', quantity: 2 })
+    emit.event('add_to_cart', { product_id: 'p1', quantity: 2 })
     expect(provider.events[0].properties).toEqual({ product_id: 'p1', quantity: 2 })
   })
 
@@ -134,7 +134,7 @@ describe('createMockProvider', () => {
   test('clear() resets all state', () => {
     const provider = createMockProvider()
     const emit = new EmitIoStrategy({ providers: [provider], emitAppOpenOnInit: false })
-    emit.event('user-login', { method: 'email' })
+    emit.event('user_login', { method: 'email' })
     emit.setUser({ id: 'u1' })
     emit.logScreen('HomeScreen')
     emit.flush()
@@ -176,22 +176,22 @@ describe('createTestEmitter', () => {
 
   test('provider events accessible', () => {
     const { emit, provider } = createTestEmitter()
-    emit.event('user-login', { method: 'google' })
+    emit.event('user_login', { method: 'google' })
     expect(provider.events).toHaveLength(1)
-    expect(provider.events[0].name).toBe('user-login')
+    expect(provider.events[0].name).toBe('user_login')
   })
 
   test('clear() works independently on transport and provider', () => {
     const { emit, transport, provider } = createTestEmitter()
     emit.info('msg')
-    emit.event('user-login', { method: 'email' })
+    emit.event('user_login', { method: 'email' })
     transport.clear()
     provider.clear()
     expect(transport.entries).toHaveLength(0)
     expect(provider.events).toHaveLength(0)
   })
 
-  test('no app-open event emitted by default (emitAppOpenOnInit: false)', () => {
+  test('no app_open event emitted by default (emitAppOpenOnInit: false)', () => {
     const { emit, provider } = createTestEmitter()
     emit.init()
     expect(provider.events).toHaveLength(0)

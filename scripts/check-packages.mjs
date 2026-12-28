@@ -180,7 +180,7 @@ async function checkBrowser() {
     const { url, body } = await posted.promise
     assert.equal(url, '/logs', `the transport failed: ${body}`)
     const [logged] = JSON.parse(body).entries
-    assert.equal(logged.message, 'from the browser')
+    assert.equal(logged.message, 'page_opened')
     assert.deepEqual(logged.context, { page: '/' })
   } finally {
     clearTimeout(timer)

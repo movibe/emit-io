@@ -87,7 +87,7 @@ export function loggerMiddleware(options: LoggerMiddlewareOptions): RequestHandl
 
 /**
  * Mount it after the routes and before your own error handler. The error is passed on unchanged,
- * and request-failed replaces the request-complete entry of the request.
+ * and request_failed replaces the request_complete entry of the request.
  */
 export function errorMiddleware({ logger }: ErrorMiddlewareOptions): ErrorRequestHandler {
   return (err, req, res, next) => {

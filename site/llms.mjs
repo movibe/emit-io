@@ -52,6 +52,7 @@ ${packages.map(({ dir, name, description }) => `- [${name}](${raw}/packages/${di
 
 - [All the documentation in one file](${site}llms-full.txt)
 - [Examples](${repo}/tree/main/examples): runnable code for each framework
+- [Migration from version 4 to 5](${raw}/docs/MIGRATION_v4_to_v5.md)
 - [Migration from version 3 to 4](${raw}/docs/MIGRATION_v3_to_v4.md)
 - [Benchmarks against pino and winston](${raw}/BENCHMARKS.md)
 `

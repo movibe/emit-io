@@ -37,8 +37,8 @@ describe('consent — default (no config)', () => {
       emitAppOpenOnInit: false,
     })
 
-    logger.event('app-open' as any, {})
-    expect(provider.event).toHaveBeenCalledWith('app-open', {})
+    logger.event('app_open' as any, {})
+    expect(provider.event).toHaveBeenCalledWith('app_open', {})
 
     logger.logScreen('HomeScreen')
     expect(provider.screen).toHaveBeenCalledWith('HomeScreen', undefined)
@@ -64,7 +64,7 @@ describe('consent — analytics=false', () => {
       consent: { analytics: false },
     })
 
-    logger.event('app-open' as any, {})
+    logger.event('app_open' as any, {})
     expect(provider.event).not.toHaveBeenCalled()
   })
 
@@ -203,11 +203,11 @@ describe('consent — setConsent', () => {
       consent: { analytics: false },
     })
 
-    logger.event('app-open' as any, {})
+    logger.event('app_open' as any, {})
     expect(provider.event).not.toHaveBeenCalled()
 
     logger.setConsent({ analytics: true })
-    logger.event('app-open' as any, {})
+    logger.event('app_open' as any, {})
     expect(provider.event).toHaveBeenCalledTimes(1)
   })
 
@@ -234,7 +234,7 @@ describe('consent — combinations', () => {
       consent: { analytics: false, errors: true },
     })
 
-    logger.event('app-open' as any, {})
+    logger.event('app_open' as any, {})
     expect(provider.event).not.toHaveBeenCalled()
 
     logger.captureError('feat', 'something', true, new Error('oops'))
@@ -251,7 +251,7 @@ describe('consent — combinations', () => {
       consent: { analytics: false, errors: false },
     })
 
-    logger.event('app-open' as any, {})
+    logger.event('app_open' as any, {})
     expect(provider.event).not.toHaveBeenCalled()
 
     logger.captureError('feat', 'something', true, new Error('oops'))
@@ -272,7 +272,7 @@ describe('consent — pre-init buffer interaction', () => {
     })
 
     // With analytics=false, events should be dropped before even reaching buffer
-    logger.event('app-open' as any, {})
+    logger.event('app_open' as any, {})
 
     // Now init() — if event was buffered it would dispatch here
     logger.init()
@@ -289,11 +289,11 @@ describe('consent — pre-init buffer interaction', () => {
       consent: { analytics: true },
     })
 
-    logger.event('app-open' as any, {})
+    logger.event('app_open' as any, {})
     expect(provider.event).not.toHaveBeenCalled()
 
     logger.init()
-    expect(provider.event).toHaveBeenCalledWith('app-open', {})
+    expect(provider.event).toHaveBeenCalledWith('app_open', {})
   })
 })
 

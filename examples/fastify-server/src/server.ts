@@ -22,15 +22,15 @@ export async function buildApp(customLogger?: InstanceType<typeof EmitIoStrategy
     const body = (req.body ?? {}) as { username?: string; password?: string }
     const { username, password } = body
 
-    req.log_.info('login attempt', { username })
+    req.log_.info('login_attempted', { username })
 
     if (!username || !password) {
-      req.log_.warn('login missing fields', { username: !!username, password: !!password })
+      req.log_.warn('login_fields_missing', { username: !!username, password: !!password })
       return reply.status(400).send({ error: 'username and password required' })
     }
 
     // password is automatically redacted by the redact plugin
-    req.log_.info('login success', { username, password })
+    req.log_.info('user_logged', { username, password })
 
     return reply.send({ token: 'jwt-placeholder' })
   })
@@ -42,9 +42,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const app = await buildApp()
   try {
     await app.listen({ port: 3000 })
-    emit.info('server started', { port: 3000 })
+    emit.info('server_started', { port: 3000 })
   } catch (err) {
-    emit.fatal('server failed', { error: (err as Error).message })
+    emit.fatal('server_failed', { error: (err as Error).message })
     process.exit(1)
   }
 }

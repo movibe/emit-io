@@ -94,7 +94,7 @@ function PaymentButton() {
     try {
       await processPayment()
     } catch (err) {
-      captureError('Payments', 'charge_failed', true, err as Error, { retries: 3 })
+      captureError('payments', 'charge_failed', true, err as Error, { retries: 3 })
     }
   }
 }

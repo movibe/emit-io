@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { toSnakeCase } from 'emit-io-core'
 import { buildSnapshot, diffSnapshots, loadSnapshot, saveSnapshot } from './check.js'
 import { eventsToAvroFiles } from './export-avro.js'
 import { eventsToJSONSchemaFiles } from './export-json-schema.js'
@@ -24,6 +25,7 @@ GENERATE OPTIONS
   --out <dir>         Write two files to this directory (default: same as schema file)
   --detect-pii        Warn about suspected PII fields (stderr)
   --strict-pii        Exit 1 if any PII fields are detected
+  --strict-names      Exit 1 if an event name is not in snake_case, such as user_logged
 
 CHECK OPTIONS
   --output <file.ts>  Also fail if this generated file is out of date
@@ -32,6 +34,7 @@ CHECK OPTIONS
   --strict            Fail on any change, including additions
   --detect-pii        Warn about suspected PII fields (stderr)
   --strict-pii        Exit 1 if any PII fields are detected
+  --strict-names      Exit 1 if an event name is not in snake_case, such as user_logged
 
 EXPORT OPTIONS
   --format <fmt>      Output format: json-schema or avro (required)
@@ -68,6 +71,7 @@ function parseCommandLine(argv: string[]) {
         format: { type: 'string' },
         'detect-pii': { type: 'boolean' },
         'strict-pii': { type: 'boolean' },
+        'strict-names': { type: 'boolean' },
         update: { type: 'boolean' },
         strict: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
@@ -149,10 +153,21 @@ function reportPII(events: ParsedEvent[], options: Options): boolean {
   return !options['strict-pii'] || matches.length === 0
 }
 
+/** Returns false when `--strict-names` must stop the command. */
+function reportNames(events: ParsedEvent[], options: Options): boolean {
+  // A leading $ marks the events that PostHog defines
+  const invalid = events.filter(({ name }) => toSnakeCase(name) !== name.replace(/^\$/, ''))
+  for (const { name } of invalid) {
+    console.error(`[NAME WARN] event '${name}' is not in snake_case, use '${toSnakeCase(name)}'`)
+  }
+  return !options['strict-names'] || invalid.length === 0
+}
+
 function runGenerate(schemaPath: string, options: Options): number {
   const events = parseSchema(schemaPath)
   const files = buildGeneratedFiles(events, schemaPath, options)
-  if (!reportPII(events, options)) return 1
+  const isPIIAllowed = reportPII(events, options)
+  if (!reportNames(events, options) || !isPIIAllowed) return 1
 
   writeFiles(files)
   console.log(`\nGenerated:\n${files.map((f) => `  ${f.path}`).join('\n')}`)
@@ -163,7 +178,8 @@ function runCheck(schemaPath: string, options: Options): number {
   const events = parseSchema(schemaPath)
   const files =
     outputTarget(options) === undefined ? [] : buildGeneratedFiles(events, schemaPath, options)
-  if (!reportPII(events, options)) return 1
+  const isPIIAllowed = reportPII(events, options)
+  if (!reportNames(events, options) || !isPIIAllowed) return 1
 
   const outdated = files.filter((f) => !isUpToDate(f))
   for (const { path } of outdated) {

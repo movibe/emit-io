@@ -26,12 +26,12 @@ describe('OTelProvider', () => {
 
   test('event() starts and ends span', () => {
     const p = new OTelProvider()
-    p.event('user-login', { method: 'email' })
+    p.event('user_login', { method: 'email' })
     expect(mockTracer.startSpan).toHaveBeenCalledWith(
-      'analytics.user-login',
+      'analytics.user_login',
       expect.objectContaining({
         attributes: expect.objectContaining({
-          'analytics.event.name': 'user-login',
+          'analytics.event.name': 'user_login',
           method: 'email',
         }),
       }),

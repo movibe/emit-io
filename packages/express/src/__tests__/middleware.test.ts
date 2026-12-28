@@ -76,7 +76,7 @@ describe('loggerMiddleware', () => {
 
     await fetch(`${url}/missing`)
 
-    await vi.waitFor(() => expect(messages()).toEqual(['request-start', 'request-complete']))
+    await vi.waitFor(() => expect(messages()).toEqual(['request_start', 'request_complete']))
     expect(entries[1].context).toMatchObject({ status: 404, durationMs: expect.any(Number) })
   })
 
@@ -141,7 +141,7 @@ describe('loggerMiddleware', () => {
     for (const { context } of entries) expect(context?.requestId).toBe(context?.expected)
   })
 
-  test('logs request-aborted when the client disconnects', async () => {
+  test('logs request_aborted when the client disconnects', async () => {
     const { app, logger, messages } = setup()
     app.use(loggerMiddleware({ logger }))
     app.get('/', async (_req, res) => {
@@ -153,17 +153,17 @@ describe('loggerMiddleware', () => {
     const req = httpRequest(url)
     req.on('error', () => {})
     req.end()
-    await vi.waitFor(() => expect(messages()).toEqual(['request-start']))
+    await vi.waitFor(() => expect(messages()).toEqual(['request_start']))
     req.destroy()
     await vi.waitFor(() => expect(messages()).toHaveLength(2))
     await sleep(20) // the late answer must not log anything else
 
-    expect(messages()).toEqual(['request-start', 'request-aborted'])
+    expect(messages()).toEqual(['request_start', 'request_aborted'])
   })
 })
 
 describe('errorMiddleware', () => {
-  test('logs the error with the final status instead of request-complete', async () => {
+  test('logs the error with the final status instead of request_complete', async () => {
     const { app, logger, entries, messages } = setup()
     const error = new Error('boom')
     app.use(loggerMiddleware({ logger }))
@@ -178,7 +178,7 @@ describe('errorMiddleware', () => {
 
     expect(res.status).toBe(503)
     expect(await res.text()).toBe('handled')
-    await vi.waitFor(() => expect(messages()).toEqual(['request-start', 'request-failed']))
+    await vi.waitFor(() => expect(messages()).toEqual(['request_start', 'request_failed']))
     expect(entries[1]).toMatchObject({
       level: LogLevelEnum.ERROR,
       error,
@@ -218,7 +218,7 @@ describe('errorMiddleware', () => {
 
     await fetch(url)
 
-    await vi.waitFor(() => expect(messages()).toEqual(['request-failed']))
+    await vi.waitFor(() => expect(messages()).toEqual(['request_failed']))
   })
 
   test('logs an error raised after the response was sent', async () => {
@@ -236,7 +236,7 @@ describe('errorMiddleware', () => {
     await fetch(url)
 
     await vi.waitFor(() =>
-      expect(messages()).toEqual(['request-start', 'request-complete', 'request-failed']),
+      expect(messages()).toEqual(['request_start', 'request_complete', 'request_failed']),
     )
   })
 
@@ -257,7 +257,7 @@ describe('errorMiddleware', () => {
       .then((res) => res.text())
       .catch(() => {})
 
-    await vi.waitFor(() => expect(messages()).toEqual(['request-start', 'request-failed']))
+    await vi.waitFor(() => expect(messages()).toEqual(['request_start', 'request_failed']))
     expect(entries[1].context?.status).toBeUndefined()
   })
 
@@ -276,7 +276,7 @@ describe('errorMiddleware', () => {
 
     await vi.waitFor(() => expect(entries).toHaveLength(1))
     expect(entries[0]).toMatchObject({
-      message: 'request-failed',
+      message: 'request_failed',
       context: { method: 'POST', path: '/orders', status: 400 },
     })
   })

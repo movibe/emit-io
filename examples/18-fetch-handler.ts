@@ -11,11 +11,11 @@ const emit = new EmitIoStrategy({
 
 type WaitUntil = { waitUntil(promise: Promise<unknown>): void }
 
-// Logs request-start and request-complete, or request-failed when the handler throws,
+// Logs request_start and request_complete, or request_failed when the handler throws,
 // and sets the x-request-id response header
 const handle = instrumentFetch(
   async (request: Request) => {
-    emit.info('handling request') // context: { requestId, method, path }
+    emit.info('request_received') // context: { requestId, method, path }
     return Response.json({ path: new URL(request.url).pathname })
   },
   { logger: emit },

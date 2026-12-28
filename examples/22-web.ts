@@ -21,7 +21,7 @@ export const onRequest = loggerMiddleware({ logger: emit })
 export const app = new Elysia()
   .use(elysiaLogger({ logger: emit }))
   .get('/orders/:id', ({ params, logger, requestId }) => {
-    logger.info('fetching order', { id: params.id })
-    emit.set({ orderId: params.id }) // part of request-complete
+    logger.info('order_requested', { id: params.id })
+    emit.set({ orderId: params.id }) // part of request_complete
     return { requestId }
   })

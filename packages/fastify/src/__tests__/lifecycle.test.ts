@@ -121,18 +121,18 @@ describe('entries', () => {
       throw new Error('boom')
     })
     await app.inject('/q?token=SECRET')
-    await vi.waitFor(() => expect(find('request-complete')).toHaveLength(1))
+    await vi.waitFor(() => expect(find('request_complete')).toHaveLength(1))
     expect(entries.map((e) => e.message)).toEqual([
-      'request-start',
+      'request_start',
       'inside',
-      'request-failed',
-      'request-complete',
+      'request_failed',
+      'request_complete',
     ])
     expect(JSON.stringify(entries)).not.toContain('SECRET')
     for (const { context } of entries) expect(context?.path).toBe('/q')
   })
 
-  test('request-failed keeps the error and its stack', async () => {
+  test('request_failed keeps the error and its stack', async () => {
     await setup({ autoLog: false })
     const error = new Error('boom')
     app.get('/', async () => {
@@ -141,7 +141,7 @@ describe('entries', () => {
     await app.inject('/')
     expect(entries).toHaveLength(1)
     expect(entries[0]).toMatchObject({
-      message: 'request-failed',
+      message: 'request_failed',
       level: LogLevelEnum.ERROR,
       context: { method: 'GET', path: '/', error: 'boom' },
     })
@@ -167,8 +167,8 @@ describe('entries', () => {
     app.get('/', async () => 'never')
     const res = await app.inject('/')
     expect(res.statusCode).toBe(401)
-    await vi.waitFor(() => expect(find('request-complete')[0]?.context?.status).toBe(401))
-    expect(find('request-failed')[0]?.error?.message).toBe('denied')
+    await vi.waitFor(() => expect(find('request_complete')[0]?.context?.status).toBe(401))
+    expect(find('request_failed')[0]?.error?.message).toBe('denied')
   })
 })
 
@@ -188,14 +188,14 @@ describe('client disconnect', () => {
     req.destroy()
   }
 
-  test('logs request-aborted', async () => {
+  test('logs request_aborted', async () => {
     await setup()
     await disconnect()
-    await vi.waitFor(() => expect(find('request-aborted')).toHaveLength(1))
+    await vi.waitFor(() => expect(find('request_aborted')).toHaveLength(1))
     await tick(120)
-    expect(entries.map((e) => e.message)).toEqual(['request-start', 'request-aborted'])
-    expect(find('request-aborted')[0]?.context).toMatchObject({ method: 'GET', path: '/' })
-    expect(find('request-aborted')[0]?.context?.durationMs).toBeTypeOf('number')
+    expect(entries.map((e) => e.message)).toEqual(['request_start', 'request_aborted'])
+    expect(find('request_aborted')[0]?.context).toMatchObject({ method: 'GET', path: '/' })
+    expect(find('request_aborted')[0]?.context?.durationMs).toBeTypeOf('number')
   })
 
   test('logs nothing with autoLog false', async () => {

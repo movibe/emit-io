@@ -25,7 +25,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 
   componentDidCatch(err: Error) {
-    emit.captureError('App', 'render-error', true, err)
+    emit.captureError('app', 'render_error', true, err)
   }
 
   render() {

@@ -28,7 +28,7 @@ export type OnRequestError = (
 
 /**
  * Creates the `onRequestError` hook of `instrumentation.ts` (Next.js 15 and later). It logs every
- * server error Next.js catches as `request-failed` and flushes the logger.
+ * server error Next.js catches as `request_failed` and flushes the logger.
  *
  * ```ts
  * export const onRequestError = createOnRequestError({ logger })
@@ -37,7 +37,7 @@ export type OnRequestError = (
 export function createOnRequestError({ logger }: OnRequestErrorOptions): OnRequestError {
   return async (error, request, context) => {
     const { routerKind, routePath, routeType, renderSource, revalidateReason } = context
-    logger.error('request-failed', {
+    logger.error('request_failed', {
       method: request.method,
       path: request.path.replace(/[?#].*$/s, ''),
       routerKind,

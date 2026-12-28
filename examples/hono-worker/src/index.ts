@@ -62,7 +62,7 @@ app.use('*', async (c, next) => {
 
 app.get('/', (c) => {
   const log = c.get('logger')
-  log.info('hello-handler')
+  log.info('hello_handler')
   return c.json({
     ok: true,
     message: 'Hello from Hono on Cloudflare Workers with emit-io-core',
@@ -72,7 +72,7 @@ app.get('/', (c) => {
 
 app.get('/api/data', (c) => {
   const log = c.get('logger')
-  log.info('fetching-data', { source: 'static-fixture' })
+  log.info('data_fetched', { source: 'static-fixture' })
   return c.json({
     items: [
       { id: 1, name: 'alpha' },
@@ -88,13 +88,13 @@ app.post('/api/event', async (c) => {
   try {
     body = (await c.req.json()) as Record<string, unknown>
   } catch {
-    log.info('event-body-parse-failed')
+    log.info('event_body_parse_failed')
     return c.json({ ok: false, error: 'invalid-json' }, 400)
   }
 
   const name = typeof body.name === 'string' ? body.name : 'custom-event'
   log.event(name as never, body as never)
-  log.info('event-received', { name })
+  log.info('event_received', { name })
 
   return c.json({ ok: true, name })
 })

@@ -47,8 +47,8 @@ const openai = new OpenAI({ fetch: ai.fetch })
 Messages, Responses, Chat Completions and Embeddings are recorded, whole or streamed. So are services with a compatible API: the provider is then the host name. Everything else goes through untouched.
 
 - Each HTTP request is one run, so a retry of the SDK is another run.
-- A timeout of the SDK is logged as `ai-aborted`: it cancels the request the same way your own `signal` does.
-- A stream that ends before the answer is complete is logged as `ai-failed`.
+- A timeout of the SDK is logged as `ai_aborted`: it cancels the request the same way your own `signal` does.
+- A stream that ends before the answer is complete is logged as `ai_failed`.
 - Chat Completions streams report tokens only with `stream_options: { include_usage: true }`.
 - Do not give `ai.fetch` to a provider of the AI SDK that also has the telemetry: every call would count twice.
 
@@ -70,11 +70,11 @@ try {
 
 ## What is logged
 
-`ai-complete` (info), `ai-failed` (error, with the original error) or `ai-aborted` (info). The `gen_ai.*` names are those of the OpenTelemetry conventions, which are still marked as in development:
+`ai_complete` (info), `ai_failed` (error, with the original error) or `ai_aborted` (info). The `gen_ai.*` names are those of the OpenTelemetry conventions, which are still marked as in development:
 
 ```json
 {
-  "message": "ai-complete",
+  "message": "ai_complete",
   "requestId": "3f2504e0",
   "gen_ai.operation.name": "invoke_agent",
   "gen_ai.provider.name": "anthropic",

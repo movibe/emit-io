@@ -28,5 +28,5 @@ const emit = new EmitIoStrategy({ providers: [wrapped] })
 // Simulate traffic — the circuit opens after 5 consecutive failures.
 // Provider errors are reported with console.error and never reach this code.
 for (let i = 0; i < 20; i++) {
-  emit.event('test-event', { i })
+  emit.event('test_event', { i })
 }

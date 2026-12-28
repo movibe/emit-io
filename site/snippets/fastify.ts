@@ -7,7 +7,7 @@ const app = Fastify()
 await app.register(loggerPlugin, { logger: emit })
 
 app.get('/orders', async (req) => {
-  req.log_.info('listing orders')
+  req.log_.info('orders_listed')
   return []
 })
 // #endregion

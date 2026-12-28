@@ -17,5 +17,5 @@ export const emit = new EmitIoStrategy({
   ],
 })
 
-emit.info('server started', { port: 3000 })
+emit.info('server_started', { port: 3000 })
 // #endregion

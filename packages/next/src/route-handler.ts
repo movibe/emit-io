@@ -4,7 +4,7 @@ import { trackRequest } from './track-request.js'
 
 export type RouteHandlerOptions = {
   logger: EmitIoStrategy
-  /** Message logged when the request is handled (default 'route-handled') */
+  /** Message logged when the request is handled (default 'route_handled') */
   eventName?: string
 }
 
@@ -44,8 +44,8 @@ export function instrumentRoute<TParams>(
       {
         logger: options.logger,
         requestId: req.headers.get('x-request-id'),
-        completed: options.eventName ?? 'route-handled',
-        failed: 'route-failed',
+        completed: options.eventName ?? 'route_handled',
+        failed: 'route_failed',
         getThrownStatus: getControlFlowStatus,
       },
       () => handler(req, ctx),

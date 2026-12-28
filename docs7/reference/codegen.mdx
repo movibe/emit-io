@@ -33,7 +33,7 @@ events:
         required: true
       currency:
         type: string
-  page-view:
+  page_view:
     properties:
       path:
         type: string
@@ -66,7 +66,7 @@ emit.event('purchase', { orderId: 'x', total: 99 }) // checked against the schem
 
 const tracker = createTracker(emit)
 tracker.purchase({ orderId: 'x', total: 99 })
-tracker.pageView({ path: '/home' }) // sends the event 'page-view'
+tracker.pageView({ path: '/home' }) // sends the event 'page_view'
 ```
 
 Method names are the event names in camel case: `page_view`, `page-view` and `page.view` all become `pageView`. If several events in a schema would get the same method name, all but one get a suffix such as `pageView_2`. A new event can take the name of an existing one that way; `check` reports it.
@@ -85,6 +85,7 @@ Options:
   --out <dir>         Write two files to this directory (default: same directory as schema file)
   --detect-pii        Warn on suspected PII fields (writes to stderr)
   --strict-pii        Exit 1 and write nothing if any PII fields are detected
+  --strict-names      Exit 1 and write nothing if an event name is not in snake_case
 ```
 
 With `--out` the two files are:
@@ -108,6 +109,7 @@ Options:
   --strict            Fail on any change, including additions
   --detect-pii        Warn on suspected PII fields
   --strict-pii        Exit 1 if any PII fields are detected
+  --strict-names      Exit 1 if an event name is not in snake_case
 ```
 
 The first successful run creates `.analytics-schema.snapshot.json` next to the schema file. Commit it: without it, CI has nothing to compare with. Later runs compare the schema with it:
@@ -185,6 +187,10 @@ Property names consist of letters, digits and `_`. Event names can be any text. 
 | `'a' \| 'b'`, or `enum: [a, b]` | `'a' \| 'b'` | `enum` | enum, or `string` if a value is not a valid Avro name |
 
 The short form also accepts any other TypeScript type expression, such as `string | null`. It is copied to the generated code, but exported as `{}` in JSON Schema and `string` in Avro.
+
+## Event Names
+
+Write event names in English and in `snake_case`, such as `user_logged`. `generate` and `check` warn about the others and suggest the name to use; `--strict-names` makes them fail. To rename an event that already has data, remember that analytics tools show the old and the new name as two events.
 
 ## PII Detection
 

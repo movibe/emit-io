@@ -38,7 +38,7 @@ describe('instrumentRoute route handler', () => {
     await wrapped(req, mockCtx())
 
     expect(logger.info).toHaveBeenCalledWith(
-      'route-handled',
+      'route_handled',
       expect.objectContaining({
         status: 200,
         durationMs: expect.any(Number),
@@ -54,7 +54,7 @@ describe('instrumentRoute route handler', () => {
 
     await expect(wrapped(req, mockCtx())).rejects.toThrow('route error')
     expect(logger.error).toHaveBeenCalledWith(
-      'route-failed',
+      'route_failed',
       expect.objectContaining({
         error: 'route error',
         durationMs: expect.any(Number),

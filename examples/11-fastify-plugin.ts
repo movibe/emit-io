@@ -15,19 +15,19 @@ const emit = new EmitIoStrategy({
 await app.register(loggerPlugin, { logger: emit })
 
 app.get('/users/:id', async (req, reply) => {
-  req.log_.info('fetching user', { userId: (req.params as { id: string }).id })
+  req.log_.info('user_requested', { userId: (req.params as { id: string }).id })
 
   // Simulate async work
   const user = { id: (req.params as { id: string }).id, name: 'Alice' }
-  req.log_.debug('user fetched', { user })
+  req.log_.debug('user_fetched', { user })
 
   reply.send(user)
 })
 
 app.listen({ port: 3000 }, (err) => {
   if (err) {
-    emit.fatal('Failed to start server', { err })
+    emit.fatal('failed_to_start_server', { err })
     process.exit(1)
   }
-  emit.info('Server listening', { port: 3000 })
+  emit.info('server_listening', { port: 3000 })
 })

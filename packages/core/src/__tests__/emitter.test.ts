@@ -202,8 +202,8 @@ describe('EmitIoStrategy — transports, plugins and levels', () => {
 
     const logger = new EmitIoStrategy({ emitAppOpenOnInit: false })
     logger.addProvider(provider)
-    logger.event('test-event')
-    expect(providerEvent).toHaveBeenCalledWith('test-event', undefined)
+    logger.event('test_event')
+    expect(providerEvent).toHaveBeenCalledWith('test_event', undefined)
   })
 
   test('should add plugin after construction', () => {
@@ -240,7 +240,7 @@ describe('EmitIoStrategy — transports, plugins and levels', () => {
     expect(transportLog).toHaveBeenCalled()
   })
 
-  test('should not emit app-open when emitAppOpenOnInit is false', () => {
+  test('should not emit app_open when emitAppOpenOnInit is false', () => {
     const transportLog = vi.fn()
     const transport: Transport = {
       name: 'test',
@@ -298,7 +298,7 @@ describe('EmitIoStrategy — transports, plugins and levels', () => {
       emitAppOpenOnInit: false,
     })
 
-    expect(() => logger.event('test-event')).not.toThrow()
+    expect(() => logger.event('test_event')).not.toThrow()
     expect(consoleSpy).toHaveBeenCalled()
     consoleSpy.mockRestore()
   })
