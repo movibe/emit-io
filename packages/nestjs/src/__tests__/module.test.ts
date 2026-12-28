@@ -192,7 +192,7 @@ describe.each([
     await fetch(`${url}/api/orders/not-found?token=secret`)
 
     await vi.waitFor(() =>
-      expect(summary(entries)).toEqual(['INFO request-start', 'INFO request-complete']),
+      expect(summary(entries)).toEqual(['INFO request_start', 'INFO request_complete']),
     )
     expect(entries[1].context).toMatchObject({ path: '/api/orders/not-found', status: 404 })
   })
@@ -220,9 +220,9 @@ describe.each([
     }
 
     const oneRequest = [
-      'INFO request-start',
-      'ERROR [OrdersController] unexpected',
-      'INFO request-complete',
+      'INFO request_start',
+      'ERROR orders_controller_unexpected',
+      'INFO request_complete',
     ]
     await vi.waitFor(() => expect(summary(entries)).toEqual([...oneRequest, ...oneRequest]))
     expect(entries[1]).toMatchObject({
@@ -241,7 +241,7 @@ describe.each([
     await fetch(`${url}/orders/unexpected`)
     await fetch(`${url}/orders/guarded`)
     expect(entries.map((entry) => entry.context?.logger ?? entry.message)).toEqual([
-      '[OrdersController] unexpected',
+      'orders_controller_unexpected',
       'ExceptionsHandler',
     ])
   })
@@ -280,7 +280,7 @@ describe.each([
     ])
   })
 
-  test('logs request-aborted when the client disconnects', async () => {
+  test('logs request_aborted when the client disconnects', async () => {
     const { url, entries } = await setup()
 
     const req = httpRequest(`${url}/orders/slow`)
@@ -291,7 +291,7 @@ describe.each([
     await vi.waitFor(() => expect(entries).toHaveLength(2))
     await sleep(20) // the late answer must not log anything else
 
-    expect(summary(entries)).toEqual(['INFO request-start', 'INFO request-aborted'])
+    expect(summary(entries)).toEqual(['INFO request_start', 'INFO request_aborted'])
   })
 })
 

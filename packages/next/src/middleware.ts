@@ -43,7 +43,7 @@ export function withLogger<TResponse extends Response = NextResponse>(
         logger,
         requestId: extractRequestId?.(req) ?? req.headers.get(REQUEST_ID_HEADER),
         completed: 'request',
-        failed: 'request-failed',
+        failed: 'request_failed',
       },
       async (lifecycle) => {
         const res = withRequestId(await handler(req), lifecycle.requestId)

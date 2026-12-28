@@ -26,7 +26,7 @@ const emit = new EmitIoStrategy({
 
 test('captureError creates one issue, with user and breadcrumbs', async () => {
   emit.setUser({ id: 'u1', name: 'Ann' })
-  emit.event('add-to-cart', { sku: 'a' })
+  emit.event('add_to_cart', { sku: 'a' })
   emit.logScreen('Cart')
   emit.captureError('checkout', 'pay', true, new TypeError('boom'), { orderId: 'o1' })
   emit.reset()
@@ -42,7 +42,7 @@ test('captureError creates one issue, with user and breadcrumbs', async () => {
     exception: { values: [{ type: 'TypeError', value: 'boom' }] },
   })
   expect(issues[0].payload.breadcrumbs).toMatchObject([
-    { category: 'event', message: 'add-to-cart', data: { sku: 'a' } },
+    { category: 'event', message: 'add_to_cart', data: { sku: 'a' } },
     { category: 'navigation', message: 'Cart' },
   ])
   expect(Sentry.getIsolationScope().getUser()).toEqual({})

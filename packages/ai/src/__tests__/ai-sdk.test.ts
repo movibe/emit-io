@@ -63,7 +63,7 @@ describe('telemetry for the AI SDK', () => {
 
     expect(transport.entries).toHaveLength(1)
     const [entry] = transport.entries
-    expect(entry.message).toBe('ai-complete')
+    expect(entry.message).toBe('ai_complete')
     expect(entry.context).toEqual({
       'gen_ai.operation.name': 'invoke_agent',
       'gen_ai.provider.name': 'anthropic',
@@ -196,7 +196,7 @@ describe('telemetry for the AI SDK', () => {
       'gen_ai.response.time_to_first_chunk': expect.any(Number),
     })
     expect(completed).toMatchObject({
-      message: 'request-complete',
+      message: 'request_complete',
       context: { 'ai.runs': 1, 'ai.calls': 1, 'gen_ai.usage.input_tokens': 50, status: 200 },
     })
   })
@@ -225,7 +225,7 @@ describe('telemetry for the AI SDK', () => {
     }
     await Promise.all([serve('a', 1000, 8), serve('b', 5, 2)])
     const totals = transport.entries
-      .filter((entry) => entry.message === 'request-complete')
+      .filter((entry) => entry.message === 'request_complete')
       .map(({ context }) => [
         context?.requestId,
         context?.['ai.runs'],
@@ -254,7 +254,7 @@ describe('telemetry for the AI SDK', () => {
     await expect(call).rejects.toThrow('overloaded')
     expect(transport.entries).toHaveLength(1)
     expect(transport.entries[0]).toMatchObject({
-      message: 'ai-failed',
+      message: 'ai_failed',
       error: boom,
       context: { error: 'overloaded', 'ai.calls': 0 },
     })
@@ -289,7 +289,7 @@ describe('telemetry for the AI SDK', () => {
     for await (const _ of result.textStream) controller.abort()
     await vi.waitFor(() => expect(runs).toHaveLength(1))
     expect(runs[0].status).toBe('aborted')
-    expect(transport.entries.map((entry) => entry.message)).toEqual(['ai-aborted'])
+    expect(transport.entries.map((entry) => entry.message)).toEqual(['ai_aborted'])
   })
 
   test('structured output and embeddings', async () => {

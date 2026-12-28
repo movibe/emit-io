@@ -9,7 +9,7 @@ declare module 'emit-io-core' {
     'purchase': { orderId: string; total: number; currency: 'USD' | 'EUR' }
     'pageview': { path: string; referrer?: string }
     'signup': { method: 'email' | 'oauth'; plan: string }
-    'feature-used': { feature: string; durationMs?: number }
+    feature_used: { feature: string; durationMs?: number }
   }
 }
 
@@ -30,5 +30,5 @@ emit.event('signup', { method: 'oauth', plan: 'pro' })
 
 // TypeScript errors (uncomment to see):
 // emit.event('purchase', { orderId: 'x' })          // missing total + currency
-// emit.event('unknown-event', {})                   // not in registry
+// emit.event('unknown_event', {})                   // not in registry
 // emit.event('purchase', { orderId: 'x', total: 1, currency: 'GBP' })  // GBP not assignable

@@ -21,11 +21,11 @@ const emit = new EmitIoStrategy({
   consent: { analytics: false, errors: true },
 })
 
-emit.event('user-login', { method: 'oauth' })         // DROPPED: not sent later either
-emit.captureError('Auth', 'fail', false, new Error()) // ALLOWED (errors: true)
+emit.event('user_login', { method: 'oauth' })         // DROPPED: not sent later either
+emit.captureError('auth', 'fail', false, new Error()) // ALLOWED (errors: true)
 
 // User accepts cookies in the UI
 emit.setConsent({ analytics: true })
 
-emit.event('user-login', { method: 'oauth' })         // NOW allowed, only for new calls
+emit.event('user_login', { method: 'oauth' })         // NOW allowed, only for new calls
 console.log(emit.getConsent())                        // { analytics: true, errors: true }

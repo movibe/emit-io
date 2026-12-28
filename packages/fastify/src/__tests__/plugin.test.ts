@@ -50,7 +50,7 @@ describe('loggerPlugin', () => {
     await app.close()
   })
 
-  test('logs request-start and request-complete with autoLog', async () => {
+  test('logs request_start and request_complete with autoLog', async () => {
     const logger = createMockEmitIoStrategy()
     const app = Fastify()
     await app.register(loggerPlugin, { logger })

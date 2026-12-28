@@ -29,7 +29,7 @@ app.get('/orders', (c) => {
   const log = c.get('logger')   // child EmitIoStrategy with { requestId, method, path }
   const requestId = c.get('requestId')
 
-  log.info('fetching orders')
+  log.info('orders_listed')
   return c.json({ orders: [] })
 })
 
@@ -65,9 +65,9 @@ After the middleware runs, the Hono context exposes:
 
 ### Behaviour
 
-- Logs `request-start` with `{ method, path }` when `autoLog: true`
-- Logs `request-complete` with `{ status, durationMs }` when `autoLog: true`. An error answered below 500, such as `HTTPException(401)`, counts as complete.
-- Logs `request-failed` at ERROR with `{ method, path, status, durationMs, error }` when a thrown error is answered with 500 or more, with or without `app.onError`. The error and its stack are in `entry.error`. Also with `autoLog: false`.
+- Logs `request_start` with `{ method, path }` when `autoLog: true`
+- Logs `request_complete` with `{ status, durationMs }` when `autoLog: true`. An error answered below 500, such as `HTTPException(401)`, counts as complete.
+- Logs `request_failed` at ERROR with `{ method, path, status, durationMs, error }` when a thrown error is answered with 500 or more, with or without `app.onError`. The error and its stack are in `entry.error`. Also with `autoLog: false`.
 - Sets the `x-request-id` response header, unless the handler already did. An incoming ID that is not 1-128 letters, digits or `. _ : / + = @ -` is replaced with a UUID.
 - Runs the downstream handler inside `runWithContext({ requestId, path, method })` so all nested log calls automatically include the request context
 
@@ -86,7 +86,7 @@ app.get('/checkout', async (c) => {
 
 async function processOrder() {
   // emit.info here also picks up requestId from ALS context
-  emit.info('order processed')
+  emit.info('order_processed')
 }
 ```
 

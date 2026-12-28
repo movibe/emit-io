@@ -28,14 +28,14 @@ test('an event stream is one request until its end', async () => {
   const { app, transport, messages } = setup()
   const waitUntil = vi.fn()
   const res = await app.request('/sse', {}, {}, { waitUntil, passThroughOnException() {} } as any)
-  expect(messages()).toEqual(['request-start'])
+  expect(messages()).toEqual(['request_start'])
   expect(res.headers.get('content-type')).toContain('text/event-stream')
   expect(res.headers.get('x-custom')).toBe('1')
   expect(res.headers.getSetCookie()).toEqual(['a=1', 'b=2'])
   expect(res.headers.get('x-request-id')).toBeTruthy()
 
   expect(await res.text()).toBe('data: one\n\ndata: two\n\n')
-  expect(messages()).toEqual(['request-start', 'request-complete'])
+  expect(messages()).toEqual(['request_start', 'request_complete'])
   expect(transport.entries[1].context).toMatchObject({ status: 200, tokens: 7 })
   await waitUntil.mock.calls[0][0]
   expect(transport.flushCalls).toBe(1)
@@ -46,7 +46,7 @@ test('a client that leaves aborts it, also without an execution context', async 
   const reader = (await app.request('/sse')).body?.getReader()
   await reader?.read()
   await reader?.cancel()
-  expect(messages()).toEqual(['request-start', 'request-aborted'])
+  expect(messages()).toEqual(['request_start', 'request_aborted'])
 })
 
 test('HEAD does not wait for the stream', async () => {
@@ -56,6 +56,6 @@ test('HEAD does not wait for the stream', async () => {
   const res = await app.request('/sse', { method: 'HEAD' }, {}, ctx)
   expect(res.headers.get('content-type')).toContain('text/event-stream')
   expect(res.headers.get('x-request-id')).toBeTruthy()
-  expect(messages()).toEqual(['request-start', 'request-complete'])
+  expect(messages()).toEqual(['request_start', 'request_complete'])
   for (const [promise] of waitUntil.mock.calls) await promise
 })

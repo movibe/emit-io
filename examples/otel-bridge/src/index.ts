@@ -15,7 +15,7 @@ async function sleep(ms: number): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  emit.info('service starting', { pid: process.pid })
+  emit.info('service_starting', { pid: process.pid })
 
   // Simulate 5 analytics events + accompanying structured logs.
   const orders = [
@@ -27,8 +27,8 @@ async function main(): Promise<void> {
   ] as const
 
   for (const order of orders) {
-    emit.info('order received', { orderId: order.id, total: order.total })
-    emit.event('order.created', {
+    emit.info('order_received', { orderId: order.id, total: order.total })
+    emit.event('order_created', {
       orderId: order.id,
       sku: order.sku,
       total: order.total,
@@ -40,19 +40,19 @@ async function main(): Promise<void> {
   try {
     throw new Error('downstream payment provider timed out')
   } catch (err) {
-    emit.captureError('Payments', 'charge_timeout', true, err as Error, {
+    emit.captureError('payments', 'charge_timeout', true, err as Error, {
       orderId: 'ord-005',
       provider: 'stripe',
     })
   }
 
-  emit.info('service finished simulation', { events: orders.length, errors: 1 })
+  emit.info('simulation_finished', { events: orders.length, errors: 1 })
 
   // Resolves once the SDK has exported the pending spans and log records.
   await emit.flush()
 }
 
 main().catch((err) => {
-  emit.captureError('Bootstrap', 'main_failed', true, err as Error)
+  emit.captureError('bootstrap', 'main_failed', true, err as Error)
   process.exitCode = 1
 })

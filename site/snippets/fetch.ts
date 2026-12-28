@@ -4,7 +4,7 @@ import { emit } from './setup'
 
 const handle = instrumentFetch(
   async () => {
-    emit.info('listing orders')
+    emit.info('orders_listed')
     return Response.json([])
   },
   { logger: emit },

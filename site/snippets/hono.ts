@@ -10,7 +10,7 @@ const app = new Hono<{
 app.use('*', loggerMiddleware({ logger: emit }))
 
 app.get('/orders', (c) => {
-  c.get('logger').info('listing orders')
+  c.get('logger').info('orders_listed')
   return c.json([])
 })
 // #endregion

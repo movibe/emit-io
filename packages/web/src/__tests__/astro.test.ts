@@ -17,7 +17,7 @@ describe('loggerMiddleware for Astro', () => {
     })
     expect(await response.text()).toBe('r1')
     expect(response.headers.get('x-request-id')).toBe('r1')
-    expect(messages()).toEqual(['request-start', 'from locals', 'work', 'request-complete'])
+    expect(messages()).toEqual(['request_start', 'from locals', 'work', 'request_complete'])
     expect(entry('work').context).toMatchObject({ requestId: 'r1', path: '/orders' })
   })
 
@@ -35,8 +35,8 @@ describe('loggerMiddleware for Astro', () => {
     })
     expect(await response.text()).toBe('r1')
     expect(response.headers.get('x-request-id')).toBe('r1')
-    expect(messages()).toEqual(['request-start', 'request-failed', 'error page'])
-    expect(entry('request-failed').error).toBe(error)
+    expect(messages()).toEqual(['request_start', 'request_failed', 'error page'])
+    expect(entry('request_failed').error).toBe(error)
     expect(entry('error page').context).toMatchObject({ requestId: 'r1' })
   })
 
@@ -49,8 +49,8 @@ describe('loggerMiddleware for Astro', () => {
         return new Response('ok')
       }),
     )
-    expect(messages()).toEqual(['request-start', 'request-complete'])
-    expect(entry('request-complete').context).toMatchObject({ path: '/old' })
+    expect(messages()).toEqual(['request_start', 'request_complete'])
+    expect(entry('request_complete').context).toMatchObject({ path: '/old' })
   })
 
   it('does not log pages rendered at build time', async () => {

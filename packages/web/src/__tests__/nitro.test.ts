@@ -64,8 +64,8 @@ describe('loggerPlugin for Nitro 2 (h3 v1)', () => {
     const response = await get('/orders')
     expect(await response.text()).toBe('r1')
     expect(response.headers.get('x-request-id')).toBe('r1')
-    await vi.waitFor(() => entry('request-complete'))
-    expect(messages()).toEqual(['request-start', 'from context', 'work', 'request-complete'])
+    await vi.waitFor(() => entry('request_complete'))
+    expect(messages()).toEqual(['request_start', 'from context', 'work', 'request_complete'])
     expect(entry('work').context).toMatchObject({ requestId: 'r1', path: '/orders' })
   })
 
@@ -76,9 +76,9 @@ describe('loggerPlugin for Nitro 2 (h3 v1)', () => {
     const response = await get('/boom')
     expect(response.status).toBe(500)
     expect(response.headers.get('x-request-id')).toBe('r1')
-    await vi.waitFor(() => entry('request-failed'))
-    expect(messages()).toEqual(['request-start', 'request-failed'])
-    expect(entry('request-failed').error).toMatchObject({ message: 'boom' })
+    await vi.waitFor(() => entry('request_failed'))
+    expect(messages()).toEqual(['request_start', 'request_failed'])
+    expect(entry('request_failed').error).toMatchObject({ message: 'boom' })
   })
 
   it.each([
@@ -91,18 +91,18 @@ describe('loggerPlugin for Nitro 2 (h3 v1)', () => {
     const response = await get(path)
     expect(response.status).toBe(status)
     await response.text()
-    await vi.waitFor(() => entry('request-complete'))
-    expect(messages()).toEqual(['request-start', 'request-complete'])
-    expect(entry('request-complete').context).toMatchObject({ status })
+    await vi.waitFor(() => entry('request_complete'))
+    expect(messages()).toEqual(['request_start', 'request_complete'])
+    expect(entry('request_complete').context).toMatchObject({ status })
   })
 
-  it('logs request-aborted when the client leaves', async () => {
+  it('logs request_aborted when the client leaves', async () => {
     const { get, entry, messages } = await serve()
     const controller = new AbortController()
     await get('/endless', { signal: controller.signal })
     controller.abort()
-    await vi.waitFor(() => entry('request-aborted'))
-    expect(messages()).toEqual(['request-start', 'request-aborted'])
+    await vi.waitFor(() => entry('request_aborted'))
+    expect(messages()).toEqual(['request_start', 'request_aborted'])
   })
 })
 
@@ -140,7 +140,7 @@ describe('loggerPlugin for Nitro 3 (h3 v2)', () => {
     const response = await get('/orders')
     expect(await response.text()).toBe('r1')
     expect(response.headers.get('x-request-id')).toBe('r1')
-    expect(messages()).toEqual(['request-start', 'from context', 'work', 'request-complete'])
+    expect(messages()).toEqual(['request_start', 'from context', 'work', 'request_complete'])
     expect(entry('work').context).toMatchObject({ requestId: 'r1', path: '/orders' })
   })
 
@@ -149,15 +149,15 @@ describe('loggerPlugin for Nitro 3 (h3 v2)', () => {
     const response = await get('/boom')
     expect(response.status).toBe(500)
     expect(response.headers.get('x-request-id')).toBe('r1')
-    expect(messages()).toEqual(['request-start', 'request-failed'])
-    expect(entry('request-failed').error).toMatchObject({ name: 'Error', message: 'boom' })
+    expect(messages()).toEqual(['request_start', 'request_failed'])
+    expect(entry('request_failed').error).toMatchObject({ name: 'Error', message: 'boom' })
     expect(onError).toHaveBeenCalledTimes(1)
   })
 
   it('logs an HTTPError of 500 or more as failed', async () => {
     const { get, entry } = createNitro()
     expect((await get('/unavailable')).status).toBe(503)
-    expect(entry('request-failed').context).toMatchObject({ status: 503, error: 'busy' })
+    expect(entry('request_failed').context).toMatchObject({ status: 503, error: 'busy' })
   })
 
   it.each([
@@ -171,16 +171,16 @@ describe('loggerPlugin for Nitro 3 (h3 v2)', () => {
     expect(response.status).toBe(status)
     // h3 shares frozen headers between JSON responses
     expect(response.headers.get('x-request-id')).toBe('r1')
-    expect(messages()).toEqual(['request-start', 'request-complete'])
-    expect(entry('request-complete').context).toMatchObject({ status })
+    expect(messages()).toEqual(['request_start', 'request_complete'])
+    expect(entry('request_complete').context).toMatchObject({ status })
   })
 
   it('ends an event stream when its body ends', async () => {
     const { get, messages } = createNitro()
     const response = await get('/stream')
-    expect(messages()).toEqual(['request-start'])
+    expect(messages()).toEqual(['request_start'])
     await response.text()
-    expect(messages()).toEqual(['request-start', 'request-complete'])
+    expect(messages()).toEqual(['request_start', 'request_complete'])
   })
 
   it('leaves WebSocket upgrades alone', async () => {

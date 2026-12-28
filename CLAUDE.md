@@ -43,7 +43,7 @@ The guides are in `site/guides.mjs`, also in both languages. `llms.txt`, `llms-f
 
 ## Documentation on Docs7
 
-`docs7/` is generated from the READMEs and `docs/MIGRATION_v3_to_v4.md`: never edit it. After changing one of them, run `bun run docs7` and commit the result, or CI fails.
+`docs7/` is generated from the READMEs and `docs/MIGRATION_*.md`: never edit it. After changing one of them, run `bun run docs7` and commit the result, or CI fails.
 A new page goes in the list of `scripts/docs7.mjs`.
 
 ## For coding agents
@@ -73,6 +73,7 @@ bun run format            # Biome format --write
 
 ## Key patterns
 
+- Names of logs and events are in English `snake_case` (`user_logged`), also in docs, examples and the site. Renaming one that emit-io writes is a breaking change.
 - `Transport` interface requires `close?()` — implement to clean up timers/sockets
 - `EmitIoStrategy` is the main class
 - `EventRegistry` module augmentation for type-safe events

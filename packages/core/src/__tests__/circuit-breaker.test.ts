@@ -43,11 +43,11 @@ describe('circuitBreaker', () => {
     const wrapped = circuitBreaker(provider, { failureThreshold: 5, onStateChange })
 
     for (let i = 0; i < 4; i++) {
-      expect(() => wrapped.event?.('app-open')).toThrow('fail')
+      expect(() => wrapped.event?.('app_open')).toThrow('fail')
     }
     expect(onStateChange).not.toHaveBeenCalled()
 
-    expect(() => wrapped.event?.('app-open')).toThrow('fail')
+    expect(() => wrapped.event?.('app_open')).toThrow('fail')
     expect(onStateChange).toHaveBeenCalledWith('OPEN', 'test-provider')
   })
 
@@ -60,11 +60,11 @@ describe('circuitBreaker', () => {
     const wrapped = circuitBreaker(provider, { failureThreshold: 3 })
 
     for (let i = 0; i < 3; i++) {
-      expect(() => wrapped.event?.('app-open')).toThrow('fail')
+      expect(() => wrapped.event?.('app_open')).toThrow('fail')
     }
 
     // now OPEN — calls should be blocked (no throw, returns undefined)
-    const result = wrapped.event?.('app-open')
+    const result = wrapped.event?.('app_open')
     expect(result).toBeUndefined()
     // provider.event should still have been called only 3 times
     expect(provider.event).toHaveBeenCalledTimes(3)
@@ -83,7 +83,7 @@ describe('circuitBreaker', () => {
     })
 
     for (let i = 0; i < 3; i++) {
-      expect(() => wrapped.event?.('app-open')).toThrow('fail')
+      expect(() => wrapped.event?.('app_open')).toThrow('fail')
     }
     expect(onStateChange).toHaveBeenLastCalledWith('OPEN', 'test-provider')
     onStateChange.mockClear()
@@ -94,7 +94,7 @@ describe('circuitBreaker', () => {
     eventFn.mockImplementation(() => undefined)
 
     // This call should trigger the HALF_OPEN -> CLOSED transition
-    wrapped.event?.('app-open')
+    wrapped.event?.('app_open')
     expect(onStateChange).toHaveBeenCalledWith('HALF_OPEN', 'test-provider')
     expect(onStateChange).toHaveBeenCalledWith('CLOSED', 'test-provider')
   })
@@ -122,14 +122,14 @@ describe('circuitBreaker', () => {
     })
 
     for (let i = 0; i < 3; i++) {
-      expect(() => wrapped.event?.('app-open')).toThrow('fail')
+      expect(() => wrapped.event?.('app_open')).toThrow('fail')
     }
     onStateChange.mockClear()
 
     vi.advanceTimersByTime(5000)
 
     // This call goes through in HALF_OPEN (provider is called), succeeds -> CLOSED
-    wrapped.event?.('app-open')
+    wrapped.event?.('app_open')
     expect(onStateChange).toHaveBeenCalledWith('HALF_OPEN', 'test-provider')
     expect(onStateChange).toHaveBeenCalledWith('CLOSED', 'test-provider')
   })
@@ -147,20 +147,20 @@ describe('circuitBreaker', () => {
     })
 
     for (let i = 0; i < 3; i++) {
-      expect(() => wrapped.event?.('app-open')).toThrow('fail')
+      expect(() => wrapped.event?.('app_open')).toThrow('fail')
     }
     onStateChange.mockClear()
 
     vi.advanceTimersByTime(5000)
 
     // First call in HALF_OPEN fails -> back to OPEN
-    expect(() => wrapped.event?.('app-open')).toThrow('fail')
+    expect(() => wrapped.event?.('app_open')).toThrow('fail')
     expect(onStateChange).toHaveBeenCalledWith('HALF_OPEN', 'test-provider')
     expect(onStateChange).toHaveBeenCalledWith('OPEN', 'test-provider')
 
     // Verify still blocked (still OPEN, cooldown reset)
     eventFn.mockImplementation(() => undefined)
-    const result = wrapped.event?.('app-open')
+    const result = wrapped.event?.('app_open')
     expect(result).toBeUndefined()
   })
 
@@ -178,15 +178,15 @@ describe('circuitBreaker', () => {
 
     // calls 1, 2, 3 fail
     for (let i = 0; i < 3; i++) {
-      expect(() => wrapped.event?.('app-open')).toThrow('fail')
+      expect(() => wrapped.event?.('app_open')).toThrow('fail')
     }
 
     // call 4 succeeds — resets counter
-    wrapped.event?.('app-open')
+    wrapped.event?.('app_open')
     expect(onStateChange).not.toHaveBeenCalled()
 
     // call 5 fails — but counter was reset, so it's only failure #1 now, no OPEN
-    expect(() => wrapped.event?.('app-open')).toThrow('fail')
+    expect(() => wrapped.event?.('app_open')).toThrow('fail')
     expect(onStateChange).not.toHaveBeenCalled()
   })
 
@@ -204,8 +204,8 @@ describe('circuitBreaker', () => {
       onStateChange,
     })
 
-    expect(() => wrapped.event?.('app-open')).toThrow()
-    expect(() => wrapped.event?.('app-open')).toThrow()
+    expect(() => wrapped.event?.('app_open')).toThrow()
+    expect(() => wrapped.event?.('app_open')).toThrow()
 
     expect(onStateChange).toHaveBeenCalledWith('OPEN', 'analytics-provider')
   })
@@ -219,10 +219,10 @@ describe('circuitBreaker', () => {
     const onStateChange = vi.fn()
     const wrapped = circuitBreaker(provider, { failureThreshold: 2, onStateChange })
 
-    expect(() => wrapped.event?.('app-open')).toThrow('fail')
+    expect(() => wrapped.event?.('app_open')).toThrow('fail')
     expect(onStateChange).not.toHaveBeenCalled()
 
-    expect(() => wrapped.event?.('app-open')).toThrow('fail')
+    expect(() => wrapped.event?.('app_open')).toThrow('fail')
     expect(onStateChange).toHaveBeenCalledWith('OPEN', 'test-provider')
   })
 

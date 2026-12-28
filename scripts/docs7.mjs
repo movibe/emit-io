@@ -51,6 +51,12 @@ const groups = {
   ],
   Concepts: [
     {
+      path: 'concepts/names',
+      title: 'Names',
+      description: 'One format for logs and events: snake_case in English, such as user_logged.',
+      from: ['README.md', 'Names'],
+    },
+    {
       path: 'concepts/typed-events',
       title: 'Typed events',
       description:
@@ -188,6 +194,12 @@ const groups = {
       title: 'Benchmarks',
       description: 'How fast emit-io is next to pino and winston.',
       from: ['README.md', 'Benchmarks'],
+    },
+    {
+      path: 'reference/migrate-to-v5',
+      title: 'Migrate to version 5',
+      description: 'The names that emit-io writes changed to snake_case. How to find the old ones.',
+      from: ['docs/MIGRATION_v4_to_v5.md'],
     },
     {
       path: 'reference/migrate-to-v4',

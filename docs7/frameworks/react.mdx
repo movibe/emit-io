@@ -36,7 +36,7 @@ function ProductPage() {
   const track = useTrackEvent()
 
   return (
-    <button onClick={() => track('add-to-cart', { productId: '1' })}>
+    <button onClick={() => track('add_to_cart', { productId: '1' })}>
       Add to Cart
     </button>
   )
@@ -96,7 +96,7 @@ function SubmitButton({ formName }: { formName: string }) {
 }
 ```
 
-Fires `form-submit-start` and `form-submit-complete` events automatically.
+Fires `form_submit_start` and `form_submit_complete` events automatically.
 
 ## Server Action Wrapper (`./server` subpath)
 
@@ -113,7 +113,7 @@ export const submitForm = withAnalytics(
     // ... server action logic
   },
   {
-    eventName: 'submit-contact-form',
+    eventName: 'submit_contact_form',
     logger: emit,
     extractProps: (fd) => ({ topic: fd.get('topic') }),
   }

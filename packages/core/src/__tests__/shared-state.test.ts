@@ -44,7 +44,7 @@ describe('state shared between parent and children', () => {
     expect(provider.events.map((e) => e.name)).toEqual(['first', 'second', 'third'])
   })
 
-  test('init runs once for the family and a child init emits app-open and drains the buffer', () => {
+  test('init runs once for the family and a child init emits app_open and drains the buffer', () => {
     const provider = createMockProvider()
     const parent = new EmitIoStrategy({ providers: [provider], preInitBuffer: {} })
     const child = parent.child({ a: 1 })
@@ -55,7 +55,7 @@ describe('state shared between parent and children', () => {
     parent.child({}).init()
 
     expect(provider.initCalls).toBe(1)
-    expect(provider.events.map((e) => e.name)).toEqual(['buffered', 'app-open'])
+    expect(provider.events.map((e) => e.name)).toEqual(['buffered', 'app_open'])
   })
 
   test('providers stays readable at runtime and is the live, shared list', () => {

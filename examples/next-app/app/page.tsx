@@ -1,7 +1,7 @@
 import { emit } from '../lib/logger'
 
 export default async function HomePage() {
-  emit.info('rendering HomePage (RSC)')
+  emit.info('home_page_rendered')
 
   return (
     <main style={{ padding: 24, fontFamily: 'system-ui' }}>

@@ -27,7 +27,7 @@ describe('redact on analytics payloads', () => {
     expect(provider.events[0].properties).toEqual(clean)
     expect(provider.screens[0].params).toEqual(clean)
     expect(provider.errors[0].extra).toEqual(clean)
-    expect(transport.entries[1].context).toEqual({ properties: clean })
+    expect(transport.entries[1].context).toEqual({ feature: 'f', properties: clean })
     expect(payload).toEqual(snapshot)
   })
 
@@ -63,7 +63,7 @@ describe('redact on analytics payloads', () => {
     emit.event('none')
     emit.logFeature('f', 'n', 'text')
     expect(provider.events[0].properties).toBeUndefined()
-    expect(transport.entries[0].context).toEqual({ properties: 'text' })
+    expect(transport.entries[0].context).toEqual({ feature: 'f', properties: 'text' })
   })
 })
 

@@ -26,7 +26,7 @@ const app = Fastify({ logger: false })
 await app.register(loggerPlugin, { logger: emit })
 
 app.get('/orders', async (req) => {
-  req.log_.info('fetching orders')
+  req.log_.info('orders_listed')
   // req.log_ is a child logger with { requestId, method, path } already bound
   return { orders: [] }
 })
@@ -47,7 +47,7 @@ import type { LoggerPluginOptions } from 'emit-io-fastify'
 await app.register(loggerPlugin, {
   logger: emit, // required: EmitIoStrategy instance
   requestIdHeader: 'x-request-id', // default: 'x-request-id'
-  autoLog: true,                   // default: true — logs request-start and request-complete
+  autoLog: true,                   // default: true — logs request_start and request_complete
 })
 ```
 
@@ -63,8 +63,8 @@ After registration, every request has:
 ```typescript
 app.get('/users/:id', async (req) => {
   const { id } = req.params as { id: string }
-  req.log_.info('get user', { userId: id })
-  req.log_.captureError('Users', 'not_found', false, new Error('404'), { id })
+  req.log_.info('get_user', { userId: id })
+  req.log_.captureError('users', 'not_found', false, new Error('404'), { id })
   return { user: null }
 })
 ```
@@ -73,10 +73,10 @@ app.get('/users/:id', async (req) => {
 
 When `autoLog: true` (default):
 
-- `onRequest` — logs `request-start` with `{ method, path }`
-- `onError` — logs `request-failed` at ERROR with `{ method, path, durationMs, error }`, and the error with its stack as `entry.error`. Also with `autoLog: false`.
-- `onResponse` — logs `request-complete` with `{ status, durationMs }`, also after an error
-- When the client disconnects before the response, `request-aborted` with `{ durationMs }` is logged instead
+- `onRequest` — logs `request_start` with `{ method, path }`
+- `onError` — logs `request_failed` at ERROR with `{ method, path, durationMs, error }`, and the error with its stack as `entry.error`. Also with `autoLog: false`.
+- `onResponse` — logs `request_complete` with `{ status, durationMs }`, also after an error
+- When the client disconnects before the response, `request_aborted` with `{ durationMs }` is logged instead
 
 `path` never contains the query string.
 
@@ -93,7 +93,7 @@ app.get('/orders', async () => {
 })
 
 async function processOrder() {
-  emit.info('order processed') // context: { requestId, method, path }
+  emit.info('order_processed') // context: { requestId, method, path }
 }
 ```
 

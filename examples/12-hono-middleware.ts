@@ -18,13 +18,13 @@ app.use('*', loggerMiddleware({ logger: emit }))
 
 app.get('/', (c) => {
   const log = c.get('logger')
-  log.info('home request handled')
+  log.info('home_request_handled')
   return c.text('hello')
 })
 
 app.get('/items/:id', (c) => {
   const log = c.get('logger')
-  log.info('fetching item', { itemId: c.req.param('id') })
+  log.info('item_requested', { itemId: c.req.param('id') })
   return c.json({ id: c.req.param('id'), name: 'Widget' })
 })
 

@@ -4,8 +4,8 @@ import { AppState, type AppStateStatus } from 'react-native'
 
 /**
  * Tracks AppState transitions and emits analytics events:
- *   - app-foreground when active
- *   - app-background when background/inactive
+ *   - app_foreground when active
+ *   - app_background when background/inactive
  */
 export function useAppStateAnalytics(client: EmitIoStrategy): void {
   const prevState = useRef<AppStateStatus>(AppState.currentState)
@@ -16,9 +16,9 @@ export function useAppStateAnalytics(client: EmitIoStrategy): void {
       const isActive = next === 'active'
 
       if (!wasActive && isActive) {
-        client.event?.('app-foreground' as any, {})
+        client.event?.('app_foreground' as any, {})
       } else if (wasActive && !isActive) {
-        client.event?.('app-background' as any, { reason: next })
+        client.event?.('app_background' as any, { reason: next })
       }
       prevState.current = next
     }

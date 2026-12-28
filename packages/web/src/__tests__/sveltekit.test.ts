@@ -26,11 +26,11 @@ describe('loggerHandle', () => {
     })
 
     expect(response.headers.get('x-request-id')).toBe('r1')
-    expect(messages()).toEqual(['request-start', 'from locals', 'work', 'request-complete'])
+    expect(messages()).toEqual(['request_start', 'from locals', 'work', 'request_complete'])
     const request = { requestId: 'r1', method: 'GET', path: '/orders' }
     expect(entry('from locals').context).toMatchObject(request)
     expect(entry('work').context).toMatchObject(request)
-    expect(entry('request-complete').context).toMatchObject({ status: 200, name: 'r1' })
+    expect(entry('request_complete').context).toMatchObject({ status: 200, name: 'r1' })
   })
 
   it('does not mix concurrent requests', async () => {
@@ -45,7 +45,7 @@ describe('loggerHandle', () => {
       ),
     )
     const entries = transport.entries.filter((e) =>
-      ['work', 'request-complete'].includes(e.message),
+      ['work', 'request_complete'].includes(e.message),
     )
     expect(entries).toHaveLength(6)
     for (const { context } of entries) expect(context?.name).toBe(context?.requestId)
@@ -61,8 +61,8 @@ describe('loggerHandle', () => {
       resolve: () => Promise.reject(thrown),
     })
     await expect(response).rejects.toBe(thrown)
-    expect(messages()).toEqual(['request-start', 'request-complete'])
-    expect(entry('request-complete').context).toMatchObject({ status })
+    expect(messages()).toEqual(['request_start', 'request_complete'])
+    expect(entry('request_complete').context).toMatchObject({ status })
   })
 
   it('logs an error of a later hook once, also when handleError gets it too', async () => {
@@ -76,8 +76,8 @@ describe('loggerHandle', () => {
     await expect(response).rejects.toBe(error)
     loggerHandleError()({ error, event: { ...event }, status: 500 } as any)
 
-    expect(messages()).toEqual(['request-start', 'request-failed'])
-    expect(entry('request-failed').error).toBe(error)
+    expect(messages()).toEqual(['request_start', 'request_failed'])
+    expect(entry('request_failed').error).toBe(error)
   })
 
   it('keeps a redirect with immutable headers', async () => {
@@ -99,24 +99,24 @@ describe('loggerHandle', () => {
       event,
       resolve: () => eventStream(['1', '2']),
     })
-    expect(messages()).toEqual(['request-start'])
+    expect(messages()).toEqual(['request_start'])
     expect(await response.text()).toBe('data: 1\n\ndata: 2\n\n')
-    expect(entry('request-complete').context).toMatchObject({ status: 200 })
+    expect(entry('request_complete').context).toMatchObject({ status: 200 })
     await waitUntil.mock.calls[0]?.[0]
     expect(transport.flushCalls).toBe(1)
   })
 
-  it('logs request-aborted when the client leaves an event stream', async () => {
+  it('logs request_aborted when the client leaves an event stream', async () => {
     const { emit, messages } = setup()
     const response = await loggerHandle({ logger: emit })({
       event: createEvent(),
       resolve: () => eventStream(['1', '2', '3']),
     })
     await response.body?.cancel()
-    expect(messages()).toEqual(['request-start', 'request-aborted'])
+    expect(messages()).toEqual(['request_start', 'request_aborted'])
   })
 
-  it('logs request-failed when an event stream breaks', async () => {
+  it('logs request_failed when an event stream breaks', async () => {
     const { emit, entry } = setup()
     const error = new Error('stream broke')
     const response = await loggerHandle({ logger: emit })({
@@ -124,7 +124,7 @@ describe('loggerHandle', () => {
       resolve: () => eventStream(['1'], error),
     })
     await expect(response.text()).rejects.toThrow('stream broke')
-    expect(entry('request-failed').error).toBe(error)
+    expect(entry('request_failed').error).toBe(error)
   })
 
   it('gives a request that the app makes to itself the same id', async () => {
@@ -147,7 +147,7 @@ describe('loggerHandle', () => {
     expect(messages()).toEqual([])
     const failed = handle({ event: createEvent(), resolve: () => Promise.reject(new Error('x')) })
     await expect(failed).rejects.toThrow('x')
-    expect(messages()).toEqual(['request-failed'])
+    expect(messages()).toEqual(['request_failed'])
   })
 })
 
@@ -172,14 +172,14 @@ describe('loggerHandleError', () => {
       message: 'sorry',
     }))
     expect(result).toEqual({ message: 'sorry' })
-    expect(messages()).toEqual(['request-start', 'request-failed'])
-    expect(entry('request-failed').error).toBe(error)
-    expect(entry('request-failed').context).toMatchObject({ status: 500 })
+    expect(messages()).toEqual(['request_start', 'request_failed'])
+    expect(entry('request_failed').error).toBe(error)
+    expect(entry('request_failed').context).toMatchObject({ status: 500 })
   })
 
   it('logs it as failed even if SvelteKit answers with 200, as for __data.json', async () => {
     const { messages } = await run({ error, kind: 'unknown' }, 200, async () => undefined)
-    expect(messages()).toEqual(['request-start', 'request-failed'])
+    expect(messages()).toEqual(['request_start', 'request_failed'])
   })
 
   it.each([
@@ -188,8 +188,8 @@ describe('loggerHandleError', () => {
     [{ error, kind: 'unknown' }, () => ({ status: 404 })],
   ])('ignores errors below 500: %o', async (input, handler) => {
     const { messages, entry } = await run(input, 404, handler)
-    expect(messages()).toEqual(['request-start', 'request-complete'])
-    expect(entry('request-complete').context).toMatchObject({ status: 404 })
+    expect(messages()).toEqual(['request_start', 'request_complete'])
+    expect(entry('request_complete').context).toMatchObject({ status: 404 })
   })
 
   it('writes to the console, as SvelteKit does, when loggerHandle did not run', () => {

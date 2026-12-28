@@ -11,13 +11,13 @@ const ai = createAI({
   onRun: (run) => emit.debug('usage', { tokens: run.usage, costUsd: run.costUsd }),
 })
 
-// Once, at startup: every call of the AI SDK 7 is logged as ai-complete, ai-failed or ai-aborted
+// Once, at startup: every call of the AI SDK 7 is logged as ai_complete, ai_failed or ai_aborted
 registerTelemetry(ai.telemetry)
 
 type Context = { waitUntil(promise: Promise<unknown>): void }
 
 export default {
-  // request-complete is logged when the stream ends, with the plan, the tokens and the cost
+  // request_complete is logged when the stream ends, with the plan, the tokens and the cost
   fetch: instrumentFetch(
     async (request: Request, _env: unknown, _ctx: Context) => {
       const { prompt } = (await request.json()) as { prompt: string }

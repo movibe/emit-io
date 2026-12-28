@@ -21,7 +21,7 @@ export const cities = [
 ]
 /** The keys of each list with bars, and their weights in the shop */
 export const lists = {
-  funnel: ['product-viewed', 'checkout-started', 'purchase'],
+  funnel: ['product_viewed', 'checkout_started', 'purchase'],
   method: { pix: 5, card: 6, wallet: 3 },
   country: [...new Set(cities.map((city) => city[1]))],
   city: cities.map((city) => city[0]),
@@ -114,18 +114,18 @@ export function createShop() {
     const [run] = runs
     const calls = []
     if (timeouts > 2 && time % 2) {
-      calls.push(['error', '[checkout] payment', { message: 'Payment timeout' }])
+      calls.push(['error', 'checkout_payment', { message: 'Payment timeout' }])
     } else if (order) {
       const [city, country] = cities[order.city]
       calls.push(['event', 'purchase', { total: order.total, method: order.method, country, city }])
     }
-    if (second.warn > 5) calls.push(['warn', 'payment slow', { ms: second.p95 }])
+    if (second.warn > 5) calls.push(['warn', 'payment_slow', { ms: second.p95 }])
     else if (time % 3 === 0) {
-      calls.push(['log', 'ai-complete', { 'ai.name': run.feature, 'ai.calls': 1 }])
+      calls.push(['log', 'ai_complete', { 'ai.name': run.feature, 'ai.calls': 1 }])
     } else if (time % 3 === 1) {
       calls.push([
         'log',
-        'request-complete',
+        'request_complete',
         { path: '/checkout', status: 201, durationMs: count(80, 190) },
       ])
     }
@@ -162,8 +162,8 @@ export function getBars(shop, list) {
   }
   const rows = {
     funnel: () => [
-      ['product-viewed', total(shop, (second) => second.views)],
-      ['checkout-started', total(shop, (second) => second.checkouts)],
+      ['product_viewed', total(shop, (second) => second.views)],
+      ['checkout_started', total(shop, (second) => second.checkouts)],
       ['purchase', orders(shop).length],
     ],
     method: () => sum(orders(shop), (order) => order.method),

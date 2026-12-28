@@ -41,9 +41,9 @@ describe('loggerPlugin for Elysia', () => {
     const response = await get('/orders')
     expect(await response.text()).toBe('r1')
     expect(response.headers.get('x-request-id')).toBe('r1')
-    expect(messages()).toEqual(['request-start', 'from context', 'work', 'request-complete'])
+    expect(messages()).toEqual(['request_start', 'from context', 'work', 'request_complete'])
     expect(entry('work').context).toMatchObject({ requestId: 'r1', path: '/orders' })
-    expect(entry('request-complete').context).toMatchObject({ name: 'r1', status: 200 })
+    expect(entry('request_complete').context).toMatchObject({ name: 'r1', status: 200 })
   })
 
   it('does not mix concurrent requests', async () => {
@@ -59,8 +59,8 @@ describe('loggerPlugin for Elysia', () => {
     const response = await get('/boom')
     expect(response.status).toBe(500)
     expect(response.headers.get('x-request-id')).toBe('r1')
-    expect(messages()).toEqual(['request-start', 'request-failed'])
-    expect(entry('request-failed').error).toMatchObject({ message: 'boom' })
+    expect(messages()).toEqual(['request_start', 'request_failed'])
+    expect(entry('request_failed').error).toMatchObject({ message: 'boom' })
   })
 
   it.each([
@@ -71,16 +71,16 @@ describe('loggerPlugin for Elysia', () => {
   ])('completes %s with %i', async (path, status) => {
     const { get, entry, messages } = createApp()
     expect((await get(path)).status).toBe(status)
-    expect(messages()).toEqual(['request-start', 'request-complete'])
-    expect(entry('request-complete').context).toMatchObject({ status })
+    expect(messages()).toEqual(['request_start', 'request_complete'])
+    expect(entry('request_complete').context).toMatchObject({ status })
   })
 
   it('ends an event stream when its body ends', async () => {
     const { get, messages } = createApp()
     const response = await get('/stream')
-    expect(messages()).toEqual(['request-start'])
+    expect(messages()).toEqual(['request_start'])
     await response.text()
-    expect(messages()).toEqual(['request-start', 'request-complete'])
+    expect(messages()).toEqual(['request_start', 'request_complete'])
   })
 
   it('works inside another plugin', async () => {
@@ -88,7 +88,7 @@ describe('loggerPlugin for Elysia', () => {
     const plugin = new Elysia({ name: 'logger' }).use(loggerPlugin({ logger: emit }))
     const app = new Elysia().use(plugin).get('/', ({ requestId }) => requestId)
     await app.handle(new Request('http://localhost/'))
-    expect(messages()).toEqual(['request-start', 'request-complete'])
+    expect(messages()).toEqual(['request_start', 'request_complete'])
   })
 
   it('rejects `aot: false`, where Elysia ignores wrap()', () => {

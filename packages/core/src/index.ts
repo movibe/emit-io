@@ -2,6 +2,7 @@ import { type AuditEvent, type AuditRecord, markAudit } from './audit.js'
 import { bindRequest, captureContext, getBoundRequest, getContext } from './context.js'
 import { guard, settlesWithin } from './guard.js'
 import { createId } from './id.js'
+import { toSnakeCase } from './names.js'
 import { mask } from './plugins/mask.js'
 import type {
   AnalyticsProvider,
@@ -216,8 +217,8 @@ export class EmitIoStrategy<
   }
 
   /**
-   * Adds fields to the entry that ends the current request (`request-complete`, `request-failed` or
-   * `request-aborted`), so that one entry tells the whole story. Plain objects are merged, anything
+   * Adds fields to the entry that ends the current request (`request_complete`, `request_failed` or
+   * `request_aborted`), so that one entry tells the whole story. Plain objects are merged, anything
    * else is replaced. Pass a function to compute the fields from the ones already there.
    *
    * ```ts
@@ -374,6 +375,11 @@ export class EmitIoStrategy<
   // captureError() — analytics error
   // ============================================================
 
+  /**
+   * Reports an error to the providers, and logs it as `feature_name`:
+   * `captureError('checkout', 'payment_failed', true, err)` writes `checkout_payment_failed`, with
+   * `feature` and `critical` in its context.
+   */
   captureError(
     feature: string,
     name: string,
@@ -382,9 +388,9 @@ export class EmitIoStrategy<
     extra?: Record<string, unknown>,
   ): void {
     // Always emit to transport (structural log) regardless of consent
-    const message = `[${feature}] ${name}`
+    const message = toSnakeCase(`${feature}_${name}`)
     this.emitToTransports(
-      this.createEntry(LogLevelEnum.ERROR, message, { ...extra, critical }, err),
+      this.createEntry(LogLevelEnum.ERROR, message, { feature, ...extra, critical }, err),
     )
     // Analytics error gate: only call providers if errors consent is granted
     if (this.state.consent.errors === false) return
@@ -401,7 +407,7 @@ export class EmitIoStrategy<
   // ============================================================
 
   /**
-   * Initializes the providers once, replays the buffered calls and emits `app-open`. State is
+   * Initializes the providers once, replays the buffered calls and emits `app_open`. State is
    * shared with children, so calling it on any of them has the same effect.
    */
   init(): void {
@@ -418,7 +424,7 @@ export class EmitIoStrategy<
     state.preInitBuffer = undefined
 
     if (state.emitAppOpenOnInit) {
-      this.event('app-open' as any)
+      this.event('app_open' as any)
     }
   }
 
@@ -442,13 +448,14 @@ export class EmitIoStrategy<
   // logFeature() — analytics info
   // ============================================================
 
+  /** Logs the use of a feature as `feature_name`, if the analytics consent allows it. */
   logFeature(
     feature: string,
     name: string,
     properties?: Record<string, any> | string | boolean,
   ): void {
-    const message = `[${feature}] ${name}`
-    const entry = this.createEntry(LogLevelEnum.INFO, message, { properties })
+    const message = toSnakeCase(`${feature}_${name}`)
+    const entry = this.createEntry(LogLevelEnum.INFO, message, { feature, properties })
     this.track(() => {
       const safe = this.preparePayload(message, properties)
       if (!safe) return
@@ -550,6 +557,7 @@ export { HTTPTransport } from './http-transport.js'
 export { createId } from './id.js'
 export type { JSONTransportOptions } from './json-transport.js'
 export { JSONTransport } from './json-transport.js'
+export { toSnakeCase } from './names.js'
 export type {
   MaskOptions,
   NormalizeStackOptions,

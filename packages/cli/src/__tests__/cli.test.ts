@@ -267,6 +267,54 @@ describe('audit verify', () => {
   })
 })
 
+describe('doctor on names', () => {
+  const names = (checks: ReturnType<typeof diagnose>) =>
+    checks
+      .filter(({ message }) => /name|renamed/.test(message))
+      .map(({ status, message, fix }) => `${status} ${message} -> ${fix}`)
+
+  test('points out names in another format and names emit-io renamed', async () => {
+    await write({
+      'package.json': {},
+      'src/log.ts':
+        "import { EmitIoStrategy } from 'emit-io-core'\nexport const log = new EmitIoStrategy()\n",
+      'src/app.ts': [
+        "import { log } from './log'",
+        "log.info('user_logged')",
+        "log.event('$pageview')",
+        "log.warn('Payment slow', { ms: 1 })",
+        "this.log.event(\n  'order-created')",
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: it is the code of the project
+        'log.info(`order ${id} created`)',
+        "log.info('usuário_logado')",
+        "const failed = msg === 'request-failed'",
+        "log.event('app-open')",
+        "other.info('Not ours')",
+      ].join('\n'),
+    })
+    expect(names(diagnose(dir))).toEqual([
+      "warn src/app.ts:4 the name 'Payment slow' is not in English snake_case -> Use 'payment_slow'",
+      "warn src/app.ts:5 the name 'order-created' is not in English snake_case -> Use 'order_created'",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: it is the name in the message
+      'warn src/app.ts:7 the name `order ${id} created` changes with its values, so it cannot be counted or searched -> Use a fixed name such as user_logged, and pass the values as the second argument',
+      "warn src/app.ts:8 the name 'usuário_logado' is not in English snake_case -> Use an English name such as 'user_logged'",
+      "warn src/app.ts:9 has 'request-failed', which emit-io renamed in version 5 -> Use 'request_failed'",
+      "warn src/app.ts:10 has 'app-open', which emit-io renamed in version 5 -> Use 'app_open'",
+    ])
+  })
+
+  test('lists ten and counts the rest', async () => {
+    const calls = Array.from({ length: 13 }, (_, i) => `emit.info('Name ${i}')`)
+    await write({
+      'package.json': {},
+      'a.ts': `import 'emit-io-core'\nconst emit = new EmitIoStrategy()\n${calls.join('\n')}`,
+    })
+    const found = names(diagnose(dir))
+    expect(found).toHaveLength(11)
+    expect(found[10]).toContain('3 more names')
+  })
+})
+
 describe('doctor', () => {
   const installed = (name: string, version: string) => ({
     [`node_modules/${name}/package.json`]: { name, version },

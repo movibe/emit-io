@@ -33,7 +33,7 @@ describe('loggerMiddleware for TanStack Start', () => {
     expect(context.requestId).toBe('r1')
     expect(await response.text()).toBe('r1')
     expect(response.headers.get('x-request-id')).toBe('r1')
-    expect(messages()).toEqual(['request-start', 'from context', 'work', 'request-complete'])
+    expect(messages()).toEqual(['request_start', 'from context', 'work', 'request_complete'])
     expect(entry('work').context).toMatchObject({ requestId: 'r1', path: '/orders' })
   })
 
@@ -41,23 +41,23 @@ describe('loggerMiddleware for TanStack Start', () => {
     const { emit, entry, messages } = setup()
     const error = new Error('boom')
     await expect(run({ logger: emit }, () => Promise.reject(error))).rejects.toBe(error)
-    expect(messages()).toEqual(['request-start', 'request-failed'])
-    expect(entry('request-failed').error).toBe(error)
+    expect(messages()).toEqual(['request_start', 'request_failed'])
+    expect(entry('request_failed').error).toBe(error)
   })
 
   it('completes a thrown response', async () => {
     const { emit, entry } = setup()
     const response = new Response(null, { status: 307, headers: { location: '/' } })
     await expect(run({ logger: emit }, () => Promise.reject(response))).rejects.toBe(response)
-    expect(entry('request-complete').context).toMatchObject({ status: 307 })
+    expect(entry('request_complete').context).toMatchObject({ status: 307 })
   })
 
   it('ends an event stream when its body ends', async () => {
     const { emit, messages } = setup()
     const { response } = await run({ logger: emit }, () => eventStream(['1', '2']))
-    expect(messages()).toEqual(['request-start'])
+    expect(messages()).toEqual(['request_start'])
     await response.text()
-    expect(messages()).toEqual(['request-start', 'request-complete'])
+    expect(messages()).toEqual(['request_start', 'request_complete'])
   })
 })
 
@@ -71,20 +71,20 @@ describe('loggerFunctionMiddleware', () => {
       return new Response('{}')
     }
     await run({ logger: emit }, handler, 'serverFn')
-    expect(messages()).toEqual(['request-start', 'request-failed'])
-    expect(entry('request-failed').error).toBe(error)
+    expect(messages()).toEqual(['request_start', 'request_failed'])
+    expect(entry('request_failed').error).toBe(error)
   })
 
   it.each([
-    [500, 'request-failed'],
-    [200, 'request-complete'],
+    [500, 'request_failed'],
+    [200, 'request_complete'],
   ])('while rendering, a page with status %i logs %s', async (status, message) => {
     const { emit, messages } = setup()
     await run({ logger: emit }, async (context) => {
       await callFunction(context, () => Promise.reject(error)).catch(() => {})
       return new Response('', { status })
     })
-    expect(messages()).toEqual(['request-start', message])
+    expect(messages()).toEqual(['request_start', message])
   })
 
   it.each([
@@ -97,7 +97,7 @@ describe('loggerFunctionMiddleware', () => {
       return new Response('{}')
     }
     await run({ logger: emit }, handler, 'serverFn')
-    expect(messages()).toEqual(['request-start', 'request-complete'])
+    expect(messages()).toEqual(['request_start', 'request_complete'])
   })
 
   it('works without loggerMiddleware', async () => {

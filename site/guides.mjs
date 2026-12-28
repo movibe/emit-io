@@ -318,7 +318,7 @@ export const guides = [
         { h2: 'Catch the errors of pages and server actions' },
         { code: 'next/instrumentation.ts' },
         {
-          p: 'This hook exists since Next.js 15. An error in a wrapped route appears twice: once as `route-failed` and once as `request-failed`. These are log entries, not issues in Sentry.',
+          p: 'This hook exists since Next.js 15. An error in a wrapped route appears twice: once as `route_failed` and once as `request_failed`. These are log entries, not issues in Sentry.',
         },
         { h2: 'Add Sentry' },
         {
@@ -362,7 +362,7 @@ export const guides = [
         { h2: 'Capture os erros de páginas e server actions' },
         { code: 'next/instrumentation.ts' },
         {
-          p: 'Esse gancho existe desde o Next.js 15. Um erro em uma rota envolvida aparece duas vezes: como `route-failed` e como `request-failed`. São entradas de log, não issues no Sentry.',
+          p: 'Esse gancho existe desde o Next.js 15. Um erro em uma rota envolvida aparece duas vezes: como `route_failed` e como `request_failed`. São entradas de log, não issues no Sentry.',
         },
         { h2: 'Inclua o Sentry' },
         {

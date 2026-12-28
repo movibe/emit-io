@@ -16,7 +16,7 @@ export type StartRequestOptions = {
    * digits or `. _ : / + = @ -`; anything else is replaced with a generated UUID.
    */
   requestId?: unknown
-  /** Log request-start and request-complete (default true). Failures are always logged. */
+  /** Log request_start and request_complete (default true). Failures are always logged. */
   autoLog?: boolean
 }
 
@@ -30,9 +30,9 @@ export type RequestLifecycle = {
   run<T>(fn: () => T): T
   /** What `logger.set()` has added so far. complete, fail and abort log it. */
   readonly fields: Readonly<Record<string, unknown>>
-  /** Logs request-complete */
+  /** Logs request_complete */
   complete(status: number): void
-  /** Logs request-aborted: the client disconnected before the response ended */
+  /** Logs request_aborted: the client disconnected before the response ended */
   abort(): void
   /** Logs request-failed. `err` may be anything that was thrown. */
   fail(err: unknown, status?: number): void
@@ -58,7 +58,7 @@ function getErrorMessage(err: unknown): string {
 
 /**
  * Starts the lifecycle of one HTTP request: request id, child logger, async context and the
- * request-start / request-complete / request-failed entries. Shared by all server adapters.
+ * request_start / request_complete / request_failed entries. Shared by all server adapters.
  */
 export function startRequest(logger: AnyEmitter, options: StartRequestOptions): RequestLifecycle {
   const { method, url, autoLog = true } = options
@@ -71,7 +71,7 @@ export function startRequest(logger: AnyEmitter, options: StartRequestOptions): 
   bindRequest(child, request)
   const startedAt = Date.now()
 
-  if (autoLog) child.info('request-start', { method, path })
+  if (autoLog) child.info('request_start', { method, path })
 
   return {
     requestId,
@@ -85,16 +85,16 @@ export function startRequest(logger: AnyEmitter, options: StartRequestOptions): 
       request.open = false
       if (!autoLog) return
       const durationMs = Date.now() - startedAt
-      child.info('request-complete', { ...request.values, status, durationMs })
+      child.info('request_complete', { ...request.values, status, durationMs })
     },
     abort() {
       request.open = false
       if (!autoLog) return
-      child.info('request-aborted', { ...request.values, durationMs: Date.now() - startedAt })
+      child.info('request_aborted', { ...request.values, durationMs: Date.now() - startedAt })
     },
     fail(err, status) {
       request.open = false
-      child.error('request-failed', {
+      child.error('request_failed', {
         ...request.values,
         method,
         path,
@@ -209,7 +209,7 @@ export type InstrumentFetchOptions = {
   logger: AnyEmitter
   /** Header read from the request and set on the response (default 'x-request-id') */
   requestIdHeader?: string
-  /** Log request-start and request-complete (default true). Failures are always logged. */
+  /** Log request_start and request_complete (default true). Failures are always logged. */
   autoLog?: boolean
 }
 

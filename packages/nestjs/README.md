@@ -17,7 +17,7 @@ import { EmitIoStrategy, JSONTransport, LogLevelEnum } from 'emit-io-core'
 import { EmitIoModule } from 'emit-io-nestjs'
 
 const emit = new EmitIoStrategy({
-  emitAppOpenOnInit: false, // the module calls init(), which emits 'app-open' by default
+  emitAppOpenOnInit: false, // the module calls init(), which emits 'app_open' by default
   transports: [new JSONTransport({ minLevel: LogLevelEnum.INFO })],
 })
 
@@ -53,8 +53,8 @@ export class OrdersService {
 
   async find(id: string) {
     // Both entries have the { requestId, method, path } of the current request
-    this.logger.log('finding order', { id })
-    this.emit.info('finding order', { id })
+    this.logger.log('order_requested', { id })
+    this.emit.info('order_requested', { id })
   }
 }
 ```
@@ -67,7 +67,7 @@ export class OrdersService {
 EmitIoModule.forRoot({
   logger: emit, // required: EmitIoStrategy instance
   requestIdHeader: 'x-request-id', // default: 'x-request-id'
-  autoLog: true,                   // default: true — logs request-start and request-complete
+  autoLog: true,                   // default: true — logs request_start and request_complete
   captureErrors: true,             // default: true — reports unexpected errors with captureError()
   isGlobal: true,                  // default: true
 })
@@ -117,9 +117,9 @@ Levels are set with `minLevel` of each transport. The `logger: ['error', 'warn']
 
 | Entry | Level | Fields |
 |---|---|---|
-| `request-start` | INFO | `method, path` |
-| `request-complete` | INFO | `status, durationMs` |
-| `request-aborted` | INFO | `durationMs`; the connection closed before the response was sent |
+| `request_start` | INFO | `method, path` |
+| `request_complete` | INFO | `status, durationMs` |
+| `request_aborted` | INFO | `durationMs`; the connection closed before the response was sent |
 
 `autoLog: false` silences all three.
 
@@ -131,8 +131,8 @@ An unexpected error in a handler, pipe, or inner interceptor is reported with `l
 
 A failed request logs:
 
-1. `[OrdersController] find` at `ERROR`, with the error. Analytics providers receive it too.
-2. `request-complete` at `INFO`, with status 500.
+1. `orders_controller_find` at `ERROR`, with the error. Analytics providers receive it too.
+2. `request_complete` at `INFO`, with status 500.
 
 Nest also logs unexpected errors itself. With `app.useLogger(app.get(EmitIoLogger))`, that second copy is left out. With another logger, Nest writes it there.
 

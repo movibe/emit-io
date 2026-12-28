@@ -100,11 +100,11 @@ export type RunRecorder = {
   call(call: ModelCall): void
   /** Records one tool that was requested or executed */
   tool(tool: { name: string; durationMs?: number; error?: unknown }): void
-  /** Logs ai-complete. `output` is logged only with `capture.output`. */
+  /** Logs ai_complete. `output` is logged only with `capture.output`. */
   end(output?: string): void
-  /** Logs ai-failed */
+  /** Logs ai_failed */
   fail(error: unknown): void
-  /** Logs ai-aborted: the user or the client gave up */
+  /** Logs ai_aborted: the user or the client gave up */
   abort(): void
 }
 
@@ -114,9 +114,9 @@ function reportFailure(error: unknown): void {
 }
 
 const MESSAGES = {
-  complete: 'ai-complete',
-  failed: 'ai-failed',
-  aborted: 'ai-aborted',
+  complete: 'ai_complete',
+  failed: 'ai_failed',
+  aborted: 'ai_aborted',
 } as const
 
 export function getErrorMessage(error: unknown): string {

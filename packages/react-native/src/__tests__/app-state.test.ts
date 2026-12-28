@@ -37,20 +37,20 @@ describe('useAppStateAnalytics', () => {
     expect(AppState.addEventListener).toHaveBeenCalledWith('change', expect.any(Function))
   })
 
-  test('fires app-background on active → background', () => {
+  test('fires app_background on active → background', () => {
     const client = { event: vi.fn() } as any
     renderHook(() => useAppStateAnalytics(client))
     ;(AppState as any).__triggerChange('background')
-    expect(client.event).toHaveBeenCalledWith('app-background', { reason: 'background' })
+    expect(client.event).toHaveBeenCalledWith('app_background', { reason: 'background' })
   })
 
-  test('fires app-foreground on background → active', () => {
+  test('fires app_foreground on background → active', () => {
     const client = { event: vi.fn() } as any
     renderHook(() => useAppStateAnalytics(client))
     ;(AppState as any).__triggerChange('background')
     client.event.mockClear()
     ;(AppState as any).__triggerChange('active')
-    expect(client.event).toHaveBeenCalledWith('app-foreground', {})
+    expect(client.event).toHaveBeenCalledWith('app_foreground', {})
   })
 
   test('does not double-fire on same state', () => {
@@ -60,11 +60,11 @@ describe('useAppStateAnalytics', () => {
     expect(client.event).not.toHaveBeenCalled()
   })
 
-  test('active → inactive → background is a single app-background', () => {
+  test('active → inactive → background is a single app_background', () => {
     const client = { event: vi.fn() } as any
     renderHook(() => useAppStateAnalytics(client))
     ;(AppState as any).__triggerChange('inactive')
     ;(AppState as any).__triggerChange('background')
-    expect(client.event.mock.calls).toEqual([['app-background', { reason: 'inactive' }]])
+    expect(client.event.mock.calls).toEqual([['app_background', { reason: 'inactive' }]])
   })
 })

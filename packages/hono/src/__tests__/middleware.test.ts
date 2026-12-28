@@ -47,7 +47,7 @@ describe('loggerMiddleware', () => {
     expect(res.headers.get('x-request-id')).toBe('test-id')
   })
 
-  test('logs request-start and request-complete', async () => {
+  test('logs request_start and request_complete', async () => {
     const logger = createMockEmitIoStrategy()
     const app = new Hono()
     app.use('*', loggerMiddleware({ logger }))

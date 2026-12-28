@@ -25,7 +25,7 @@ test('an event stream is logged when it ends, with the fields of the request', a
   await res.text()
   expect(transport.entries).toHaveLength(1)
   expect(transport.entries[0]).toMatchObject({
-    message: 'route-handled',
+    message: 'route_handled',
     context: { status: 200, tokens: 7, path: '/chat' },
   })
 })
@@ -33,12 +33,12 @@ test('an event stream is logged when it ends, with the fields of the request', a
 test('a client that leaves is not a failure, a broken stream is', async () => {
   const left = serve({ pull: (controller) => controller.enqueue(new Uint8Array(1)) })
   await (await left.response).body?.cancel()
-  expect(left.transport.entries[0].message).toBe('request-aborted')
+  expect(left.transport.entries[0].message).toBe('request_aborted')
 
   const broken = serve({ pull: (controller) => controller.error(new Error('boom')) })
   await expect((await broken.response).text()).rejects.toThrow('boom')
   expect(broken.transport.entries[0]).toMatchObject({
-    message: 'route-failed',
+    message: 'route_failed',
     error: new Error('boom'),
   })
 })
@@ -85,5 +85,5 @@ test('HEAD does not wait for an event stream', async () => {
   )
   const request = new NextRequest('http://x/chat', { method: 'HEAD' })
   await route(request, { params: Promise.resolve({}) })
-  expect(transport.entries[0]).toMatchObject({ message: 'route-handled', context: { status: 200 } })
+  expect(transport.entries[0]).toMatchObject({ message: 'route_handled', context: { status: 200 } })
 })

@@ -10,22 +10,22 @@ const emit = new EmitIoStrategy({
 
 async function processRequest(traceId: string, requestId: string) {
   await runWithContext({ traceId, requestId }, async () => {
-    emit.info('request started')    // context: { traceId, requestId }
+    emit.info('request_started')    // context: { traceId, requestId }
 
     await fetchUser('usr-1')          // context flows into nested calls automatically
     await writeAuditLog()
 
-    emit.info('request complete')   // context: { traceId, requestId }
+    emit.info('request_complete')   // context: { traceId, requestId }
   })
 }
 
 async function fetchUser(id: string) {
   // No manual context passing needed — ALS provides it
-  emit.debug('fetching user', { id })
+  emit.debug('user_requested', { id })
 }
 
 async function writeAuditLog() {
-  emit.debug('writing audit log')
+  emit.debug('audit_log_written')
 }
 
 await processRequest('trace-xyz', 'req-001')

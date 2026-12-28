@@ -32,8 +32,8 @@ describe('pre-init buffer — disabled (default)', () => {
     })
 
     // Without preInitBuffer, events go directly to providers (no queuing, no withholding)
-    logger.event('app-open' as any, {})
-    expect(provider.event).toHaveBeenCalledWith('app-open', {})
+    logger.event('app_open' as any, {})
+    expect(provider.event).toHaveBeenCalledWith('app_open', {})
   })
 
   test('without buffer config, events after init are also delivered normally', () => {
@@ -44,8 +44,8 @@ describe('pre-init buffer — disabled (default)', () => {
     })
 
     logger.init()
-    logger.event('app-open' as any, {})
-    expect(provider.event).toHaveBeenCalledWith('app-open', {})
+    logger.event('app_open' as any, {})
+    expect(provider.event).toHaveBeenCalledWith('app_open', {})
   })
 })
 
@@ -58,7 +58,7 @@ describe('pre-init buffer — enabled', () => {
       preInitBuffer: {},
     })
 
-    logger.event('app-open' as any, {})
+    logger.event('app_open' as any, {})
     expect(provider.event).not.toHaveBeenCalled()
   })
 

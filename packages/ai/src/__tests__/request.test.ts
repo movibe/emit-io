@@ -49,9 +49,9 @@ test('registered once, the entry that ends a streamed request has the totals', a
   expect(await response.text()).toContain('hello')
 
   expect(transport.entries.map((entry) => entry.message)).toEqual([
-    'request-start',
-    'ai-complete',
-    'request-complete',
+    'request_start',
+    'ai_complete',
+    'request_complete',
   ])
   const [start, run, end] = transport.entries
   expect(run.context?.requestId).toBe(start.context?.requestId)

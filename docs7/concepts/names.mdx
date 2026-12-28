@@ -1,0 +1,21 @@
+---
+title: "Names"
+description: "One format for logs and events: snake_case in English, such as user_logged."
+---
+
+{/* Written by scripts/docs7.mjs from README.md. Edit that file. */}
+
+Logs and events use the same format: `snake_case`, in English, with the thing first and then what happened to it.
+
+```typescript
+emit.info('user_logged', { userId: user.id })
+emit.warn('payment_delayed', { ms: 2300 })
+emit.event('order_created', { orderId: order.id, total: 99 })
+emit.captureError('checkout', 'payment_failed', true, error)  // logged as checkout_payment_failed
+```
+
+Every name emit-io writes has this format, such as `request_complete` and `app_open`. It works unchanged in PostHog, Google Analytics, SQL and log searches, and gives people and AI agents one spelling to look for.
+
+- Keep names fixed. Put values in the second argument: `emit.info('order_created', { orderId })`, not `` emit.info(`order ${orderId} created`) ``.
+- emit-io sends your names as you write them, so existing events keep their history. `npx emit-io-cli doctor` lists the ones in another format, and `emit-io-codegen` warns about them in a schema (`--strict-names` makes it fail).
+- `toSnakeCase()` of `emit-io-core` converts a name that comes from somewhere else.

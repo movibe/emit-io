@@ -106,9 +106,9 @@ export function useFormAnalytics(formName: string): { pending: boolean } {
 
   useEffect(() => {
     if (status.pending && !prevPending.current) {
-      analytics.event('form-submit-start' as any, { form: formName } as any)
+      analytics.event('form_submit_start' as any, { form: formName } as any)
     } else if (!status.pending && prevPending.current) {
-      analytics.event('form-submit-complete' as any, { form: formName } as any)
+      analytics.event('form_submit_complete' as any, { form: formName } as any)
     }
     prevPending.current = status.pending
   }, [status.pending, formName, analytics])

@@ -10,7 +10,7 @@ import { runWithContext } from 'emit-io-core'
 
 // Child logger — adds bindings to its log entries, shares everything else with its parent
 const reqLog = emit.child({ requestId: 'abc-123', userId: 'u-1' })
-reqLog.info('request received')  // context: { requestId, userId }
+reqLog.info('request_received')  // context: { requestId, userId }
 
 // AsyncLocalStorage — auto-merges into every log call in scope
 await runWithContext({ traceId: 'trace-abc' }, async () => {

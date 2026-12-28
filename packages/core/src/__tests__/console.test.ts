@@ -107,7 +107,7 @@ describe('ConsoleProvider', () => {
   test('should call console.log on event', () => {
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {})
     const p = new ConsoleProvider()
-    p.event('test-event', { key: 'val' })
+    p.event('test_event', { key: 'val' })
     expect(spy).toHaveBeenCalled()
     spy.mockRestore()
   })

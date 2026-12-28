@@ -4,7 +4,7 @@ import { EmitIoStrategy, JSONTransport, LogLevelEnum } from 'emit-io-core'
 import { EmitIoLogger, EmitIoModule, InjectEmitIo } from 'emit-io-nestjs'
 
 const emit = new EmitIoStrategy({
-  emitAppOpenOnInit: false, // the module calls init(), which emits 'app-open' by default
+  emitAppOpenOnInit: false, // the module calls init(), which emits 'app_open' by default
   transports: [new JSONTransport({ minLevel: LogLevelEnum.INFO })],
 })
 
@@ -16,8 +16,8 @@ class OrdersService {
 
   find(id: string) {
     // Nest's logger and the emitter both add { requestId, method, path } of the current request
-    this.logger.log('finding order', { id })
-    this.emit.event('order-viewed', { id })
+    this.logger.log('order_requested', { id })
+    this.emit.event('order_viewed', { id })
     return { id }
   }
 }

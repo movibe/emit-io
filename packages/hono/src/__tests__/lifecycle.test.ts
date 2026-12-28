@@ -31,7 +31,7 @@ function createApp(options: Partial<LoggerMiddlewareOptions> = {}) {
 const messages = () => entries.map((e) => e.message)
 
 describe('failures', () => {
-  test('a thrown error is request-failed with the error when no onError exists', async () => {
+  test('a thrown error is request_failed with the error when no onError exists', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {}) // Hono's default handler
     const error = new Error('boom')
     const app = createApp()
@@ -41,7 +41,7 @@ describe('failures', () => {
     const res = await app.request('/x?token=SECRET')
     expect(res.status).toBe(500)
     expect(res.headers.get('x-request-id')).toMatch(UUID)
-    expect(messages()).toEqual(['request-start', 'request-failed'])
+    expect(messages()).toEqual(['request_start', 'request_failed'])
     expect(entries[1]).toMatchObject({
       level: LogLevelEnum.ERROR,
       context: { method: 'GET', path: '/x', status: 500, error: 'boom' },
@@ -57,18 +57,18 @@ describe('failures', () => {
     })
     app.onError((_err, c) => c.text('later', 503))
     await app.request('/')
-    expect(messages()).toEqual(['request-failed'])
+    expect(messages()).toEqual(['request_failed'])
     expect(entries[0]?.context?.status).toBe(503)
   })
 
-  test('an error that onError maps below 500 is request-complete', async () => {
+  test('an error that onError maps below 500 is request_complete', async () => {
     const app = createApp()
     app.get('/', () => {
       throw new Error('invalid')
     })
     app.onError((_err, c) => c.text('bad', 400))
     await app.request('/')
-    expect(messages()).toEqual(['request-start', 'request-complete'])
+    expect(messages()).toEqual(['request_start', 'request_complete'])
     expect(entries[1]?.context?.status).toBe(400)
   })
 
@@ -80,10 +80,10 @@ describe('failures', () => {
     expect((await app.request('/401')).status).toBe(401)
     expect((await app.request('/502')).status).toBe(502)
     expect(messages()).toEqual([
-      'request-start',
-      'request-complete',
-      'request-start',
-      'request-failed',
+      'request_start',
+      'request_complete',
+      'request_start',
+      'request_failed',
     ])
     expect(entries[1]?.context?.status).toBe(401)
     expect(entries[3]?.context).toMatchObject({ status: 502, error: 'nope' })
@@ -98,7 +98,7 @@ describe('failures', () => {
     const app = createApp()
     app.route('/sub', sub)
     await app.request('/sub/x')
-    expect(messages()).toEqual(['request-start', 'request-failed'])
+    expect(messages()).toEqual(['request_start', 'request_failed'])
     expect(entries[1]?.error?.message).toBe('sub')
   })
 
@@ -111,15 +111,15 @@ describe('failures', () => {
       throw new Error('second')
     })
     await expect((async () => app.request('/'))()).rejects.toThrow('second')
-    expect(messages()).toEqual(['request-start', 'request-failed'])
+    expect(messages()).toEqual(['request_start', 'request_failed'])
     expect(entries[1]?.error?.message).toBe('second')
   })
 
-  test('a 5xx response without an error is request-complete', async () => {
+  test('a 5xx response without an error is request_complete', async () => {
     const app = createApp()
     app.get('/', (c) => c.text('down', 503))
     await app.request('/')
-    expect(messages()).toEqual(['request-start', 'request-complete'])
+    expect(messages()).toEqual(['request_start', 'request_complete'])
     expect(entries[1]?.context?.status).toBe(503)
   })
 })

@@ -109,6 +109,26 @@ describe('generate', () => {
   })
 })
 
+describe('event names', () => {
+  test('a name in another format is reported, and fails with --strict-names', () => {
+    edit('page_view:', 'Page-View:')
+    const output = join(dir, 'tracker.ts')
+    const warning = "[NAME WARN] event 'Page-View' is not in snake_case, use 'page_view'"
+    expect(run(['generate', input, '--output', output, '--strict-names'])).toBe(1)
+    expect(existsSync(output)).toBe(false)
+    expect(run(['generate', input, '--output', output])).toBe(0)
+    expect(run(['check', input])).toBe(0)
+    expect(run(['check', input, '--strict-names'])).toBe(1)
+    expect(stderr).toEqual([warning, warning, warning, warning])
+  })
+
+  test('snake_case and the events of PostHog are fine', () => {
+    edit('page_view:', '$pageview:')
+    expect(run(['check', input, '--strict-names'])).toBe(0)
+    expect(stderr).toEqual([])
+  })
+})
+
 describe('check', () => {
   test('type change and optional -> required are breaking until --update', () => {
     expect(run(['check', input])).toBe(0)

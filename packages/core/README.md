@@ -34,23 +34,23 @@ const emit = new EmitIoStrategy({
 })
 
 // Structured log levels
-emit.debug('query executed', { sql: 'SELECT 1', ms: 3 })
-emit.info('server started', { port: 3000 })
-emit.warn('slow response', { ms: 1200 })
-emit.error('db connection lost', { host: 'pg-primary' })
-emit.fatal('out of memory')
+emit.debug('query_executed', { sql: 'SELECT 1', ms: 3 })
+emit.info('server_started', { port: 3000 })
+emit.warn('slow_response', { ms: 1200 })
+emit.error('db_connection_lost', { host: 'pg-primary' })
+emit.fatal('out_of_memory')
 
 // Pass an Error as `err` and every transport reports its stack
-emit.error('query failed', { err, table: 'users' })
+emit.error('query_failed', { err, table: 'users' })
 
 // Analytics error — writes to transport AND dispatches to providers
-emit.captureError('Auth', 'login_failed', true, new Error('bad token'), { userId: 'u-1' })
+emit.captureError('auth', 'login_failed', true, new Error('bad token'), { userId: 'u-1' })
 
 // Analytics event
 emit.event('purchase', { orderId: 'x', total: 99 })
 
 // Feature info (analytics + transport)
-emit.logFeature('Checkout', 'step_completed', { step: 2 })
+emit.logFeature('checkout', 'step_completed', { step: 2 })
 ```
 
 ## API
@@ -85,11 +85,13 @@ interface EmitIoStrategyConfig {
 
 | Method | Description |
 |---|---|
-| `captureError(feature, name, critical, err, extra?)` | Error to transports, and to providers if the errors consent allows it |
+| `captureError(feature, name, critical, err, extra?)` | Error to transports as `feature_name`, and to providers if the errors consent allows it |
 | `event(name, properties?)` | Custom analytics event |
-| `logFeature(feature, name, properties?)` | `INFO` entry to transports, subject to the analytics consent |
+| `logFeature(feature, name, properties?)` | `INFO` entry `feature_name` to transports, subject to the analytics consent |
 | `logScreen(name, params?)` | Screen / page view (`provider.screen`) |
 | `setUser(user)` | Identify user (`provider.identify`, requires `id`) |
+
+Names of logs and events are in English `snake_case`, such as `user_logged`. The core uses it for the ones it writes and sends yours as they are; `toSnakeCase(name)` converts one.
 
 ### Other methods
 
@@ -215,8 +217,8 @@ dropInternal.events = true // entry.message is the event name, entry.context the
 ```typescript
 declare module 'emit-io-core' {
   interface EventRegistry {
-    'purchase': { orderId: string; total: number }
-    'page-view': { path: string }
+    purchase: { orderId: string; total: number }
+    page_view: { path: string }
   }
 }
 
@@ -228,11 +230,11 @@ emit.event('unknown', {})  // TS error
 
 ```typescript
 const reqLog = emit.child({ requestId: 'abc-123' })
-reqLog.info('request received')  // logs include requestId
+reqLog.info('request_received')  // logs include requestId
 
 import { runWithContext } from 'emit-io-core'
 await runWithContext({ traceId: 'tx-1' }, async () => {
-  reqLog.info('in trace')  // merges traceId from ALS + requestId from binding
+  reqLog.info('order_requested')  // merges traceId from ALS + requestId from binding
 })
 ```
 
@@ -240,7 +242,7 @@ await runWithContext({ traceId: 'tx-1' }, async () => {
 
 ## HTTP Requests
 
-`instrumentFetch` wraps a Web-standard fetch handler (Workers, Bun, Deno, SvelteKit and similar) with a request id, a request context and `request-start` / `request-complete` / `request-failed` logs:
+`instrumentFetch` wraps a Web-standard fetch handler (Workers, Bun, Deno, SvelteKit and similar) with a request id, a request context and `request_start` / `request_complete` / `request_failed` logs:
 
 ```typescript
 import { instrumentFetch } from 'emit-io-core'
@@ -248,7 +250,7 @@ import { instrumentFetch } from 'emit-io-core'
 export default {
   fetch: instrumentFetch(
     async (request, env, ctx) => {
-      emit.info('handling') // includes requestId, method and path
+      emit.info('request_received') // includes requestId, method and path
       return new Response('ok')
     },
     { logger: emit, requestIdHeader: 'x-request-id', autoLog: true },
@@ -270,7 +272,7 @@ try {
 
 ### One entry for the whole request
 
-`set()` collects what you learn along the way. It all goes into `request-complete`, or into the entry that says the request failed or was aborted:
+`set()` collects what you learn along the way. It all goes into `request_complete`, or into the entry that says the request failed or was aborted:
 
 ```typescript
 emit.set({ user: { id: 1 } })
@@ -358,7 +360,7 @@ emit.event('signup')     // buffered
 emit.init()              // initializes the providers, then replays the buffer
 ```
 
-Only analytics calls are buffered, and only with `preInitBuffer`: without it they go to the providers right away. When the buffer is full the oldest call is dropped. Log levels and `captureError()` are never buffered. `init()` also sends an `app-open` event, unless `emitAppOpenOnInit` is `false`.
+Only analytics calls are buffered, and only with `preInitBuffer`: without it they go to the providers right away. When the buffer is full the oldest call is dropped. Log levels and `captureError()` are never buffered. `init()` also sends an `app_open` event, unless `emitAppOpenOnInit` is `false`.
 
 ## Test Helpers
 

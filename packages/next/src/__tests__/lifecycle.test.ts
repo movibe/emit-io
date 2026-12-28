@@ -39,7 +39,7 @@ async function thrownBy(fn: () => unknown): Promise<unknown> {
 }
 
 describe('instrumentRoute', () => {
-  test('route-failed keeps the error, method, path and request id', async () => {
+  test('route_failed keeps the error, method, path and request id', async () => {
     const error = new Error('boom')
     const route = instrumentRoute(
       () => {
@@ -54,7 +54,7 @@ describe('instrumentRoute', () => {
     expect(await thrownBy(() => route(req, routeContext))).toBe(error)
     expect(entries).toHaveLength(1)
     expect(entries[0]).toMatchObject({
-      message: 'route-failed',
+      message: 'route_failed',
       level: LogLevelEnum.ERROR,
       context: { requestId: 'r1', method: 'POST', path: '/api/x', status: 500, error: 'boom' },
     })
@@ -84,7 +84,7 @@ describe('instrumentRoute', () => {
       instrumentRoute(handler as () => never, { logger })(request('/r'), routeContext),
     )
     expect(typeof (thrown as { digest?: unknown }).digest).toBe('string')
-    expect(entries.map((e) => e.message)).toEqual(['route-handled'])
+    expect(entries.map((e) => e.message)).toEqual(['route_handled'])
     expect(entries[0]?.context).toMatchObject({ method: 'GET', path: '/r', status })
   })
 
@@ -96,7 +96,7 @@ describe('instrumentRoute', () => {
       { logger },
     )
     await thrownBy(() => route(request('/'), routeContext))
-    expect(entries.map((e) => e.message)).toEqual(['route-failed'])
+    expect(entries.map((e) => e.message)).toEqual(['route_failed'])
   })
 
   test('concurrent requests keep separate contexts', async () => {
@@ -146,7 +146,7 @@ describe('withLogger', () => {
     expect(response.headers.get('x-request-id')).toMatch(UUID)
   })
 
-  test('request-failed keeps the error and request id', async () => {
+  test('request_failed keeps the error and request id', async () => {
     const error = new Error('boom')
     const proxy = withLogger(
       () => {
@@ -157,7 +157,7 @@ describe('withLogger', () => {
     expect(await thrownBy(() => proxy(request('/p?token=SECRET')))).toBe(error)
     expect(entries).toHaveLength(1)
     expect(entries[0]).toMatchObject({
-      message: 'request-failed',
+      message: 'request_failed',
       context: { requestId: 'custom', method: 'GET', path: '/p', error: 'boom' },
     })
     expect(entries[0]?.error).toBe(error)
@@ -167,7 +167,7 @@ describe('withLogger', () => {
   test('redirect() is a failure, because Next.js answers it with a 500 here', async () => {
     const proxy = withLogger(() => redirect('/login'), { logger })
     await thrownBy(() => proxy(request('/')))
-    expect(entries.map((e) => e.message)).toEqual(['request-failed'])
+    expect(entries.map((e) => e.message)).toEqual(['request_failed'])
   })
 
   test('falls back to the header when extractRequestId finds nothing', async () => {
@@ -222,7 +222,7 @@ describe('createOnRequestError', () => {
     )
     expect(entries).toHaveLength(1)
     expect(entries[0]).toMatchObject({
-      message: 'request-failed',
+      message: 'request_failed',
       level: LogLevelEnum.ERROR,
       context: {
         method: 'GET',

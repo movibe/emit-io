@@ -12,7 +12,7 @@ await runWithContext({ userId: user.id }, async () => {
     // PostHog gets an event of this user
     emit.event('purchase', { orderId: order.id, total: 99 })
     // Only the logs get this one
-    emit.info('order created', { orderId: order.id })
+    emit.info('order_created', { orderId: order.id })
   } catch (error) {
     // Sentry gets an issue, PostHog an exception
     emit.captureError(

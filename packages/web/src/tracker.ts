@@ -11,7 +11,7 @@ export type LoggerOptions = {
   logger: EmitIoStrategy<any, any>
   /** Header read from the request and set on the response (default 'x-request-id') */
   requestIdHeader?: string
-  /** Log request-start and request-complete (default true). Failures are always logged. */
+  /** Log request_start and request_complete (default true). Failures are always logged. */
   autoLog?: boolean
 }
 

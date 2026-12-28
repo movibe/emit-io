@@ -27,7 +27,7 @@ app.use(loggerMiddleware({ logger: emit })) // first, before body parsers
 app.use(express.json())
 
 app.get('/orders', (req, res) => {
-  req.log_.info('fetching orders')
+  req.log_.info('orders_listed')
   // req.log_ is a child logger with { requestId, method, path } already bound
   res.json({ orders: [] })
 })
@@ -50,7 +50,7 @@ import type { LoggerMiddlewareOptions } from 'emit-io-express'
 app.use(loggerMiddleware({
   logger: emit, // required: EmitIoStrategy instance
   requestIdHeader: 'x-request-id', // default: 'x-request-id'
-  autoLog: true,                   // default: true — logs request-start and request-complete
+  autoLog: true,                   // default: true — logs request_start and request_complete
 }))
 ```
 
@@ -67,13 +67,13 @@ Everything after the middleware runs in the async context of the request, so the
 
 ```typescript
 async function findOrders() {
-  emit.info('querying') // { requestId, method, path }
+  emit.info('orders_queried') // { requestId, method, path }
 }
 ```
 
 ### `errorMiddleware`
 
-Logs errors that reach it as `request-failed`, then passes them on unchanged. It does not send a response.
+Logs errors that reach it as `request_failed`, then passes them on unchanged. It does not send a response.
 
 ```typescript
 import type { NextFunction, Request, Response } from 'express'
@@ -90,14 +90,14 @@ It logs every error at `ERROR`, including 4xx errors from libraries such as `htt
 
 | Entry | Level | When | Fields |
 |---|---|---|---|
-| `request-start` | INFO | The request arrives | `method, path` |
-| `request-complete` | INFO | The response was sent | `status, durationMs` |
-| `request-aborted` | INFO | The connection closed before the response was sent | `durationMs` |
-| `request-failed` | ERROR | The response ended after an error reached `errorMiddleware` | `method, path, status, durationMs, error` |
+| `request_start` | INFO | The request arrives | `method, path` |
+| `request_complete` | INFO | The response was sent | `status, durationMs` |
+| `request_aborted` | INFO | The connection closed before the response was sent | `durationMs` |
+| `request_failed` | ERROR | The response ended after an error reached `errorMiddleware` | `method, path, status, durationMs, error` |
 
-A request ends with only one of the last three. The exception is an error raised after the response was sent, which adds a `request-failed` entry.
+A request ends with only one of the last three. The exception is an error raised after the response was sent, which adds a `request_failed` entry.
 
-`path` comes from `req.originalUrl`, so it is complete inside mounted routers. The query string is never logged. `autoLog: false` silences everything except `request-failed`.
+`path` comes from `req.originalUrl`, so it is complete inside mounted routers. The query string is never logged. `autoLog: false` silences everything except `request_failed`.
 
 ## Limits
 
