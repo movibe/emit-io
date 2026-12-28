@@ -1,5 +1,14 @@
 # logger-rn-example
 
+## 1.0.7
+
+### Patch Changes
+
+- Updated dependencies []:
+  - emit-io-core@5.2.0
+  - emit-io-react-native@5.2.0
+  - emit-io-destinations@5.2.0
+
 ## 1.0.6
 
 ### Patch Changes

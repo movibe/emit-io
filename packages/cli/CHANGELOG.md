@@ -1,5 +1,11 @@
 # emit-io-cli
 
+## 5.2.0
+
+### Minor Changes
+
+- [#29](https://github.com/movibe/emit-io/pull/29) [`fd2b9ca`](https://github.com/movibe/emit-io/commit/fd2b9ca55dd0957f4107cc0cd81c469b6ef42cfc) Thanks [@movibe](https://github.com/movibe)! - `emit-io logs --no-text` prints only names, numbers, short ids and codes, so that an agent can look for a failure before it reads text that somebody outside may have written.
+
 ## 5.1.0
 
 ### Patch Changes
